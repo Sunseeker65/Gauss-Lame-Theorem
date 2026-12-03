@@ -5021,3 +5021,1001 @@ end LemScalar
 #print axioms LemScalar.fg9_all_crossings
 #print axioms LemScalar.fg9_scalar_canonical_meromorphic
 #print axioms LemScalar.fg9_positive_stability
+
+
+/-! H1: local complex Frobenius closure and the elliptic spectral correspondence.
+All declarations of the certified FG10 file are retained byte for byte. -/
+namespace LemScalar
+open Filter Topology
+
+/-- Factor a holomorphic germ at a zero using the analytic divided difference. -/
+theorem h1_analytic_factor (f : ℂ → ℂ) (hf : AnalyticAt ℂ f 0) (h0 : f 0 = 0) :
+    ∃ B : ℂ → ℂ, AnalyticAt ℂ B 0 ∧ B 0 = deriv f 0 ∧ ∀ z, f z = z*B z := by
+  refine ⟨dslope f 0, hf.dslope 0, dslope_same f 0, ?_⟩
+  intro z
+  have h := sub_smul_dslope f 0 z
+  simpa only [sub_zero, h0, smul_eq_mul] using h.symm
+
+/-- Cancel a power of the local coordinate in a punctured neighbourhood, then
+pass to its centre by continuity. No nonvanishing hypothesis at the centre. -/
+theorem h1_cancel_power_at_zero (f g : ℂ → ℂ) (n : ℕ)
+    (hf : ContinuousAt f 0) (hg : ContinuousAt g 0)
+    (he : ∀ᶠ z in 𝓝 (0:ℂ), z^n*f z=z^n*g z) : f 0=g 0 := by
+  have he' : ∀ᶠ z in 𝓝[≠] (0:ℂ), z^n*f z=z^n*g z :=
+    he.filter_mono nhdsWithin_le_nhds
+  have heq : f =ᶠ[𝓝[≠] (0:ℂ)] g := by
+    filter_upwards [he', self_mem_nhdsWithin] with z hz hn
+    have hn' : z ≠ 0 := by simpa using hn
+    exact mul_left_cancel₀ (pow_ne_zero n hn') hz
+  have ht : Tendsto f (𝓝[≠] (0:ℂ)) (𝓝 (f 0)) := hf.mono_left nhdsWithin_le_nhds
+  have ht' : Tendsto g (𝓝[≠] (0:ℂ)) (𝓝 (g 0)) := hg.mono_left nhdsWithin_le_nhds
+  exact tendsto_nhds_unique ht (ht'.congr' heq.symm)
+
+/-- The exact cubic leading coefficient of a regular first-order germ.
+This includes a nonconstant integrating factor, without assuming a Taylor jet. -/
+theorem h1_regular_cubic (Q H g : ℂ → ℂ) (hQ : AnalyticAt ℂ Q 0)
+    (hH : AnalyticAt ℂ H 0) (hg : AnalyticAt ℂ g 0) (hQ0 : Q 0=0)
+    (hQ' : ∀ᶠ z in 𝓝 (0:ℂ), HasDerivAt Q (H z*Q z+z^2*g z) z) :
+    ∃ G : ℂ → ℂ, AnalyticAt ℂ G 0 ∧ G 0=g 0/3 ∧ ∀ z, Q z=z^3*G z := by
+  have hzero := Filter.Eventually.self_of_nhds hQ'
+  have hd0 : deriv Q 0=0 := by
+    rw [hzero.deriv,hQ0]
+    ring
+  obtain ⟨B,hB,hB0,hBQ⟩ := h1_analytic_factor Q hQ hQ0
+  have hBz : B 0=0 := hB0.trans hd0
+  obtain ⟨F,hF,_,hBF⟩ := h1_analytic_factor B hB hBz
+  have hQF (z : ℂ) : Q z=z^2*F z := by rw [hBQ z,hBF z]; ring
+  have hQFe : Q = (fun z => z^2*F z) := funext hQF
+  let U := fun z : ℂ => 2*F z+z*deriv F z
+  let W := fun z : ℂ => z*(H z*F z+g z)
+  have hU : ContinuousAt U 0 := ((analyticAt_const.mul hF).add (analyticAt_id.mul hF.deriv)).continuousAt
+  have hW : ContinuousAt W 0 := (analyticAt_id.mul ((hH.mul hF).add hg)).continuousAt
+  have hFd := (Complex.analyticAt_iff_eventually_differentiableAt).1 hF
+  have hF0 : F 0=0 := by
+    have he : ∀ᶠ z in 𝓝 (0:ℂ), z^1*U z=z^1*W z := by
+      filter_upwards [hQ',hFd] with z hz hf
+      have hh : HasDerivAt Q (2*z*F z+z^2*deriv F z) z := by
+        rw [hQFe]
+        exact (((hasDerivAt_id z).pow 2).mul hf.hasDerivAt).congr_deriv (by norm_num; ring)
+      have hEq := hh.unique hz
+      rw [hQF z] at hEq
+      dsimp [U,W]
+      linear_combination hEq
+    have h := h1_cancel_power_at_zero U W 1 hU hW he
+    dsimp [U,W] at h
+    linear_combination h/2
+  obtain ⟨G,hG,_,hFG⟩ := h1_analytic_factor F hF hF0
+  have hQG (z : ℂ) : Q z=z^3*G z := by rw [hQF z,hFG z]; ring
+  have hQGe : Q = (fun z => z^3*G z) := funext hQG
+  let U3 := fun z : ℂ => 3*G z+z*deriv G z
+  let W3 := fun z : ℂ => z*H z*G z+g z
+  have hU3 : ContinuousAt U3 0 := ((analyticAt_const.mul hG).add (analyticAt_id.mul hG.deriv)).continuousAt
+  have hW3 : ContinuousAt W3 0 := (((analyticAt_id.mul hH).mul hG).add hg).continuousAt
+  have hGd := (Complex.analyticAt_iff_eventually_differentiableAt).1 hG
+  have he3 : ∀ᶠ z in 𝓝 (0:ℂ), z^2*U3 z=z^2*W3 z := by
+    filter_upwards [hQ',hGd] with z hz hf
+    have hh : HasDerivAt Q (3*z^2*G z+z^3*deriv G z) z := by
+      rw [hQGe]
+      exact (((hasDerivAt_id z).pow 3).mul hf.hasDerivAt).congr_deriv (by norm_num; ring)
+    have hEq := hh.unique hz
+    rw [hQG z] at hEq
+    dsimp [U3,W3]
+    linear_combination hEq
+  have he0 := h1_cancel_power_at_zero U3 W3 2 hU3 hW3 he3
+  refine ⟨G,hG,?_,hQG⟩
+  dsimp [U3,W3] at he0
+  linear_combination he0/3
+
+/-- Holomorphic regular branch at a simple crossing: u=z² times an analytic
+function with the exact coefficient p0/(3v0). The coefficient is complex,
+not merely a real-axis limit. -/
+theorem h1_complex_regular_branch (A V Q P : ℂ → ℂ) (E K lam v0 : ℂ)
+    (hA : AnalyticAt ℂ A 0) (hV : AnalyticAt ℂ V 0) (hQ : AnalyticAt ℂ Q 0)
+    (hP : AnalyticAt ℂ P 0) (hA0 : A 0=0) (hV0 : V 0=v0) (hv0 : v0≠0)
+    (hAd : HasDerivAt A v0 0) (hQ0 : Q 0=0)
+    (hQ' : ∀ᶠ z in 𝓝 (0:ℂ),
+      HasDerivAt Q (complexAmpJet (A z) (V z) E K lam/(2*complexAmpSq (A z) (V z) E)*Q z+
+        (A z)^2/complexAmpSq (A z) (V z) E*P z) z) :
+    ∃ G : ℂ → ℂ, AnalyticAt ℂ G 0 ∧ G 0=P 0/(3*v0) ∧
+      (∀ᶠ z in 𝓝 (0:ℂ), Q z/A z=z^2*G z) := by
+  obtain ⟨B,hB,hB0,hAB⟩ := h1_analytic_factor A hA hA0
+  have hBv : B 0=v0 := hB0.trans hAd.deriv
+  let D := fun z => complexAmpSq (A z) (V z) E
+  let d := fun z => complexAmpJet (A z) (V z) E K lam
+  have hD : AnalyticAt ℂ D 0 := (hV.pow 2).add (analyticAt_const.mul (hA.pow 2))
+  have hd : AnalyticAt ℂ d 0 := by
+    unfold d complexAmpJet
+    exact (((analyticAt_const.mul hA).mul hV).mul (analyticAt_const.sub (analyticAt_const.mul (hA.pow 2))))
+  have hD0 : D 0=v0^2 := by simp [D,complexAmpSq,hA0,hV0]
+  have hDn : D 0≠0 := by rw [hD0]; exact pow_ne_zero 2 hv0
+  let H := fun z => d z/(2*D z)
+  let g := fun z => (B z)^2/D z*P z
+  have hH : AnalyticAt ℂ H 0 := hd.div (analyticAt_const.mul hD) (mul_ne_zero (by norm_num) hDn)
+  have hg : AnalyticAt ℂ g 0 := ((hB.pow 2).div hD hDn).mul hP
+  have hqj : ∀ᶠ z in 𝓝 (0:ℂ), HasDerivAt Q (H z*Q z+z^2*g z) z := by
+    filter_upwards [hQ'] with z hz
+    apply hz.congr_deriv
+    change H z*Q z+(A z)^2/D z*P z=H z*Q z+z^2*g z
+    rw [hAB z]
+    dsimp only [g]
+    ring
+  obtain ⟨F,hF,hF0,hQF⟩ := h1_regular_cubic Q H g hQ hH hg hQ0 hqj
+  have hb0 : B 0≠0 := by rw [hBv]; exact hv0
+  refine ⟨fun z => F z/B z,hF.div hB hb0,?_,?_⟩
+  · change F 0/B 0=P 0/(3*v0)
+    rw [hF0,hBv]
+    dsimp only [g]
+    rw [hBv,hD0]
+    field_simp [hv0]; ring
+  · filter_upwards [hB.continuousAt.eventually_ne hb0] with z hz
+    change Q z/A z=z^2*(F z/B z)
+    rw [hQF z,hAB z]
+    by_cases he : z=0
+    · simp [he]
+    · field_simp [he,hz]; ring
+
+/-- The complex regular branch exists for every spectral parameter and every
+regular initial momentum at a simple Friedmann zero. -/
+theorem h1_complex_regular_branch_exists (C K lam E v0 p0 : ℂ)
+    (hv0 : v0≠0) (hC : v0^2=C) :
+    ∃ A V Q P G : ℂ → ℂ, AnalyticAt ℂ A 0 ∧ AnalyticAt ℂ V 0 ∧ AnalyticAt ℂ Q 0 ∧
+      AnalyticAt ℂ P 0 ∧ AnalyticAt ℂ G 0 ∧ A 0=0 ∧ V 0=v0 ∧ Q 0=0 ∧ P 0=p0 ∧
+      G 0=p0/(3*v0) ∧ (∀ᶠ z in 𝓝 (0:ℂ), Q z/A z=z^2*G z) ∧
+      (∀ᶠ z in 𝓝 (0:ℂ), z≠0 → A z≠0 ∧
+        HasDerivAt (fun w => Q w/A w) (complexScalarW (A z) (V z) C lam (complexAmpSq (A z) (V z) E) (Q z) (P z)) z ∧
+        HasDerivAt (fun w => complexScalarW (A w) (V w) C lam (complexAmpSq (A w) (V w) E) (Q w) (P w))
+          (complexScalarV C lam E (A z)*(Q z/A z)) z) := by
+  obtain ⟨A,V,Q,P,hA,hV,hQ,hP,hA0,hV0,hQ0,hP0,_,hj⟩ := complex_regular_crossing_exists C K lam E v0 0 p0 hv0 hC
+  have h0 := Filter.Eventually.self_of_nhds hj
+  have ha0 : HasDerivAt A v0 0 := by simpa only [hV0] using h0.1
+  have hqj : ∀ᶠ z in 𝓝 (0:ℂ), HasDerivAt Q (complexAmpJet (A z) (V z) E K lam/(2*complexAmpSq (A z) (V z) E)*Q z+
+       (A z)^2/complexAmpSq (A z) (V z) E*P z) z := by
+    filter_upwards [hj] with z hz
+    dsimp only at hz
+    exact hz.2.2.2.2.1
+  obtain ⟨G,hG,hG0,hGQ⟩ := h1_complex_regular_branch A V Q P E K lam v0 hA hV hQ hP hA0 hV0 hv0 ha0 hQ0 hqj
+  have hGv : G 0=p0/(3*v0) := by rw [hG0,hP0]
+  obtain ⟨B,hB,hB0,hAB⟩ := h1_analytic_factor A hA hA0
+  have hBv : B 0=v0 := hB0.trans ha0.deriv
+  have hBn : B 0≠0 := by rw [hBv]; exact hv0
+  refine ⟨A,V,Q,P,G,hA,hV,hQ,hP,hG,hA0,hV0,hQ0,hP0,hGv,hGQ,?_⟩
+  filter_upwards [hj,hB.continuousAt.eventually_ne hBn] with z hz hb
+  intro hn
+  dsimp only at hz
+  have ha : A z≠0 := by rw [hAB z]; exact mul_ne_zero hn hb
+  refine ⟨ha,?_⟩
+  exact complex_regular_to_scalar A V Q P C K lam E z ha hz.2.2.2.1 hz.2.2.1 hz.1 hz.2.1 hz.2.2.2.2.1 hz.2.2.2.2.2
+
+/-- The moving tensor divisor is sent to the moving scalar divisor by the
+same rational curve map, not only by an abstract polynomial identity. -/
+theorem h1_isogeny_moving_divisor (a v C K lam : ℂ) (ha : a≠0) (hl : lam≠0)
+    (hF : v^2=C-K*a^2-lam*a^4) :
+    let x := lam*a^2
+    let y := Complex.I*lam*a*v
+    let X := x+K-C*lam/x
+    let Y := y*(1+C*lam/x^2)
+    y^2=x*(x^2+K*x-C*lam) ∧ X= -v^2/a^2 ∧
+      Y=Complex.I*v*(lam*a+C/a^3) ∧
+      Y^2=X*(X^2-2*K*X+K^2+4*C*lam) := by
+  dsimp only
+  have hx : lam*a^2≠0 := mul_ne_zero hl (pow_ne_zero 2 ha)
+  have hy : (Complex.I*lam*a*v)^2=(lam*a^2)*((lam*a^2)^2+K*(lam*a^2)-C*lam) := by
+    calc
+      _ = Complex.I^2*lam^2*a^2*v^2 := by ring
+      _ = _ := by rw [Complex.I_sq,hF]; ring
+  refine ⟨hy,?_,?_,fg6_isogeny_affine (lam*a^2) (Complex.I*lam*a*v) C K lam hx hy⟩
+  · rw [hF]
+    field_simp [ha,hl]; ring
+  · field_simp [ha,hl]; ring
+
+/-- Pullback of the differential along a genuinely differentiable curve map. -/
+theorem h1_isogeny_derivative (x : ℂ → ℂ) (t dx K B : ℂ)
+    (hx : x t≠0) (hd : HasDerivAt x dx t) :
+    HasDerivAt (fun z => x z+K+B/x z) ((1-B/(x t)^2)*dx) t := by
+  apply ((hd.add_const K).add ((hasDerivAt_const t B).div hd hx)).congr_deriv
+  field_simp [hx]; ring
+
+/-- Equality of invariant differentials wherever both affine y-coordinates
+are nonzero. This is not an equality of quasi-momentum differentials. -/
+theorem h1_isogeny_invariant_differential (x y dx B : ℂ) (hy : y≠0)
+    (hY : y*(1-B/x^2)≠0) :
+    ((1-B/x^2)*dx)/(y*(1-B/x^2))=dx/y := by
+  apply (div_eq_div_iff hY hy).2
+  ring
+
+/-- Generic fibre equation: the two x-coordinates are related by x↦B/x. -/
+theorem h1_isogeny_fibre_x (x z K B : ℂ) (hx : x≠0) (hz : z≠0) :
+    x+K+B/x=z+K+B/z ↔ x=z ∨ x*z=B := by
+  constructor
+  · intro h
+    have hh : (x-z)*(x*z-B)=0 := by
+      field_simp [hx,hz] at h
+      linear_combination h
+    rcases mul_eq_zero.mp hh with hh | hh
+    · exact Or.inl (sub_eq_zero.mp hh)
+    · exact Or.inr (sub_eq_zero.mp hh)
+  · rintro (rfl | h)
+    · rfl
+    · field_simp [hx,hz]
+      linear_combination (x-z)*h
+
+/-- The nontrivial deck transform preserves the cubic and both image
+coordinates. In the elliptic group it is translation by (0,0). -/
+theorem h1_isogeny_deck (x y K B : ℂ) (hx : x≠0) (hB : B≠0)
+    (hy : y^2=x*(x^2+K*x+B)) :
+    let z := B/x
+    let w := -B*y/x^2
+    w^2=z*(z^2+K*z+B) ∧ z+K+B/z=x+K+B/x ∧
+      w*(1-B/z^2)=y*(1-B/x^2) ∧ B/z=x ∧ -B*w/z^2=y := by
+  dsimp only
+  have hz : B/x≠0 := div_ne_zero hB hx
+  refine ⟨?_,?_,?_,?_,?_⟩
+  · calc
+      _ = B^2*y^2/x^4 := by ring
+      _ = _ := by rw [hy]; field_simp [hx]; ring
+  · field_simp [hx,hB,hz]; ring
+  · field_simp [hx,hB,hz]; ring
+  · field_simp [hx,hB,hz]; ring
+  · field_simp [hx,hB,hz]; ring
+
+/-- The dual quotient, followed by the standard scaling, has the x-coordinate
+of the elliptic doubling law. This is an affine identity away from denominators. -/
+theorem h1_isogeny_dual_x (x y K B : ℂ) (hx : x≠0) (hy0 : y≠0)
+    (hy : y^2=x*(x^2+K*x+B)) :
+    let X := x+K+B/x
+    (X-2*K+(K^2-4*B)/X)/4=(x^2-B)^2/(4*y^2) := by
+  dsimp only
+  have hp : x^2+K*x+B≠0 := by
+    intro h
+    have he : y^2=0 := by rw [hy,h,mul_zero]
+    exact (pow_ne_zero 2 hy0) he
+  have he : x+K+B/x=y^2/x^2 := by rw [hy]; field_simp [hx]; ring
+  rw [he,hy]
+  field_simp [hx,hp]; ring
+
+/-- Both cubic discriminants are nonzero for every admissible real background. -/
+theorem h1_spectral_discriminants (K C lam : ℝ) (hC : 0<C) (hl : 0<lam) :
+    16*(C*lam)^2*(K^2+4*C*lam)>0 ∧
+      16*(K^2+4*C*lam)^2*(-16*C*lam)<0 := by
+  have hp : 0<C*lam := mul_pos hC hl
+  have hq : 0<K^2+4*C*lam := by nlinarith [sq_nonneg K]
+  constructor
+  · positivity
+  · exact mul_neg_of_pos_of_neg (by positivity) (by nlinarith [hp])
+
+end LemScalar
+
+namespace LemScalar
+
+/-- Differential Schrödinger expression on an open regular set. -/
+noncomputable def h1Schrodinger (V f : ℝ → ℝ) : ℝ → ℝ :=
+  fun t => -deriv (deriv f) t+V t*f t
+
+/-- Stationary KdV third-order differential expression. -/
+noncomputable def h1Lax (K : ℝ) (V f : ℝ → ℝ) : ℝ → ℝ :=
+  fun t => deriv (deriv (deriv f)) t-(3*V t/2-K)*deriv f t-3*deriv V t/4*f t
+
+/-- Actual operator commutator on an open set. All derivatives are derivatives
+of functions; the hypotheses are local differentiability chains, not free jets.
+No claim about closed unbounded operator domains is involved. -/
+theorem h1_lax_commutator (V V1 V2 V3 f f1 f2 f3 f4 f5 : ℝ → ℝ)
+    (K : ℝ) (U : Set ℝ) (hU : IsOpen U)
+    (hV : ∀ t ∈ U, HasDerivAt V (V1 t) t)
+    (hV1 : ∀ t ∈ U, HasDerivAt V1 (V2 t) t)
+    (hV2 : ∀ t ∈ U, HasDerivAt V2 (V3 t) t)
+    (hf : ∀ t ∈ U, HasDerivAt f (f1 t) t)
+    (hf1 : ∀ t ∈ U, HasDerivAt f1 (f2 t) t)
+    (hf2 : ∀ t ∈ U, HasDerivAt f2 (f3 t) t)
+    (hf3 : ∀ t ∈ U, HasDerivAt f3 (f4 t) t)
+    (hf4 : ∀ t ∈ U, HasDerivAt f4 (f5 t) t) :
+    Set.EqOn (fun t => h1Lax K V (h1Schrodinger V f) t-h1Schrodinger V (h1Lax K V f) t)
+      (fun t => (V3 t/4-(3*V t/2-K)*V1 t)*f t) U := by
+  have eV : Set.EqOn (deriv V) V1 U := fun t ht => (hV t ht).deriv
+  have ef : Set.EqOn (deriv f) f1 U := fun t ht => (hf t ht).deriv
+  have ef2 : Set.EqOn (deriv (deriv f)) f2 U := fun t ht => ((ef.deriv hU) ht).trans (hf1 t ht).deriv
+  have ef3 : Set.EqOn (deriv (deriv (deriv f))) f3 U := fun t ht => ((ef2.deriv hU) ht).trans (hf2 t ht).deriv
+  let l := fun t => -f2 t+V t*f t
+  let l1 := fun t => -f3 t+V1 t*f t+V t*f1 t
+  let l2 := fun t => -f4 t+V2 t*f t+2*V1 t*f1 t+V t*f2 t
+  let l3 := fun t => -f5 t+V3 t*f t+3*V2 t*f1 t+3*V1 t*f2 t+V t*f3 t
+  let c := fun t => 3*V t/2-K
+  let p := fun t => f3 t-c t*f1 t-3*V1 t/4*f t
+  let p1 := fun t => f4 t-c t*f2 t-9*V1 t/4*f1 t-3*V2 t/4*f t
+  let p2 := fun t => f5 t-c t*f3 t-15*V1 t/4*f2 t-3*V2 t*f1 t-3*V3 t/4*f t
+  have hc (t : ℝ) (ht : t∈U) : HasDerivAt c (3*V1 t/2) t := by
+    exact (((hV t ht).const_mul 3).div_const 2).sub_const K
+  have hl : Set.EqOn (h1Schrodinger V f) l U := by
+    intro t ht
+    simp only [h1Schrodinger,l,ef2 ht]
+  have hp : Set.EqOn (h1Lax K V f) p U := by
+    intro t ht
+    simp only [h1Lax,p,c,ef3 ht,ef ht,eV ht]
+  have hl1 : Set.EqOn (deriv (h1Schrodinger V f)) l1 U := by
+    intro t ht
+    rw [hl.deriv hU ht]
+    have hd := (hf2 t ht).neg.add ((hV t ht).mul (hf t ht))
+    change HasDerivAt l _ t at hd
+    exact (hd.congr_deriv (by dsimp [l1]; ring)).deriv
+  have hl2 : Set.EqOn (deriv (deriv (h1Schrodinger V f))) l2 U := by
+    intro t ht
+    rw [hl1.deriv hU ht]
+    have hd := (((hf3 t ht).neg.add ((hV1 t ht).mul (hf t ht))).add ((hV t ht).mul (hf1 t ht)))
+    change HasDerivAt l1 _ t at hd
+    exact (hd.congr_deriv (by dsimp [l2]; ring)).deriv
+  have hl3 : Set.EqOn (deriv (deriv (deriv (h1Schrodinger V f)))) l3 U := by
+    intro t ht
+    rw [hl2.deriv hU ht]
+    have hd := ((((hf4 t ht).neg.add ((hV2 t ht).mul (hf t ht))).add (((hV1 t ht).mul (hf1 t ht)).const_mul 2)).add ((hV t ht).mul (hf2 t ht)))
+    have hfun : (fun x => -f4 x+V2 x*f x+2*(V1 x*f1 x)+V x*f2 x)=l2 := by
+      funext x
+      dsimp [l2]
+      ring
+    change HasDerivAt (fun x => -f4 x+V2 x*f x+2*(V1 x*f1 x)+V x*f2 x) _ t at hd
+    rw [hfun] at hd
+    exact (hd.congr_deriv (by dsimp [l3]; ring)).deriv
+  have hp1 : Set.EqOn (deriv (h1Lax K V f)) p1 U := by
+    intro t ht
+    rw [hp.deriv hU ht]
+    have hd := ((hf3 t ht).sub ((hc t ht).mul (hf1 t ht))).sub ((((hV1 t ht).const_mul 3).div_const 4).mul (hf t ht))
+    change HasDerivAt p _ t at hd
+    exact (hd.congr_deriv (by dsimp [p1]; ring)).deriv
+  have hp2 : Set.EqOn (deriv (deriv (h1Lax K V f))) p2 U := by
+    intro t ht
+    rw [hp1.deriv hU ht]
+    have hd := (((hf4 t ht).sub ((hc t ht).mul (hf2 t ht))).sub ((((hV1 t ht).const_mul 9).div_const 4).mul (hf1 t ht))).sub ((((hV2 t ht).const_mul 3).div_const 4).mul (hf t ht))
+    change HasDerivAt p1 _ t at hd
+    exact (hd.congr_deriv (by dsimp [p2]; ring)).deriv
+  intro t ht
+  -- use the proven identities before expanding the operators further
+  change deriv (deriv (deriv (h1Schrodinger V f))) t-(3*V t/2-K)*deriv (h1Schrodinger V f) t-3*deriv V t/4*h1Schrodinger V f t -
+    (-deriv (deriv (h1Lax K V f)) t+V t*h1Lax K V f t)=_
+  rw [hl3 ht,hl1 ht,eV ht,hl ht,hp2 ht,hp ht]
+  dsimp [l,l1,l3,p,p2,c]
+  ring
+
+end LemScalar
+
+namespace LemScalar
+
+/-- Commutation as differential expressions under the stationary KdV equation. -/
+theorem h1_stationary_commutation (V V1 V2 V3 f f1 f2 f3 f4 f5 : ℝ → ℝ)
+    (K : ℝ) (U : Set ℝ) (hU : IsOpen U)
+    (hV : ∀ t ∈ U, HasDerivAt V (V1 t) t)
+    (hV1 : ∀ t ∈ U, HasDerivAt V1 (V2 t) t)
+    (hV2 : ∀ t ∈ U, HasDerivAt V2 (V3 t) t)
+    (hf : ∀ t ∈ U, HasDerivAt f (f1 t) t)
+    (hf1 : ∀ t ∈ U, HasDerivAt f1 (f2 t) t)
+    (hf2 : ∀ t ∈ U, HasDerivAt f2 (f3 t) t)
+    (hf3 : ∀ t ∈ U, HasDerivAt f3 (f4 t) t)
+    (hf4 : ∀ t ∈ U, HasDerivAt f4 (f5 t) t)
+    (hKdV : ∀ t ∈ U, V3 t-6*V t*V1 t+4*K*V1 t=0) :
+    Set.EqOn (h1Lax K V (h1Schrodinger V f)) (h1Schrodinger V (h1Lax K V f)) U := by
+  intro t ht
+  have h := h1_lax_commutator V V1 V2 V3 f f1 f2 f3 f4 f5 K U hU hV hV1 hV2 hf hf1 hf2 hf3 hf4 ht
+  change h1Lax K V (h1Schrodinger V f) t-h1Schrodinger V (h1Lax K V f) t=(V3 t/4-(3*V t/2-K)*V1 t)*f t at h
+  have hz : V3 t/4-(3*V t/2-K)*V1 t=0 := by linear_combination (hKdV t ht)/4
+  rw [hz,zero_mul] at h
+  exact sub_eq_zero.mp h
+
+/-- Differentiated tensor potential jets, tied to actual functions. -/
+theorem h1_tensor_potential_jets (a v : ℝ → ℝ) (K lam t : ℝ)
+    (ha : HasDerivAt a (v t) t) (hv : HasDerivAt v (-K*a t-2*lam*(a t)^3) t) :
+    let V := fun x => -2*lam*(a x)^2
+    let V1 := fun x => -4*lam*a x*v x
+    let V2 := fun x => 4*K*(a x)^2*lam+8*(a x)^4*lam^2-4*lam*(v x)^2
+    let V3 := fun x => 16*K*a x*lam*v x+48*(a x)^3*lam^2*v x
+    HasDerivAt V (V1 t) t ∧ HasDerivAt V1 (V2 t) t ∧ HasDerivAt V2 (V3 t) t := by
+  dsimp only
+  refine ⟨?_,?_,?_⟩
+  · exact ((ha.pow 2).const_mul (-2*lam)).congr_deriv (by ring)
+  · have h := (ha.mul hv).const_mul (-4*lam)
+    have hf : (fun x => -4*lam*(a x*v x))=(fun x => -4*lam*a x*v x) := by funext x; ring
+    change HasDerivAt (fun x => -4*lam*(a x*v x)) _ t at h
+    rw [hf] at h
+    exact h.congr_deriv (by ring)
+  · have h := (((ha.pow 2).const_mul (4*K*lam)).add ((ha.pow 4).const_mul (8*lam^2))).sub ((hv.pow 2).const_mul (4*lam))
+    have hf : (fun x => (4*K*lam)*(a x)^2+(8*lam^2)*(a x)^4-4*lam*(v x)^2) =
+      (fun x => 4*K*(a x)^2*lam+8*(a x)^4*lam^2-4*lam*(v x)^2) := by funext x; ring
+    change HasDerivAt (fun x => (4*K*lam)*(a x)^2+(8*lam^2)*(a x)^4-4*lam*(v x)^2) _ t at h
+    rw [hf] at h
+    exact h.congr_deriv (by norm_num; ring)
+
+/-- Differentiated scalar potential jets on the regular open set. -/
+theorem h1_scalar_potential_jets (a v : ℝ → ℝ) (C K lam t : ℝ) (ha0 : a t≠0)
+    (ha : HasDerivAt a (v t) t) (hv : HasDerivAt v (-K*a t-2*lam*(a t)^3) t) :
+    let V := fun x => 2*C/(a x)^2-2*lam*(a x)^2
+    let V1 := fun x => -4*C*v x/(a x)^3-4*lam*a x*v x
+    let V2 := fun x => 4*C*K/(a x)^2+8*C*lam+12*C*(v x)^2/(a x)^4+4*K*(a x)^2*lam+8*(a x)^4*lam^2-4*lam*(v x)^2
+    let V3 := fun x => -32*C*K*v x/(a x)^3-48*C*lam*v x/a x-48*C*(v x)^3/(a x)^5+16*K*a x*lam*v x+48*(a x)^3*lam^2*v x
+    HasDerivAt V (V1 t) t ∧ HasDerivAt V1 (V2 t) t ∧ HasDerivAt V2 (V3 t) t := by
+  dsimp only
+  have hT := h1_tensor_potential_jets a v K lam t ha hv
+  have h2 := (hasDerivAt_const t (2*C)).div (ha.pow 2) (pow_ne_zero 2 ha0)
+  have h3 := (hv.const_mul (-4*C)).div (ha.pow 3) (pow_ne_zero 3 ha0)
+  have h4 := (((hasDerivAt_const t (4*C*K)).div (ha.pow 2) (pow_ne_zero 2 ha0)).add_const (8*C*lam)).add
+    (((hv.pow 2).const_mul (12*C)).div (ha.pow 4) (pow_ne_zero 4 ha0))
+  refine ⟨?_,?_,?_⟩
+  · have h := h2.add hT.1
+    have hf : (fun x => 2*C/(a x)^2+(-2*lam*(a x)^2))=(fun x => 2*C/(a x)^2-2*lam*(a x)^2) := by funext x; ring
+    change HasDerivAt (fun x => 2*C/(a x)^2+(-2*lam*(a x)^2)) _ t at h
+    rw [hf] at h
+    exact h.congr_deriv (by field_simp [ha0]; ring)
+  · have h := h3.add hT.2.1
+    have hf : (fun x => -4*C*v x/(a x)^3+(-4*lam*a x*v x))=(fun x => -4*C*v x/(a x)^3-4*lam*a x*v x) := by funext x; ring
+    change HasDerivAt (fun x => -4*C*v x/(a x)^3+(-4*lam*a x*v x)) _ t at h
+    rw [hf] at h
+    exact h.congr_deriv (by field_simp [ha0]; ring)
+  · have h := h4.add hT.2.2
+    have hf : (fun x => (4*C*K/(a x)^2+8*C*lam+12*C*(v x)^2/(a x)^4)+
+       (4*K*(a x)^2*lam+8*(a x)^4*lam^2-4*lam*(v x)^2))=
+      (fun x => 4*C*K/(a x)^2+8*C*lam+12*C*(v x)^2/(a x)^4+4*K*(a x)^2*lam+8*(a x)^4*lam^2-4*lam*(v x)^2) := by funext x; ring
+    change HasDerivAt (fun x => (4*C*K/(a x)^2+8*C*lam+12*C*(v x)^2/(a x)^4)+
+       (4*K*(a x)^2*lam+8*(a x)^4*lam^2-4*lam*(v x)^2)) _ t at h
+    rw [hf] at h
+    exact h.congr_deriv (by field_simp [ha0]; ring)
+
+/-- Actual commutation on the full real line for the tensor potential. -/
+theorem h1_tensor_lax_commutation {C K lam : ℝ} (b : RadiationCycle C K lam)
+    (f f1 f2 f3 f4 f5 : ℝ → ℝ)
+    (hf : ∀ t, HasDerivAt f (f1 t) t) (hf1 : ∀ t, HasDerivAt f1 (f2 t) t)
+    (hf2 : ∀ t, HasDerivAt f2 (f3 t) t) (hf3 : ∀ t, HasDerivAt f3 (f4 t) t)
+    (hf4 : ∀ t, HasDerivAt f4 (f5 t) t) :
+    let V := fun t => -2*lam*(b.a t)^2
+    h1Lax K V (h1Schrodinger V f)=h1Schrodinger V (h1Lax K V f) := by
+  dsimp only
+  let V := fun t => -2*lam*(b.a t)^2
+  let V1 := fun t => -4*lam*b.a t*b.v t
+  let V2 := fun t => 4*K*(b.a t)^2*lam+8*(b.a t)^4*lam^2-4*lam*(b.v t)^2
+  let V3 := fun t => 16*K*b.a t*lam*b.v t+48*(b.a t)^3*lam^2*b.v t
+  have hj (t : ℝ) := h1_tensor_potential_jets b.a b.v K lam t (b.da t) (b.dv t)
+  have hkdv (t : ℝ) : V3 t-6*V t*V1 t+4*K*V1 t=0 := (fg6_tensor_kdv (b.a t) (b.v t) C K lam (b.friedmann t)).2
+  have h := h1_stationary_commutation V V1 V2 V3 f f1 f2 f3 f4 f5 K Set.univ isOpen_univ
+    (fun t _ => (hj t).1) (fun t _ => (hj t).2.1) (fun t _ => (hj t).2.2)
+    (fun t _ => hf t) (fun t _ => hf1 t) (fun t _ => hf2 t) (fun t _ => hf3 t) (fun t _ => hf4 t)
+    (fun t _ => hkdv t)
+  funext t
+  exact h (Set.mem_univ t)
+
+/-- Actual commutation on the complement of the scalar potential poles. -/
+theorem h1_scalar_lax_commutation {C K lam : ℝ} (b : RadiationCycle C K lam)
+    (f f1 f2 f3 f4 f5 : ℝ → ℝ)
+    (hf : ∀ t, b.a t≠0 → HasDerivAt f (f1 t) t) (hf1 : ∀ t, b.a t≠0 → HasDerivAt f1 (f2 t) t)
+    (hf2 : ∀ t, b.a t≠0 → HasDerivAt f2 (f3 t) t) (hf3 : ∀ t, b.a t≠0 → HasDerivAt f3 (f4 t) t)
+    (hf4 : ∀ t, b.a t≠0 → HasDerivAt f4 (f5 t) t) :
+    let V := fun t => 2*C/(b.a t)^2-2*lam*(b.a t)^2
+    ∀ t, b.a t≠0 → h1Lax K V (h1Schrodinger V f) t=h1Schrodinger V (h1Lax K V f) t := by
+  dsimp only
+  let U := {t : ℝ | b.a t≠0}
+  have hU : IsOpen U := isOpen_ne_fun (cycle_continuous b) continuous_const
+  let V := fun t => 2*C/(b.a t)^2-2*lam*(b.a t)^2
+  let V1 := fun t => -4*C*b.v t/(b.a t)^3-4*lam*b.a t*b.v t
+  let V2 := fun t => 4*C*K/(b.a t)^2+8*C*lam+12*C*(b.v t)^2/(b.a t)^4+4*K*(b.a t)^2*lam+8*(b.a t)^4*lam^2-4*lam*(b.v t)^2
+  let V3 := fun t => -32*C*K*b.v t/(b.a t)^3-48*C*lam*b.v t/b.a t-48*C*(b.v t)^3/(b.a t)^5+16*K*b.a t*lam*b.v t+48*(b.a t)^3*lam^2*b.v t
+  have hj (t : ℝ) (ht : t∈U) := h1_scalar_potential_jets b.a b.v C K lam t ht (b.da t) (b.dv t)
+  have hkdv (t : ℝ) (ht : t∈U) : V3 t-6*V t*V1 t+4*K*V1 t=0 := (fg6_scalar_kdv (b.a t) (b.v t) C K lam ht (b.friedmann t)).2
+  have h := h1_stationary_commutation V V1 V2 V3 f f1 f2 f3 f4 f5 K U hU
+    (fun t ht => (hj t ht).1) (fun t ht => (hj t ht).2.1) (fun t ht => (hj t ht).2.2)
+    hf hf1 hf2 hf3 hf4 hkdv
+  intro t ht
+  exact h ht
+
+end LemScalar
+
+namespace LemScalar
+open Filter Topology
+
+/-- The certified real/complex matching construction retains the entire complex differential jet. -/
+theorem h1_complex_crossing_matches_real_jet (a v q p : ℝ → ℝ) (C K lam E : ℝ)
+    (ha0 : a 0=0) (hv0 : v 0≠0) (hC : (v 0)^2=C)
+    (hreal : ∀ᶠ t in 𝓝 (0:ℝ),
+      let D := ampSq (a t) (v t) E
+      let d := ampJet (a t) (v t) E K lam
+      HasDerivAt a (v t) t ∧ HasDerivAt v (-K*a t-2*lam*(a t)^3) t ∧
+      HasDerivAt q (d/(2*D)*q t+(a t)^2/D*p t) t ∧
+      HasDerivAt p (d/(2*D)*p t-phaseSq C K lam E*(a t)^2/D*q t) t) :
+    ∃ A V Q P : ℂ → ℂ, AnalyticAt ℂ A 0 ∧ AnalyticAt ℂ V 0 ∧ AnalyticAt ℂ Q 0 ∧ AnalyticAt ℂ P 0 ∧
+      A 0=0 ∧ V 0=(v 0:ℂ) ∧ Q 0=(q 0:ℂ) ∧ P 0=(p 0:ℂ) ∧
+      MeromorphicAt (fun z => Q z/A z) 0 ∧
+      (∀ᶠ (t : ℝ) in 𝓝 (0:ℝ), A (t:ℂ)=(a t:ℂ) ∧ V (t:ℂ)=(v t:ℂ) ∧ Q (t:ℂ)=(q t:ℂ) ∧ P (t:ℂ)=(p t:ℂ)) ∧
+      (∀ᶠ z in 𝓝 (0:ℂ),
+        let D := (V z)^2+(E:ℂ)*(A z)^2
+        let d := 2*A z*V z*((E:ℂ)-(K:ℂ)-2*(lam:ℂ)*(A z)^2)
+        HasDerivAt A (V z) z ∧ HasDerivAt V (-(K:ℂ)*A z-2*(lam:ℂ)*(A z)^3) z ∧
+        (V z)^2=(C:ℂ)-(K:ℂ)*(A z)^2-(lam:ℂ)*(A z)^4 ∧ D≠0 ∧
+        HasDerivAt Q (d/(2*D)*Q z+(A z)^2/D*P z) z ∧
+        HasDerivAt P (d/(2*D)*P z-(E:ℂ)*(((E:ℂ)-(K:ℂ))^2+4*(C:ℂ)*(lam:ℂ))*(A z)^2/D*Q z) z) := by
+  have hv0' : (v 0:ℂ)≠0 := by exact_mod_cast hv0
+  have hC' : (v 0:ℂ)^2=(C:ℂ) := by exact_mod_cast hC
+  obtain ⟨A,V,Q,P,hA,hV,hQ,hP,hA0,hV0,hQ0,hP0,hm,hcomplex⟩ :=
+    complex_regular_crossing_exists (C:ℂ) (K:ℂ) (lam:ℂ) (E:ℂ) (v 0:ℂ) (q 0:ℂ) (p 0:ℂ) hv0' hC'
+  let f := fun t : ℝ => (A (t:ℂ),V (t:ℂ),Q (t:ℂ),P (t:ℂ))
+  let g := fun t : ℝ => ((a t:ℂ),(v t:ℂ),(q t:ℂ),(p t:ℂ))
+  have hf : ∀ᶠ t in 𝓝 (0:ℝ), HasDerivAt f (crossingVectorField (C:ℂ) (K:ℂ) (lam:ℂ) (E:ℂ) (f t)) t := by
+    have hco : Tendsto (fun t : ℝ => (t:ℂ)) (𝓝 0) (𝓝 0) := by
+      simpa using (Complex.continuous_ofReal.continuousAt (x := (0:ℝ))).tendsto
+    filter_upwards [hco.eventually hcomplex] with t ht
+    dsimp only at ht
+    exact (ht.1.comp_ofReal).prodMk ((ht.2.1.comp_ofReal).prodMk ((ht.2.2.2.2.1.comp_ofReal).prodMk (ht.2.2.2.2.2.comp_ofReal)))
+  have hg : ∀ᶠ t in 𝓝 (0:ℝ), HasDerivAt g (crossingVectorField (C:ℂ) (K:ℂ) (lam:ℂ) (E:ℂ) (g t)) t := by
+    filter_upwards [hreal] with t ht
+    dsimp only at ht
+    have hj := (ht.1.ofReal_comp).prodMk ((ht.2.1.ofReal_comp).prodMk ((ht.2.2.1.ofReal_comp).prodMk (ht.2.2.2.ofReal_comp)))
+    simpa [g,crossingVectorField,ampSq,ampJet,phaseSq,complexAmpSq,complexAmpJet,complexPhaseSq] using hj
+  have he : f 0=g 0 := by simp [f,g,hA0,hV0,hQ0,hP0,ha0]
+  have hn : complexAmpSq (f 0).1 (f 0).2.1 (E:ℂ)≠0 := by
+    simpa [f,complexAmpSq,hA0,hV0] using pow_ne_zero 2 hv0'
+  have hh := crossingVectorField_real_unique (C:ℂ) (K:ℂ) (lam:ℂ) (E:ℂ) f g he hn hf hg
+  refine ⟨A,V,Q,P,hA,hV,hQ,hP,hA0,hV0,hQ0,hP0,hm,?_,hcomplex⟩
+  filter_upwards [hh] with t ht
+  exact ⟨congrArg Prod.fst ht,congrArg (fun x => x.2.1) ht,congrArg (fun x => x.2.2.1) ht,congrArg (fun x => x.2.2.2) ht⟩
+
+
+/-! Exact regular Laurent coefficient of the actual canonical solution at every crossing. -/
+theorem h1_cycle_regular_laurent {C K lam : ℝ} (b : RadiationCycle C K lam) (E s : ℝ) (hs : b.a s=0)
+    (q r : ℝ → ℝ) (h : CycleRegular b E q r) (hq0 : q s=0) :
+    ∃ A Q G : ℂ → ℂ, AnalyticAt ℂ A 0 ∧ AnalyticAt ℂ Q 0 ∧ AnalyticAt ℂ G 0 ∧
+      G 0=(b.v s:ℂ)*(r s:ℂ)/3 ∧ (∀ᶠ z in 𝓝 (0:ℂ), Q z/A z=z^2*G z) ∧
+      (∀ᶠ (t : ℝ) in 𝓝 (0:ℝ), A (t:ℂ)=(b.a (t+s):ℂ) ∧ Q (t:ℂ)=(q (t+s):ℂ) ∧ Q (t:ℂ)/A (t:ℂ)=((q (t+s)/b.a (t+s):ℝ):ℂ)) := by
+  let a := fun t : ℝ => b.a (t+s)
+  let v := fun t : ℝ => b.v (t+s)
+  let q' := fun t : ℝ => q (t+s)
+  let r' := fun t : ℝ => r (t+s)
+  have ha (t : ℝ) : HasDerivAt a (v t) t := by
+    simpa [a,v] using (b.da (t+s)).comp t ((hasDerivAt_id t).add_const s)
+  have hv (t : ℝ) : HasDerivAt v (-K*a t-2*lam*(a t)^3) t := by
+    simpa [a,v] using (b.dv (t+s)).comp t ((hasDerivAt_id t).add_const s)
+  have hq (t : ℝ) : HasDerivAt q' (allEnergyF (a t) (v t) C K E*q' t+(a t)^2*r' t) t := by
+    simpa [a,v,q',r'] using (h.1 (t+s)).comp t ((hasDerivAt_id t).add_const s)
+  have hr (t : ℝ) : HasDerivAt r' (-allEnergyB (a t) (v t) C K lam E*q' t-allEnergyF (a t) (v t) C K E*r' t) t := by
+    simpa [a,v,q',r'] using (h.2 (t+s)).comp t ((hasDerivAt_id t).add_const s)
+  have hF (t : ℝ) : (v t)^2=C-K*(a t)^2-lam*(a t)^4 := b.friedmann (t+s)
+  have ha0 : a 0=0 := by simpa [a] using hs
+  have hv2 : (v 0)^2=C := by simpa [v] using (fg9_crossing_simple b s hs).1
+  have hv0 : v 0≠0 := by simpa [v] using (fg9_crossing_simple b s hs).2
+  let D := fun t => ampSq (a t) (v t) E
+  let p := fun t => D t*r' t+allEnergyL (a t) (v t) C K lam E*q' t
+  have hD0 : D 0=C := by simp [D,ampSq,ha0,hv2]
+  have hD : D 0≠0 := by rw [hD0]; exact ne_of_gt b.C_pos
+  have hDc : ContinuousAt D 0 := (ampSq_deriv a v E K lam 0 (ha 0) (hv 0)).continuousAt
+  have hDn : ∀ᶠ t in 𝓝 (0:ℝ), D t≠0 := hDc.eventually_ne hD
+  have hj : ∀ᶠ t in 𝓝 (0:ℝ),
+    let D := ampSq (a t) (v t) E
+    let d := ampJet (a t) (v t) E K lam
+    HasDerivAt a (v t) t ∧ HasDerivAt v (-K*a t-2*lam*(a t)^3) t ∧
+    HasDerivAt q' (d/(2*D)*q' t+(a t)^2/D*p t) t ∧ HasDerivAt p (d/(2*D)*p t-phaseSq C K lam E*(a t)^2/D*q' t) t := by
+    filter_upwards [hDn] with t ht
+    have hh := allEnergy_to_amplitude_jet a v q' r' C K lam E t (ne_of_gt b.C_pos) ht (hF t) (ha t) (hv t) (hq t) (hr t)
+    exact ⟨ha t,hv t,hh.1,hh.2⟩
+  obtain ⟨A,V,Q,P,hA,hV,hQ,hP,hA0,hV0,hQ0,hP0,_,he,hjc⟩ := h1_complex_crossing_matches_real_jet a v q' p C K lam E ha0 hv0 hv2 hj
+  have hvc : (v 0:ℂ)≠0 := by exact_mod_cast hv0
+  have hqz : Q 0=0 := by rw [hQ0]; simp [q',hq0]
+  have h0 := Filter.Eventually.self_of_nhds hjc
+  have hAd : HasDerivAt A (v 0:ℂ) 0 := by simpa only [hV0] using h0.1
+  have hQd : ∀ᶠ z in 𝓝 (0:ℂ), HasDerivAt Q (complexAmpJet (A z) (V z) (E:ℂ) (K:ℂ) (lam:ℂ)/(2*complexAmpSq (A z) (V z) (E:ℂ))*Q z+
+      (A z)^2/complexAmpSq (A z) (V z) (E:ℂ)*P z) z := by
+    filter_upwards [hjc] with z hz
+    dsimp only at hz
+    exact hz.2.2.2.2.1
+  obtain ⟨G,hG,hG0,hGQ⟩ := h1_complex_regular_branch A V Q P (E:ℂ) (K:ℂ) (lam:ℂ) (v 0:ℂ) hA hV hQ hP hA0 hV0 hvc hAd hqz hQd
+  have hpz : p 0=C*r s := by simp [p,hD0,r',q',hq0]
+  have hvC : (b.v s:ℂ)^2=(C:ℂ) := by
+    exact_mod_cast (fg9_crossing_simple b s hs).1
+  have hvn : (b.v s:ℂ)≠0 := by exact_mod_cast (fg9_crossing_simple b s hs).2
+  have hGval : G 0=(b.v s:ℂ)*(r s:ℂ)/3 := by
+    rw [hG0,hP0,hpz]
+    push_cast
+    have hv_eq : v 0=b.v s := by simp [v]
+    rw [hv_eq,← hvC]
+    field_simp [hvn]; ring
+  refine ⟨A,Q,G,hA,hQ,hG,hGval,hGQ,?_⟩
+  filter_upwards [he] with t ht
+  exact ⟨ht.1,ht.2.2.1,by rw [ht.1,ht.2.2.1]; norm_cast⟩
+
+end LemScalar
+
+namespace LemScalar
+open MeasureTheory Filter Topology
+
+/-- Numerator identities for the argument of v+i*omega*a. -/
+theorem h1_background_rotation_algebra (a v C K lam omega : ℝ)
+    (hF : v^2=C-K*a^2-lam*a^4) :
+    let D := ampSq a v (omega^2)
+    let d := ampJet a v (omega^2) K lam
+    (-K*a-2*lam*a^3)*D-v*d/2= -omega^2*a*(C+lam*a^4) ∧
+      omega*(v*D-a*d/2)=omega*v*(C+lam*a^4) := by
+  dsimp only
+  unfold ampSq ampJet
+  constructor
+  · linear_combination (-omega^2*a)*hF
+  · linear_combination (omega*v)*hF
+
+noncomputable def h1BackgroundRate {C K lam : ℝ} (b : RadiationCycle C K lam) (omega t : ℝ) : ℝ :=
+  omega*(C+lam*(b.a t)^4)/ampSq (b.a t) (b.v t) (omega^2)
+
+noncomputable def h1BackgroundAngle {C K lam : ℝ} (b : RadiationCycle C K lam) (omega t : ℝ) : ℝ :=
+  ∫ x in (0:ℝ)..t, h1BackgroundRate b omega x
+
+/-- This angle is the genuine argument of the normalized background state. -/
+theorem h1_background_angle_rotation {C K lam : ℝ} (b : RadiationCycle C K lam) (omega : ℝ)
+    (ho : 0<omega) :
+    let D := fun t => ampSq (b.a t) (b.v t) (omega^2)
+    let theta := h1BackgroundAngle b omega
+    (∀ t, HasDerivAt theta (h1BackgroundRate b omega t) t) ∧ StrictMono theta ∧ theta 0=0 ∧
+    (∀ t, Real.cos (theta t)=b.v t/Real.sqrt (D t) ∧ Real.sin (theta t)=omega*b.a t/Real.sqrt (D t)) := by
+  dsimp only
+  let D := fun t => ampSq (b.a t) (b.v t) (omega^2)
+  let d := fun t => ampJet (b.a t) (b.v t) (omega^2) K lam
+  let R := fun t => Real.sqrt (D t)
+  let g := h1BackgroundRate b omega
+  let theta := h1BackgroundAngle b omega
+  let c := fun t => b.v t/R t
+  let s := fun t => omega*b.a t/R t
+  have hD (t : ℝ) : 0<D t := ampSq_pos (b.a t) (b.v t) C K lam (omega^2) b.C_pos (sq_pos_of_ne_zero (ne_of_gt ho)) (b.friedmann t)
+  have hd (t : ℝ) : HasDerivAt D (d t) t := ampSq_deriv b.a b.v (omega^2) K lam t (b.da t) (b.dv t)
+  have hDc : Continuous D := continuous_iff_continuousAt.2 (fun t => (hd t).continuousAt)
+  have hg : Continuous g := (continuous_const.mul (continuous_const.add (continuous_const.mul ((cycle_continuous b).pow 4)))).div hDc (fun t => ne_of_gt (hD t))
+  have hgpos (t : ℝ) : 0<g t := by
+    change 0<omega*(C+lam*(b.a t)^4)/D t
+    exact div_pos (mul_pos ho (add_pos_of_pos_of_nonneg b.C_pos (mul_nonneg b.lam_pos.le (by positivity)))) (hD t)
+  have ht (t : ℝ) : HasDerivAt theta (g t) t :=
+    (intervalIntegral.integral_hasStrictDerivAt_right (hg.intervalIntegrable (μ := volume) 0 t) (hg.stronglyMeasurableAtFilter _ _) hg.continuousAt).hasDerivAt
+  have hmono : StrictMono theta := strictMono_of_deriv_pos (fun t => by rw [(ht t).deriv]; exact hgpos t)
+  have ht0 : theta 0=0 := by simp [theta,h1BackgroundAngle]
+  have hR2 (t : ℝ) : (R t)^2=D t := Real.sq_sqrt (hD t).le
+  have hRn (t : ℝ) : R t≠0 := ne_of_gt (Real.sqrt_pos.2 (hD t))
+  have hRd (t : ℝ) : HasDerivAt R (d t/(2*R t)) t := (hd t).sqrt (ne_of_gt (hD t))
+  have hc (t : ℝ) : HasDerivAt c (-g t*s t) t := by
+    apply ((b.dv t).div (hRd t) (hRn t)).congr_deriv
+    change ((-K*b.a t-2*lam*(b.a t)^3)*R t-b.v t*(d t/(2*R t)))/(R t)^2 =
+      -(omega*(C+lam*(b.a t)^4)/D t)*(omega*b.a t/R t)
+    have hj : (-K*b.a t-2*lam*(b.a t)^3)*D t-b.v t*d t/2= -omega^2*b.a t*(C+lam*(b.a t)^4) :=
+      (h1_background_rotation_algebra (b.a t) (b.v t) C K lam omega (b.friedmann t)).1
+    calc
+      _ = ((-K*b.a t-2*lam*(b.a t)^3)*D t-b.v t*d t/2)/(R t*D t) := by rw [← hR2 t]; field_simp [hRn t]; ring
+      _ = _ := by rw [hj]; field_simp [hRn t,ne_of_gt (hD t)]; ring
+  have hs (t : ℝ) : HasDerivAt s (g t*c t) t := by
+    apply (((b.da t).const_mul omega).div (hRd t) (hRn t)).congr_deriv
+    change (omega*b.v t*R t-omega*b.a t*(d t/(2*R t)))/(R t)^2 =
+      omega*(C+lam*(b.a t)^4)/D t*(b.v t/R t)
+    have hj : omega*(b.v t*D t-b.a t*d t/2)=omega*b.v t*(C+lam*(b.a t)^4) :=
+      (h1_background_rotation_algebra (b.a t) (b.v t) C K lam omega (b.friedmann t)).2
+    calc
+      _ = omega*(b.v t*D t-b.a t*d t/2)/(R t*D t) := by rw [← hR2 t]; field_simp [hRn t]; ring
+      _ = _ := by rw [hj]; field_simp [hRn t,ne_of_gt (hD t)]; ring
+  have hcos (t : ℝ) : HasDerivAt (fun x => Real.cos (theta x)) (-g t*Real.sin (theta t)) t :=
+    ((ht t).cos).congr_deriv (by ring)
+  have hsin (t : ℝ) : HasDerivAt (fun x => Real.sin (theta x)) (g t*Real.cos (theta t)) t :=
+    ((ht t).sin).congr_deriv (by ring)
+  let J := fun t => (c t-Real.cos (theta t))^2+(s t-Real.sin (theta t))^2
+  have hJ (t : ℝ) : HasDerivAt J 0 t := by
+    apply ((((hc t).sub (hcos t)).pow 2).add (((hs t).sub (hsin t)).pow 2)).congr_deriv
+    norm_num; ring
+  have hD0 : D 0=C := by simp [D,ampSq,b.a_zero,cycle_velocity_sq_zero b]
+  have hc0 : c 0=1 := by dsimp [c,R]; rw [hD0,b.v_zero]; exact div_self (ne_of_gt (Real.sqrt_pos.2 b.C_pos))
+  have hs0 : s 0=0 := by simp [s,b.a_zero]
+  have hJ0 : J 0=0 := by simp [J,hc0,hs0,ht0]
+  refine ⟨ht,hmono,ht0,?_⟩
+  intro t
+  have h := is_const_of_deriv_eq_zero (fun x => (hJ x).differentiableAt) (fun x => (hJ x).deriv) t 0
+  change J t=J 0 at h
+  rw [hJ0] at h
+  change (c t-Real.cos (theta t))^2+(s t-Real.sin (theta t))^2=0 at h
+  have hc' : (c t-Real.cos (theta t))^2=0 := by nlinarith [sq_nonneg (s t-Real.sin (theta t))]
+  have hs' : (s t-Real.sin (theta t))^2=0 := by nlinarith [sq_nonneg (c t-Real.cos (theta t))]
+  exact ⟨(sub_eq_zero.mp (sq_eq_zero_iff.mp hc')).symm,(sub_eq_zero.mp (sq_eq_zero_iff.mp hs')).symm⟩
+
+/-- The normalized background rotates by exactly pi over the positive half-cycle,
+with no winding-number assumption and for every positive frequency. -/
+theorem h1_background_half_turn {C K lam : ℝ} (b : RadiationCycle C K lam) (omega : ℝ) (ho : 0<omega) :
+    h1BackgroundAngle b omega b.L=Real.pi := by
+  obtain ⟨hd,hm,h0,hrot⟩ := h1_background_angle_rotation b omega ho
+  let theta := h1BackgroundAngle b omega
+  have hcont : Continuous theta := continuous_iff_continuousAt.2 (fun t => (hd t).continuousAt)
+  have hpos : 0<theta b.L := by have hh := hm b.L_pos; rw [h0] at hh; exact hh
+  have haL : b.a b.L=0 := by simpa only [zero_add,b.a_zero,neg_zero] using b.anti 0
+  have hsinL : Real.sin (theta b.L)=0 := by rw [(hrot b.L).2,haL,mul_zero,zero_div]
+  have hlo : Real.pi≤theta b.L := by
+    by_contra! hh
+    exact (ne_of_gt (Real.sin_pos_of_pos_of_lt_pi hpos hh)) hsinL
+  have hhi : theta b.L≤Real.pi := by
+    by_contra! hh
+    have hp : Real.pi∈Set.Icc (theta 0) (theta b.L) := by rw [h0]; exact ⟨Real.pi_pos.le,hh.le⟩
+    obtain ⟨t,ht,he⟩ := intermediate_value_Icc b.L_pos.le hcont.continuousOn hp
+    have ht0 : 0<t := by
+      by_contra! hn
+      have hz : t=0 := le_antisymm hn ht.1
+      rw [hz,h0] at he
+      exact (ne_of_gt Real.pi_pos) he.symm
+    have htL : t<b.L := by
+      by_contra! hn
+      have hz : t=b.L := le_antisymm ht.2 hn
+      rw [hz] at he
+      exact (ne_of_gt hh) he
+    have hsin : 0<Real.sin (theta t) := by
+      rw [(hrot t).2]
+      exact div_pos (mul_pos ho (b.positive t ⟨ht0,htL⟩))
+        (Real.sqrt_pos.2 (ampSq_pos (b.a t) (b.v t) C K lam (omega^2) b.C_pos (sq_pos_of_ne_zero (ne_of_gt ho)) (b.friedmann t)))
+    rw [he,Real.sin_pi] at hsin
+    exact (lt_irrefl 0) hsin
+  exact le_antisymm hhi hlo
+
+/-- Algebraic phase correspondence with no singularity even at a=0. -/
+theorem h1_phase_kernel_identity (a v C K lam x E omega : ℝ)
+    (hx : x≠0) (hE : E=x+K-C*lam/x)
+    (hF : v^2=C-K*a^2-lam*a^4) (hDT : x-lam*a^2≠0)
+    (hDS : ampSq a v E≠0) :
+    (x+C*lam/x)*omega*a^2/ampSq a v E =
+      2*(x*omega)/(x-lam*a^2)-omega-omega*(C+lam*a^4)/ampSq a v E := by
+  have hf : ampSq a v E=(x-lam*a^2)*(C/x+a^2) := by
+    unfold ampSq
+    rw [hF,hE]
+    field_simp [hx]; ring
+  have hB : C/x+a^2≠0 := by
+    intro h
+    exact hDS (by rw [hf,h,mul_zero])
+  rw [hf]
+  field_simp [hx,hDT,hB]; ring
+
+/-- The positive tensor band is mapped onto the positive scalar band by the
+same isogeny coordinate, with the corresponding positive square roots. -/
+theorem h1_positive_isogeny_parameters {C K lam : ℝ} (b : RadiationCycle C K lam) (x : ℝ)
+    (hx : lam*b.M<x) :
+    let E := x+K-C*lam/x
+    let omega := Real.sqrt E
+    0<x ∧ 0<E ∧ 0<omega ∧ Real.sqrt (tensorN C K lam (x+K))=x*omega ∧
+      Real.sqrt (phaseSq C K lam E)=(x+C*lam/x)*omega := by
+  dsimp only
+  let E := x+K-C*lam/x
+  let omega := Real.sqrt E
+  have hx0 : 0<x := lt_trans (mul_pos b.lam_pos b.M_pos) hx
+  have hb : 0<K+lam*b.M := by
+    by_contra! h
+    have hh := mul_nonpos_of_nonneg_of_nonpos b.M_pos.le h
+    linarith [b.turning,b.C_pos]
+  have hf : E=(x-lam*b.M)*(x+K+lam*b.M)/x := by
+    dsimp [E]
+    have hCterm : C*lam/x=b.M*(K+lam*b.M)*lam/x := congrArg (fun c : ℝ => c*lam/x) b.turning
+    rw [hCterm]
+    field_simp [ne_of_gt hx0]; ring
+  have hE : 0<E := by rw [hf]; exact div_pos (mul_pos (sub_pos.mpr hx) (by linarith)) hx0
+  have ho : 0<omega := Real.sqrt_pos.2 hE
+  have ht : tensorN C K lam (x+K)=x^2*E := by unfold tensorN; dsimp [E]; field_simp [ne_of_gt hx0]; ring
+  have hs : phaseSq C K lam E=E*(x+C*lam/x)^2 := by unfold phaseSq; dsimp [E]; field_simp [ne_of_gt hx0]; ring
+  have hxp : 0<x+C*lam/x := add_pos hx0 (div_pos (mul_pos b.C_pos b.lam_pos) hx0)
+  refine ⟨hx0,hE,ho,?_,?_⟩
+  · rw [ht,Real.sqrt_mul (sq_nonneg x) E,Real.sqrt_sq hx0.le]
+  · rw [hs,Real.sqrt_mul hE.le ((x+C*lam/x)^2),Real.sqrt_sq hxp.le]
+    ring
+
+noncomputable def h1TensorAngle {C K lam : ℝ} (b : RadiationCycle C K lam) (T t : ℝ) : ℝ :=
+  cycleAngle (fun s => tensorD (b.a s) K lam T) (fun _ => 1) (Real.sqrt (tensorN C K lam T)) 0 t
+
+noncomputable def h1ScalarAngle {C K lam : ℝ} (b : RadiationCycle C K lam) (E t : ℝ) : ℝ :=
+  cycleAngle (fun s => ampSq (b.a s) (b.v s) E) b.a (Real.sqrt (phaseSq C K lam E)) 0 t
+
+/-- Exact phase correspondence along the entire real trajectory, derived from
+continuous nonsingular kernels. It is not inferred merely from curve isogeny. -/
+theorem h1_isogeny_phase_trajectory {C K lam : ℝ} (b : RadiationCycle C K lam) (x t : ℝ)
+    (hx : lam*b.M<x) :
+    let E := x+K-C*lam/x
+    h1ScalarAngle b E t=2*h1TensorAngle b (x+K) t-Real.sqrt E*t-h1BackgroundAngle b (Real.sqrt E) t := by
+  dsimp only
+  let E := x+K-C*lam/x
+  let omega := Real.sqrt E
+  obtain ⟨hx0,hE,ho,htN,hsN⟩ := h1_positive_isogeny_parameters b x hx
+  have ho2 : omega^2=E := Real.sq_sqrt hE.le
+  let DT := fun s => tensorD (b.a s) K lam (x+K)
+  let DS := fun s => ampSq (b.a s) (b.v s) E
+  have hDT (s : ℝ) : 0<DT s := by
+    unfold DT tensorD
+    linarith [mul_le_mul_of_nonneg_left (b.bound s) b.lam_pos.le]
+  have hDS (s : ℝ) : 0<DS s := ampSq_pos (b.a s) (b.v s) C K lam E b.C_pos hE (b.friedmann s)
+  have hcT : Continuous DT := continuous_iff_continuousAt.2 (fun s => (tensorD_deriv b.a b.v K lam (x+K) s (b.da s)).continuousAt)
+  have hcS : Continuous DS := continuous_iff_continuousAt.2 (fun s => (ampSq_deriv b.a b.v E K lam s (b.da s) (b.dv s)).continuousAt)
+  have hdT (s : ℝ) := cycleAngle_deriv DT (fun _ => (1:ℝ)) (Real.sqrt (tensorN C K lam (x+K))) 0 s hDT hcT continuous_const
+  have hdS (s : ℝ) := cycleAngle_deriv DS b.a (Real.sqrt (phaseSq C K lam E)) 0 s hDS hcS (cycle_continuous b)
+  have hdb := (h1_background_angle_rotation b omega ho).1
+  have hd (s : ℝ) : HasDerivAt (fun z => h1ScalarAngle b E z-2*h1TensorAngle b (x+K) z+omega*z+h1BackgroundAngle b omega z) 0 s := by
+    have hh := (((hdS s).sub ((hdT s).const_mul 2)).add ((hasDerivAt_id s).const_mul omega)).add (hdb s)
+    change HasDerivAt (fun z => h1ScalarAngle b E z-2*h1TensorAngle b (x+K) z+omega*z+h1BackgroundAngle b omega z) _ s at hh
+    apply hh.congr_deriv
+    change Real.sqrt (phaseSq C K lam E)*(b.a s)^2/DS s-2*(Real.sqrt (tensorN C K lam (x+K))*(1:ℝ)^2/DT s)+omega+h1BackgroundRate b omega s=0
+    rw [hsN,htN,one_pow,mul_one]
+    have hdt : DT s=x-lam*(b.a s)^2 := by dsimp [DT,tensorD]; ring
+    have hds : ampSq (b.a s) (b.v s) (omega^2)=DS s := by rw [ho2]
+    have hkernel := h1_phase_kernel_identity (b.a s) (b.v s) C K lam x E omega (ne_of_gt hx0) rfl (b.friedmann s) (by rw [← hdt]; exact ne_of_gt (hDT s)) (ne_of_gt (hDS s))
+    change (x+C*lam/x)*omega*(b.a s)^2/DS s-2*(x*omega/DT s)+omega+omega*(C+lam*(b.a s)^4)/ampSq (b.a s) (b.v s) (omega^2)=0
+    rw [hds,hdt]
+    change (x+C*lam/x)*omega*(b.a s)^2/ampSq (b.a s) (b.v s) E-2*(x*omega/(x-lam*(b.a s)^2))+omega+omega*(C+lam*(b.a s)^4)/ampSq (b.a s) (b.v s) E=0
+    linear_combination hkernel
+  have h := is_const_of_deriv_eq_zero (fun s => (hd s).differentiableAt) (fun s => (hd s).deriv) t 0
+  change h1ScalarAngle b E t-2*h1TensorAngle b (x+K) t+omega*t+h1BackgroundAngle b omega t=
+    h1ScalarAngle b E 0-2*h1TensorAngle b (x+K) 0+omega*0+h1BackgroundAngle b omega 0 at h
+  have hzero : h1ScalarAngle b E 0-2*h1TensorAngle b (x+K) 0+omega*0+h1BackgroundAngle b omega 0=0 := by
+    simp [h1ScalarAngle,h1TensorAngle,cycleAngle,h1BackgroundAngle]
+  rw [hzero] at h
+  linarith
+
+/-- Exact real Gauss–Lamé phase correspondence for every admissible curvature.
+The scalar phase is the doubled tensor phase minus the background free phase
+and the geometrically determined half-turn pi. -/
+theorem h1_isogeny_floquet_phase {C K lam : ℝ} (b : RadiationCycle C K lam) (x : ℝ)
+    (hx : lam*b.M<x) :
+    let E := x+K-C*lam/x
+    h1ScalarAngle b E b.L=2*h1TensorAngle b (x+K) b.L-Real.sqrt E*b.L-Real.pi := by
+  dsimp only
+  have h := h1_isogeny_phase_trajectory b x b.L hx
+  have he := (h1_positive_isogeny_parameters b x hx).2.1
+  dsimp only at h he
+  rw [h1_background_half_turn b (Real.sqrt (x+K-C*lam/x)) (Real.sqrt_pos.2 he)] at h
+  exact h
+
+/-- Scalar trace in terms of the positive tensor-band phase. The scalar
+antiperiodic-frame sign is exactly cancelled by the half-turn. -/
+theorem h1_isogeny_floquet_trace {C K lam : ℝ} (b : RadiationCycle C K lam) (x : ℝ)
+    (hx : lam*b.M<x) :
+    let E := x+K-C*lam/x
+    -2*Real.cos (h1ScalarAngle b E b.L)=2*Real.cos (2*h1TensorAngle b (x+K) b.L-Real.sqrt E*b.L) := by
+  dsimp only
+  rw [h1_isogeny_floquet_phase b x hx,Real.cos_sub_pi]
+  ring
+
+end LemScalar
+
+namespace LemScalar
+
+/-- The positive scalar energies correspond bijectively to the upper tensor
+branch. This gives a usable inverse spectral coordinate, not only a map. -/
+theorem h1_positive_isogeny_inverse {C K lam : ℝ} (b : RadiationCycle C K lam) (E : ℝ) (hE : 0<E) :
+    ∃! x : ℝ, lam*b.M<x ∧ E=x+K-C*lam/x := by
+  let d := Real.sqrt ((E-K)^2+4*C*lam)
+  let x := (E-K+d)/2
+  have hrad : 0<(E-K)^2+4*C*lam := by nlinarith [sq_nonneg (E-K),mul_pos b.C_pos b.lam_pos]
+  have hd2 : d^2=(E-K)^2+4*C*lam := Real.sq_sqrt hrad.le
+  have hd : 0<d := Real.sqrt_pos.2 hrad
+  have hdx : |E-K|<d := by
+    by_contra! h
+    have hh := mul_nonneg (sub_nonneg.mpr h) (show 0≤|E-K|+d by positivity)
+    nlinarith [sq_abs (E-K),mul_pos b.C_pos b.lam_pos]
+  have hx : 0<x := by dsimp [x]; linarith [neg_abs_le (E-K)]
+  have hxpoly : x^2+(K-E)*x-C*lam=0 := by dsimp [x]; linear_combination hd2/4
+  have hEx : E=x+K-C*lam/x := by field_simp [ne_of_gt hx]; linear_combination -hxpoly
+  have hB : 0<K+lam*b.M := by
+    by_contra! h
+    have hh := mul_nonpos_of_nonneg_of_nonpos b.M_pos.le h
+    linarith [b.turning,b.C_pos]
+  have hf : (x-lam*b.M)*(x+K+lam*b.M)=E*x := by
+    have hC := b.turning
+    linear_combination hxpoly+lam*hC
+  have hxM : lam*b.M<x := by
+    by_contra! h
+    have hh := mul_nonpos_of_nonpos_of_nonneg (sub_nonpos.mpr h) (show 0≤x+K+lam*b.M by linarith)
+    linarith [mul_pos hE hx,hf]
+  refine ⟨x,⟨hxM,hEx⟩,?_⟩
+  intro z hz
+  have hz0 : 0<z := lt_trans (mul_pos b.lam_pos b.M_pos) hz.1
+  have h := hz.2.symm.trans hEx
+  have hprod : (z-x)*(z*x+C*lam)=0 := by
+    field_simp [ne_of_gt hx,ne_of_gt hz0] at h
+    linear_combination h
+  rcases mul_eq_zero.mp hprod with h | h
+  · exact sub_eq_zero.mp h
+  · have hh : 0<z*x+C*lam := add_pos (mul_pos hz0 hx) (mul_pos b.C_pos b.lam_pos)
+    exact False.elim ((ne_of_gt hh) h)
+
+/-- Positive tensor phase is the actual normalized Cauchy rotation, including
+all curvatures, with the initial phase chosen at the nonsingular tensor crossing. -/
+theorem h1_tensor_period_rotation {C K lam : ℝ} (b : RadiationCycle C K lam) (x : ℝ)
+    (hx : lam*b.M<x) (y w : ℝ → ℝ) (hy : IsTensorSolution b.a lam (x+K) y w) :
+    let D := fun t => tensorD (b.a t) K lam (x+K)
+    let d := fun t => tensorD1 (b.a t) (b.v t) lam
+    let p := fun t => D t*w t-d t*y t/2
+    let nu := Real.sqrt (tensorN C K lam (x+K))
+    let T := h1TensorAngle b (x+K) b.L
+    y b.L=y 0*Real.cos T+p 0/nu*Real.sin T ∧
+      p b.L=p 0*Real.cos T-nu*y 0*Real.sin T := by
+  dsimp only
+  let D := fun t => tensorD (b.a t) K lam (x+K)
+  let d := fun t => tensorD1 (b.a t) (b.v t) lam
+  let p := fun t => D t*w t-d t*y t/2
+  let nu := Real.sqrt (tensorN C K lam (x+K))
+  obtain ⟨hx0,_,ho,hnu0,_⟩ := h1_positive_isogeny_parameters b x hx
+  have hnu : 0<nu := by change 0<Real.sqrt (tensorN C K lam (x+K)); rw [hnu0]; exact mul_pos hx0 ho
+  have hN : 0<tensorN C K lam (x+K) := Real.sqrt_pos.mp hnu
+  have hnu2 : nu^2=tensorN C K lam (x+K) := Real.sq_sqrt hN.le
+  have hD (t : ℝ) : 0<D t := by unfold D tensorD; linarith [mul_le_mul_of_nonneg_left (b.bound t) b.lam_pos.le]
+  have hd (t : ℝ) : HasDerivAt D (d t) t := tensorD_deriv b.a b.v K lam (x+K) t (b.da t)
+  have hj (t : ℝ) := tensor_to_regular b.a b.v y w C K lam (x+K) t (ne_of_gt (hD t)) (b.friedmann t) (b.da t) (b.dv t) (hy.1 t) (hy.2 t)
+  have hq (t : ℝ) : HasDerivAt y (d t/(2*D t)*y t+(fun _ : ℝ => (1:ℝ)) t^2/D t*p t) t := by simpa [D,d,p] using (hj t).1
+  have hp (t : ℝ) : HasDerivAt p (d t/(2*D t)*p t-nu^2*(fun _ : ℝ => (1:ℝ)) t^2/D t*y t) t := by
+    rw [hnu2]
+    simpa [D,d,p] using (hj t).2
+  have h := regularFlow_formula D (fun _ => (1:ℝ)) d y p nu 0 b.L hnu hD hd continuous_const hq hp
+  have hDp : D b.L=D 0 := by
+    have h := b.anti 0
+    rw [zero_add] at h
+    simp [D,tensorD,h]
+  rw [hDp] at h
+  have hr : Real.sqrt (D 0)≠0 := ne_of_gt (Real.sqrt_pos.2 (hD 0))
+  constructor
+  · change y b.L=y 0*Real.cos (h1TensorAngle b (x+K) b.L)+p 0/nu*Real.sin (h1TensorAngle b (x+K) b.L)
+    rw [h.1]
+    change Real.sqrt (D 0)*(y 0/Real.sqrt (D 0)*Real.cos (h1TensorAngle b (x+K) b.L)+p 0/(nu*Real.sqrt (D 0))*Real.sin (h1TensorAngle b (x+K) b.L))=_
+    field_simp [hr,ne_of_gt hnu]; ring
+  · change p b.L=p 0*Real.cos (h1TensorAngle b (x+K) b.L)-nu*y 0*Real.sin (h1TensorAngle b (x+K) b.L)
+    rw [h.2]
+    change nu*Real.sqrt (D 0)*(p 0/(nu*Real.sqrt (D 0))*Real.cos (h1TensorAngle b (x+K) b.L)-y 0/Real.sqrt (D 0)*Real.sin (h1TensorAngle b (x+K) b.L))=_
+    field_simp [hr,ne_of_gt hnu]; ring
+
+end LemScalar
+
+namespace LemScalar
+
+/-- Construct the real zeta primitive directly from the background. Its
+identification with a chosen lattice zeta is a separate global assertion. -/
+noncomputable def h1RealZeta {C K lam : ℝ} (b : RadiationCycle C K lam) (t : ℝ) : ℝ :=
+  b.v t/b.a t+K*t/3+2*lam*squaredPrimitive b.a t
+
+/-- The reconstructed primitive has derivative minus the scalar Weierstrass
+potential coordinate on each regular interval. -/
+theorem h1_zeta_derivative {C K lam : ℝ} (b : RadiationCycle C K lam) (t : ℝ) (ht : b.a t≠0) :
+    HasDerivAt (h1RealZeta b) (-(C/(b.a t)^2-lam*(b.a t)^2-K/3)) t := by
+  have hH := (b.dv t).div (b.da t) ht
+  have hP := squaredPrimitive_deriv b.a t (cycle_continuous b)
+  have hh := (hH.add (((hasDerivAt_id t).const_mul K).div_const 3)).add (hP.const_mul (2*lam))
+  change HasDerivAt (h1RealZeta b) _ t at hh
+  apply hh.congr_deriv
+  rw [show b.v t*b.v t=(b.v t)^2 by ring,b.friedmann t]
+  field_simp [ht]; ring
+
+/-- Exact real quasi-period increment, without a contour assumption. -/
+theorem h1_zeta_period_increment {C K lam : ℝ} (b : RadiationCycle C K lam) (t : ℝ) :
+    h1RealZeta b (t+b.L)-h1RealZeta b t=K*b.L/3+2*lam*squaredPrimitive b.a b.L := by
+  unfold h1RealZeta
+  rw [b.anti t,background_velocity_flip b.a b.v b.L t b.da b.anti,squaredPrimitive_period b.a b.L t (cycle_continuous b) b.anti]
+  rw [neg_div_neg_eq]
+  ring
+
+/-- The reconstructed zeta increment plus the real branch value gives exactly
+the already certified negative-energy exception criterion. -/
+theorem h1_zeta_exception_bridge {C K lam : ℝ} (b : RadiationCycle C K lam) (t : ℝ) :
+    (∃ h S : ℝ, 0<h ∧ 0<S ∧ C=S*(lam*S-K-h^2) ∧ scalarPhasePrimitive b.a S b.L=0) ↔
+      h1RealZeta b (t+b.L)-h1RealZeta b t+b.L*(2*K/3)<0 := by
+  rw [negative_exception_real_criterion b,h1_zeta_period_increment b t]
+  constructor <;> intro h <;> linarith
+
+end LemScalar
+
+#print axioms LemScalar.h1_analytic_factor
+#print axioms LemScalar.h1_cancel_power_at_zero
+#print axioms LemScalar.h1_regular_cubic
+#print axioms LemScalar.h1_complex_regular_branch
+#print axioms LemScalar.h1_complex_regular_branch_exists
+#print axioms LemScalar.h1_isogeny_moving_divisor
+#print axioms LemScalar.h1_isogeny_derivative
+#print axioms LemScalar.h1_isogeny_invariant_differential
+#print axioms LemScalar.h1_isogeny_fibre_x
+#print axioms LemScalar.h1_isogeny_deck
+#print axioms LemScalar.h1_isogeny_dual_x
+#print axioms LemScalar.h1_spectral_discriminants
+#print axioms LemScalar.h1_lax_commutator
+#print axioms LemScalar.h1_stationary_commutation
+#print axioms LemScalar.h1_tensor_potential_jets
+#print axioms LemScalar.h1_scalar_potential_jets
+#print axioms LemScalar.h1_tensor_lax_commutation
+#print axioms LemScalar.h1_scalar_lax_commutation
+#print axioms LemScalar.h1_complex_crossing_matches_real_jet
+#print axioms LemScalar.h1_cycle_regular_laurent
+#print axioms LemScalar.h1_background_rotation_algebra
+#print axioms LemScalar.h1_background_angle_rotation
+#print axioms LemScalar.h1_background_half_turn
+#print axioms LemScalar.h1_phase_kernel_identity
+#print axioms LemScalar.h1_positive_isogeny_parameters
+#print axioms LemScalar.h1_isogeny_phase_trajectory
+#print axioms LemScalar.h1_isogeny_floquet_phase
+#print axioms LemScalar.h1_isogeny_floquet_trace
+#print axioms LemScalar.h1_positive_isogeny_inverse
+#print axioms LemScalar.h1_tensor_period_rotation
+#print axioms LemScalar.h1_zeta_derivative
+#print axioms LemScalar.h1_zeta_period_increment
+#print axioms LemScalar.h1_zeta_exception_bridge
