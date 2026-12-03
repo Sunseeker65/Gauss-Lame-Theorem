@@ -6852,7 +6852,8 @@ theorem h7_square_lattice_period {C K lam : ℝ} (b : RadiationCycle C K lam)
   have hm' := hm z
   have hn' := hn (z+(m:ℂ)*(b.L:ℂ))
   change h4A b d (z+((m:ℂ)*(b.L:ℂ)+(n:ℂ)*(I*(d.L:ℂ)))) ^ 2 = h4A b d z ^ 2
-  rw [← add_assoc,hn',hm']
+  rw [← add_assoc]
+  exact hn'.trans hm'
 
 /-- Every translation preserving the actual pole set belongs to the rectangle lattice. -/
 theorem h7_pole_preserving_period {C K lam : ℝ} (b : RadiationCycle C K lam)
