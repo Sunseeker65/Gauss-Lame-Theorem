@@ -7073,7 +7073,7 @@ theorem h10_gaussian_real_axis {C lam : ℝ} (b : RadiationCycle C 0 lam)
   rw [div_pow,mul_pow,mul_pow,hI,hc]
   calc
     _ = (b.v t:ℂ)^2/(b.a t:ℂ)^2 := by
-      field_simp [ha',hv',hC',Complex.I_ne_zero] <;> ring
+      field_simp [ha',hv',hC',Complex.I_ne_zero]
     _ = _ := by
       rw [hF']
       field_simp [ha']
@@ -7082,3 +7082,255 @@ end LemScalar
 
 #print axioms LemScalar.h10_normalized_principal_part
 #print axioms LemScalar.h10_gaussian_real_axis
+
+namespace LemScalar
+open Complex Filter Topology
+
+/-- The normalized candidate is globally meromorphic. -/
+theorem h13_W_meromorphic {C K lam : ℝ} (b : RadiationCycle C K lam)
+    (d : RadiationCycle C (-K) lam) (z : ℂ) : MeromorphicAt (h10W b d) z := by
+  have hA := h4_global_meromorphic b d z
+  have hc : AnalyticAt ℂ (fun _ : ℂ => (C:ℂ)) z := analyticAt_const
+  have hk : AnalyticAt ℂ (fun _ : ℂ => (K:ℂ)/3) z := analyticAt_const
+  simpa only [h10W, pow_two] using (hc.meromorphicAt.div (hA.mul hA)).sub hk.meromorphicAt
+
+/-- The actual normalized candidate has every lattice period. -/
+theorem h13_W_lattice_period {C K lam : ℝ} (b : RadiationCycle C K lam)
+    (d : RadiationCycle C (-K) lam) (m n : ℤ) :
+    Function.Periodic (h10W b d) ((m:ℂ)*(b.L:ℂ)+(n:ℂ)*(I*(d.L:ℂ))) := by
+  intro z
+  unfold h10W
+  have h := h7_square_lattice_period b d m n z
+  change h4A b d (z+((m:ℂ)*(b.L:ℂ)+(n:ℂ)*(I*(d.L:ℂ))))^2 = h4A b d z^2 at h
+  rw [h]
+
+/-- All periods of W are precisely the periods of A squared, including
+    the totalized representatives used by Lean. -/
+theorem h13_W_exact_periods {C K lam : ℝ} (b : RadiationCycle C K lam)
+    (d : RadiationCycle C (-K) lam) (t : ℂ) :
+    Function.Periodic (h10W b d) t ↔
+      ∃ m n : ℤ, t.re=(m:ℝ)*b.L ∧ t.im=(n:ℝ)*d.L := by
+  rw [← h10_fundamental_period_lattice b d t]
+  constructor
+  · intro h z
+    have hz := h z
+    change (C:ℂ)/h4A b d (z+t)^2-(K:ℂ)/3 = (C:ℂ)/h4A b d z^2-(K:ℂ)/3 at hz
+    have hc : (C:ℂ) ≠ 0 := by exact_mod_cast ne_of_gt b.C_pos
+    have he : (C:ℂ)*(h4A b d (z+t)^2)⁻¹ = (C:ℂ)*(h4A b d z^2)⁻¹ := by
+      simpa only [div_eq_mul_inv] using sub_right_cancel hz
+    exact inv_injective (mul_left_cancel₀ hc he)
+  · intro h z
+    unfold h10W
+    rw [show h4A b d (z+t)^2 = h4A b d z^2 from h z]
+
+/-- The candidate extends holomorphically across the poles of the background,
+    by the reciprocal chart, rather than by assigning arbitrary limits. -/
+theorem h13_W_analytic_at_background_pole {C K lam : ℝ} (b : RadiationCycle C K lam)
+    (d : RadiationCycle C (-K) lam) (z : ℂ) (hd : h4D b d z=0) :
+    AnalyticAt ℂ (h10W b d) z := by
+  have hs : h4S b d z ≠ 0 := by
+    rcases h4_rectangle_cover b d z with h | h
+    · exact (h hd).elim
+    · exact h
+  have he : h10W b d = fun w => (C:ℂ)*(h4R b d w)^2-(K:ℂ)/3 := by
+    funext w
+    unfold h10W
+    rw [h4_chart_reciprocal b d w, inv_pow, div_inv_eq_mul]
+  rw [he]
+  exact (analyticAt_const.mul ((h4_R_analytic b d z hs).pow 2)).sub analyticAt_const
+
+end LemScalar
+
+#print axioms LemScalar.h13_W_meromorphic
+#print axioms LemScalar.h13_W_lattice_period
+#print axioms LemScalar.h13_W_exact_periods
+#print axioms LemScalar.h13_W_analytic_at_background_pole
+
+namespace LemScalar
+open Complex Filter Topology
+
+/-- Global meromorphy survives analytic changes of coordinate.  This proof
+uses the two actual charts, not an assumed continuation of the candidate. -/
+theorem h14_A_comp_meromorphic {C K lam : ℝ} (b : RadiationCycle C K lam)
+    (d : RadiationCycle C (-K) lam) (g : ℂ → ℂ) (z : ℂ)
+    (hg : AnalyticAt ℂ g z) : MeromorphicAt (fun w => h4A b d (g w)) z := by
+  rcases h4_rectangle_cover b d (g z) with hd | hs
+  · exact ((h4_A_analytic b d (g z) hd).comp hg).meromorphicAt
+  · have he : (fun w => h4A b d (g w)) = fun w => (h4R b d (g w))⁻¹ :=
+      funext (fun w => h4_chart_reciprocal b d (g w))
+    rw [he]
+    exact ((h4_R_analytic b d (g z) hs).comp hg).meromorphicAt.inv
+
+/-- The same result for the normalized elliptic candidate. -/
+theorem h14_W_comp_meromorphic {C K lam : ℝ} (b : RadiationCycle C K lam)
+    (d : RadiationCycle C (-K) lam) (g : ℂ → ℂ) (z : ℂ)
+    (hg : AnalyticAt ℂ g z) : MeromorphicAt (fun w => h10W b d (g w)) z := by
+  have hA := h14_A_comp_meromorphic b d g z hg
+  have hc : AnalyticAt ℂ (fun _ : ℂ => (C:ℂ)) z := analyticAt_const
+  have hk : AnalyticAt ℂ (fun _ : ℂ => (K:ℂ)/3) z := analyticAt_const
+  simpa only [h10W,pow_two] using (hc.meromorphicAt.div (hA.mul hA)).sub hk.meromorphicAt
+
+/-- Identity theorem in the appropriate sense for meromorphic functions:
+all punctured germs agree. No values at poles are inferred. -/
+theorem h14_meromorphic_identity (f g : ℂ → ℂ)
+    (hf : ∀ z, MeromorphicAt f z) (hg : ∀ z, MeromorphicAt g z)
+    (e : ℝ) (he : 0 < e) (hr : ∀ t ∈ Set.Ioo 0 e, f (t:ℂ)=g (t:ℂ)) :
+    ∀ z : ℂ, f =ᶠ[𝓝[≠] z] g := by
+  let F : ℂ → ℂ := fun w => f w-g w
+  have hF : MeromorphicOn F Set.univ := fun z _ => (hf z).sub (hg z)
+  have hzero : meromorphicOrderAt F 0 = ⊤ := by
+    by_contra hn
+    have hne := ((hF 0 (Set.mem_univ 0)).meromorphicOrderAt_ne_top_iff_eventually_ne_zero).1 hn
+    have hmem : ∀ᶠ z : ℂ in 𝓝 0, z ∈ ({0}:Set ℂ)ᶜ → F z ≠ 0 :=
+      eventually_nhdsWithin_iff.1 hne
+    obtain ⟨r,hrp,hball⟩ := Metric.mem_nhds_iff.1 hmem
+    let t := min (r/2) (e/2)
+    have ht0 : 0<t := lt_min (by linarith) (by linarith)
+    have htr : t<r := lt_of_le_of_lt (min_le_left _ _) (by linarith)
+    have hte : t<e := lt_of_le_of_lt (min_le_right _ _) (by linarith)
+    have htball : (t:ℂ) ∈ Metric.ball (0:ℂ) r := by
+      simpa [Metric.mem_ball,dist_eq_norm,abs_of_pos ht0] using htr
+    have htn : (t:ℂ) ∈ ({0}:Set ℂ)ᶜ := by
+      have htn' : (t:ℂ) ≠ 0 := by exact_mod_cast ne_of_gt ht0
+      simpa using htn'
+    have hh := hball htball htn
+    exact hh (sub_eq_zero.mpr (hr t ⟨ht0,hte⟩))
+  intro z
+  have hz := hF.meromorphicOrderAt_eq_top_of_isPreconnected
+    isPreconnected_univ (Set.mem_univ (0:ℂ)) (Set.mem_univ z) hzero
+  filter_upwards [meromorphicOrderAt_eq_top_iff.1 hz] with w hw
+  exact sub_eq_zero.mp hw
+
+/-- Global rotation for the actual complex scalar potential, in meromorphic
+ germs.  The real-axis identity is continued, rather than postulated. -/
+theorem h14_gaussian_global {C lam : ℝ} (b : RadiationCycle C 0 lam)
+    (d : RadiationCycle C (-(0:ℝ)) lam) :
+    ∀ z : ℂ,
+      (fun w => (-2*I)*h10W b d ((1-I)*w)) =ᶠ[𝓝[≠] z]
+      (fun w => (C:ℂ)/(h4A b d w)^2-(lam:ℂ)*(h4A b d w)^2) := by
+  have hv0 : b.v 0 ≠ 0 := by rw [b.v_zero]; exact ne_of_gt (Real.sqrt_pos.2 b.C_pos)
+  obtain ⟨r,hr,hball⟩ := Metric.mem_nhds_iff.1 ((b.dv 0).continuousAt.eventually_ne hv0)
+  refine h14_meromorphic_identity _ _ ?_ ?_ (min r b.L) (lt_min hr b.L_pos) ?_
+  · intro z
+    have hg : AnalyticAt ℂ (fun w : ℂ => (1-I)*w) z := by fun_prop
+    have hc : AnalyticAt ℂ (fun _ : ℂ => (-2*I:ℂ)) z := analyticAt_const
+    exact hc.meromorphicAt.mul (h14_W_comp_meromorphic b d _ z hg)
+  · intro z
+    have ha := h4_global_meromorphic b d z
+    have hc : AnalyticAt ℂ (fun _ : ℂ => (C:ℂ)) z := analyticAt_const
+    have hl : AnalyticAt ℂ (fun _ : ℂ => (lam:ℂ)) z := analyticAt_const
+    simpa only [pow_two] using (hc.meromorphicAt.div (ha.mul ha)).sub (hl.meromorphicAt.mul (ha.mul ha))
+  · intro t ht
+    have htr := lt_of_lt_of_le ht.2 (min_le_left r b.L)
+    have htL := lt_of_lt_of_le ht.2 (min_le_right r b.L)
+    have hv : b.v t ≠ 0 := hball (by simpa [Metric.mem_ball,Real.dist_eq,abs_of_pos ht.1] using htr)
+    have ha : b.a t ≠ 0 := ne_of_gt (b.positive t ⟨ht.1,htL⟩)
+    simpa only [h4_real_restriction b d t] using h10_gaussian_real_axis b d t ha hv
+
+end LemScalar
+
+#print axioms LemScalar.h14_A_comp_meromorphic
+#print axioms LemScalar.h14_W_comp_meromorphic
+#print axioms LemScalar.h14_meromorphic_identity
+#print axioms LemScalar.h14_gaussian_global
+
+namespace LemScalar
+open Complex Filter Topology
+
+/-- Half-period shift joining the two complementary turning points. -/
+noncomputable def h14Delta {C K lam : ℝ} (b : RadiationCycle C K lam)
+    (d : RadiationCycle C (-K) lam) : ℂ := (b.L:ℂ)/2+I*(d.L:ℂ)/2
+
+/-- The actual reciprocal chart on the translated real axis.  This gives
+ the elliptic trace identity without relying on a named special function. -/
+theorem h14_half_shift_real {C K lam : ℝ} (b : RadiationCycle C K lam)
+    (d : RadiationCycle C (-K) lam) (t : ℝ) :
+    h10W b d ((t:ℂ)+h14Delta b d) = -(lam:ℂ)*(b.a t:ℂ)^2-(K:ℂ)/3 := by
+  let z : ℂ := (t:ℂ)+h14Delta b d
+  let B := Real.sqrt (K+lam*b.M)
+  let D := K+lam*(b.M+(b.a t)^2)
+  have hKN := (h4_complementary_amplitudes b d).1
+  have hKN' : K+lam*b.M=lam*d.M := by linarith
+  have hBp : 0<K+lam*b.M := by rw [hKN']; exact mul_pos b.lam_pos d.M_pos
+  have hB : B^2=lam*d.M := (Real.sq_sqrt hBp.le).trans hKN'
+  have hDp : 0<D := by dsimp [D]; nlinarith [mul_nonneg b.lam_pos.le (sq_nonneg (b.a t))]
+  have hDn : D≠0 := ne_of_gt hDp
+  have hJp : 0<K+2*lam*b.M := by nlinarith [mul_pos b.lam_pos b.M_pos]
+  have hJ : K+2*lam*b.M≠0 := ne_of_gt hJp
+  have hr : z.re=t+b.L/2 := by simp [z,h14Delta,Complex.add_re,Complex.div_re,Complex.mul_re,Complex.mul_im] <;> ring
+  have hi : z.im=d.L/2 := by simp [z,h14Delta,Complex.add_im,Complex.div_im,Complex.mul_re,Complex.mul_im]
+  have hp : b.a z.re=B*b.v t/D := by rw [hr,((h4_cycle_quarter_shift b).1 t).1]; rfl
+  have hv : b.v z.re= -B*(K+2*lam*b.M)*b.a t/D := by rw [hr,((h4_cycle_quarter_shift b).1 t).2]; rfl
+  have hq : d.a z.im=Real.sqrt d.M := by rw [hi]; exact (h4_cycle_quarter_shift d).2.2
+  have hw : d.v z.im=0 := by rw [hi]; exact (h4_cycle_quarter_shift d).2.1
+  have hF : (b.v t)^2=(b.M-(b.a t)^2)*D := (h4_turning_condition b t).1
+  have hq2 : (Real.sqrt d.M)^2=d.M := Real.sq_sqrt d.M_pos.le
+  have hp2 : (b.a z.re)^2*D=B^2*(b.M-(b.a t)^2) := by
+    rw [hp]
+    field_simp [hDn]
+    linear_combination B^2*hF
+  have hS : h4S b d z*D=d.M*(K+2*lam*b.M) := by
+    unfold h4S
+    rw [hq,hq2,add_mul,hp2,hB]
+    dsimp [D]
+    ring
+  have hSp : 0<h4S b d z := by unfold h4S; rw [hq,hq2]; nlinarith [sq_nonneg (b.a z.re),d.M_pos]
+  have hc : (Real.sqrt C)^2=C := Real.sq_sqrt b.C_pos.le
+  have hcp : 0<Real.sqrt C := Real.sqrt_pos.2 b.C_pos
+  have hcn : Real.sqrt C≠0 := ne_of_gt hcp
+  have hNn : d.M≠0 := ne_of_gt d.M_pos
+  have hSn : h4S b d z≠0 := ne_of_gt hSp
+  have him : h4RIm b d z=Real.sqrt d.M*B*b.a t/(Real.sqrt C*d.M) := by
+    unfold h4RIm
+    rw [hq,hv]
+    calc
+      _ = (Real.sqrt d.M*B*b.a t*(K+2*lam*b.M))/(Real.sqrt C*(h4S b d z*D)) := by
+        field_simp [hDn,hcn,hSn]
+        ring
+      _ = _ := by
+        rw [hS]
+        field_simp [hcn,hNn,hJ]
+  have hreal : C*(h4RIm b d z)^2=lam*(b.a t)^2 := by
+    rw [him,div_pow,mul_pow,mul_pow,mul_pow,hq2,hB,hc]
+    field_simp [ne_of_gt b.C_pos,hNn]
+  have hR : h4R b d z=I*(h4RIm b d z:ℂ) := by simp [h4R,h4RRe,hw]
+  have hreal' : (C:ℂ)*(h4RIm b d z:ℂ)^2=(lam:ℂ)*(b.a t:ℂ)^2 := by exact_mod_cast hreal
+  change h10W b d z = _
+  unfold h10W
+  rw [h4_chart_reciprocal b d z,inv_pow,div_inv_eq_mul,hR,mul_pow,Complex.I_sq]
+  linear_combination -hreal'
+
+/-- General-curvature analytic two-isogeny trace, globally as an identity
+ of meromorphic germs. -/
+theorem h14_half_shift_global {C K lam : ℝ} (b : RadiationCycle C K lam)
+    (d : RadiationCycle C (-K) lam) : ∀ z : ℂ,
+    (fun w => h10W b d (w+h14Delta b d)) =ᶠ[𝓝[≠] z]
+    (fun w => -(lam:ℂ)*(h4A b d w)^2-(K:ℂ)/3) := by
+  refine h14_meromorphic_identity _ _ ?_ ?_ 1 (by norm_num) ?_
+  · intro z
+    apply h14_W_comp_meromorphic
+    fun_prop
+  · intro z
+    have ha := h4_global_meromorphic b d z
+    have hl : AnalyticAt ℂ (fun _ : ℂ => -(lam:ℂ)) z := analyticAt_const
+    have hk : AnalyticAt ℂ (fun _ : ℂ => (K:ℂ)/3) z := analyticAt_const
+    simpa only [pow_two] using (hl.meromorphicAt.mul (ha.mul ha)).sub hk.meromorphicAt
+  · intro t _
+    simpa only [h4_real_restriction b d t] using h14_half_shift_real b d t
+
+/-- Gaussian isogeny identity for the independently constructed normalized
+ candidate, globally as meromorphic germs (not an equality of junk pole values). -/
+theorem h14_gaussian_trace {C lam : ℝ} (b : RadiationCycle C 0 lam)
+    (d : RadiationCycle C (-(0:ℝ)) lam) : ∀ z : ℂ,
+    (fun w => h10W b d w+h10W b d (w+h14Delta b d)) =ᶠ[𝓝[≠] z]
+    (fun w => (-2*I)*h10W b d ((1-I)*w)) := by
+  intro z
+  filter_upwards [h14_half_shift_global b d z,h14_gaussian_global b d z] with w hs hg
+  rw [hs,hg]
+  simp [h10W] <;> ring
+
+end LemScalar
+
+#print axioms LemScalar.h14_half_shift_real
+#print axioms LemScalar.h14_half_shift_global
+#print axioms LemScalar.h14_gaussian_trace
