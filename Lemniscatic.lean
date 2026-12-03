@@ -6913,7 +6913,7 @@ theorem h10_square_discontinuous_at_pole {C K lam : ℝ}
   have htrans : ContinuousAt (fun w : ℂ => w+z) 0 := by fun_prop
   have hA : ContinuousAt (fun w => (h4A b d (w+z))^2) 0 := by
     have hc' : ContinuousAt (fun w => (h4A b d w)^2) ((fun w : ℂ => w+z) 0) := by simpa using hc
-    exact hc'.comp htrans
+    exact hc'.tendsto.comp htrans.tendsto
   let f : ℂ → ℂ := fun w => (w*B w)^2*(h4A b d (w+z))^2
   have hf : ContinuousAt f 0 := ((continuousAt_id.mul hB.continuousAt).pow 2).mul hA
   have hf0 : f 0=0 := by simp [f]
@@ -6952,7 +6952,7 @@ theorem h10_fundamental_period_lattice {C K lam : ℝ}
     by_contra hne
     have hc := (h10_square_continuous_iff b d (z+t)).2 hne
     have hg : ContinuousAt (fun w : ℂ => w+t) z := by fun_prop
-    have hh : ContinuousAt (fun w => (h4A b d (w+t))^2) z := hc.comp hg
+    have hh : ContinuousAt (fun w => (h4A b d (w+t))^2) z := hc.tendsto.comp hg.tendsto
     have he : (fun w => (h4A b d (w+t))^2) = (fun w => (h4A b d w)^2) := funext hp
     rw [he] at hh
     exact h10_square_discontinuous_at_pole b d z hz hh
@@ -6995,7 +6995,7 @@ theorem h10_origin_derivative {C K lam : ℝ}
   simp [h4D,b.a_zero,d.a_zero]
   norm_cast
   field_simp [ne_of_gt b.C_pos]
-  nlinarith [hc]
+  nlinarith only [congrArg (fun x : ℝ => Real.sqrt C * x) hc]
 
 end LemScalar
 
@@ -7077,7 +7077,6 @@ theorem h10_gaussian_real_axis {C lam : ℝ} (b : RadiationCycle C 0 lam)
     _ = _ := by
       rw [hF']
       field_simp [ha']
-      ring
 
 end LemScalar
 
