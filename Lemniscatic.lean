@@ -4755,6 +4755,7 @@ theorem fg9_regular_exists {C K lam : ℝ} (b : RadiationCycle C K lam) (E s q0 
     obtain ⟨q,p,hq0,hp0,hq,hp'⟩ := regularFlow_exists D b.a d nu s q0 (D s*r0+allEnergyL (b.a s) (b.v s) C K lam E*q0) hnu hD hd (cycle_continuous b)
     rw [hnu2] at hp'
     refine ⟨q,fun t => (p t-allEnergyL (b.a t) (b.v t) C K lam E*q t)/D t,hq0,?_,fg9_amplitude_to_allEnergy b E hp q p hq hp'⟩
+    change (p s-allEnergyL (b.a s) (b.v s) C K lam E*q s)/D s=r0
     rw [hp0,hq0]
     field_simp [ne_of_gt (hD s)]; ring
 
@@ -4769,7 +4770,7 @@ theorem fg9_regular_unique {C K lam : ℝ} (b : RadiationCycle C K lam) (E s t :
   have hx := allEnergy_basis_spans b.a f B q r q1 r1 q2 r2 s t hqr.1 hqr.2 h1.1 h1.2 h2.1 h2.2
   have hy := allEnergy_basis_spans b.a f B Q R q1 r1 q2 r2 s t hQR.1 hQR.2 h1.1 h1.2 h2.1 h2.2
   dsimp only at hx hy
-  simp only [h11,h12,h21,h22,mul_one,mul_zero,zero_mul,sub_zero,one_mul,zero_sub] at hx hy
+  simp only [h11,h12,h21,h22,mul_one,mul_zero,zero_mul,sub_zero,one_mul] at hx hy
   rw [hq,hr] at hx
   exact ⟨hx.1.trans hy.1.symm,hx.2.trans hy.2.symm⟩
 
@@ -4806,6 +4807,7 @@ theorem fg9_scalar_canonical_cauchy {C K lam : ℝ} (b : RadiationCycle C K lam)
 theorem fg9_square_periodic {C K lam : ℝ} (b : RadiationCycle C K lam) :
     Function.Periodic (fun t => (b.a t)^2) b.L := by
   intro t
+  change (b.a (t+b.L))^2=(b.a t)^2
   rw [b.anti t]
   ring
 
@@ -4889,12 +4891,27 @@ theorem fg9_bardeen_reduction (a v Phi psi : ℝ → ℝ) (C K lam E t : ℝ)
     HasDerivAt u (w t) t ∧ HasDerivAt w (scalarV C lam E (a t)*u t) t := by
   dsimp only
   constructor
-  · exact ((ha.pow 2).mul hPhi).congr_deriv (by ring)
-  · apply ((((ha.mul hv).const_mul 2).mul hPhi).add ((ha.pow 2).mul hpsi)).congr_deriv
-    unfold scalarV
-    field_simp [ha0]
-    rw [hF]
+  · have h := (ha.pow 2).mul hPhi
+    change HasDerivAt (fun x => (a x)^2*Phi x) _ t at h
+    apply h.congr_deriv
+    simp only [Pi.pow_apply]
     ring
+  · have h := (((ha.mul hv).const_mul 2).mul hPhi).add ((ha.pow 2).mul hpsi)
+    change HasDerivAt (fun x => 2*(a x*v x)*Phi x+(a x)^2*psi x) _ t at h
+    have hf : (fun x => 2*(a x*v x)*Phi x+(a x)^2*psi x) =
+        (fun x => 2*a x*v x*Phi x+(a x)^2*psi x) := by
+      funext x
+      ring
+    rw [hf] at h
+    apply h.congr_deriv
+    simp only [Pi.mul_apply, Pi.pow_apply]
+    calc
+      _ = (2*(v t)^2+2*K*(a t)^2-E*(a t)^2)*Phi t := by
+        field_simp [ha0]; ring
+      _ = _ := by
+        rw [hF]
+        unfold scalarV
+        field_simp [ha0]; ring
 
 /-- The complex residue is a genuine punctured-neighbourhood limit. -/
 theorem fg9_complex_residue (A Q : ℂ → ℂ) (s v : ℂ)
