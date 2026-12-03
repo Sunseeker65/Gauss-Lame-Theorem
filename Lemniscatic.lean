@@ -5158,7 +5158,6 @@ theorem h1_complex_regular_branch (A V Q P : ℂ → ℂ) (E K lam v0 : ℂ)
     rw [hBv,hD0]
     field_simp [hv0]
   · filter_upwards [hB.continuousAt.eventually_ne hb0] with z hz
-    change Q z/A z=z^2*(F z/B z)
     rw [hQF z,hAB z]
     by_cases he : z=0
     · simp [he]
@@ -5282,7 +5281,9 @@ theorem h1_isogeny_dual_x (x y K B : ℂ) (hx : x≠0) (hy0 : y≠0)
   have he : x+K+B/x=y^2/x^2 := by rw [hy]; field_simp [hx]
   rw [he,hy]
   have hp' : x*K+x^2+B≠0 := by rwa [show x*K+x^2+B=x^2+K*x+B by ring]
-  field_simp [hx,hp,hp'] <;> ring
+  field_simp [hx,hp,hp']
+  ring_nf
+  linear_combination (-(x^2-x*K+B)) * (mul_inv_cancel₀ hp')
 
 /-- Both cubic discriminants are nonzero for every admissible real background. -/
 theorem h1_spectral_discriminants (K C lam : ℝ) (hC : 0<C) (hl : 0<lam) :
@@ -5450,12 +5451,12 @@ theorem h1_scalar_potential_jets (a v : ℝ → ℝ) (C K lam t : ℝ) (ha0 : a 
     have hf : (fun x => 2*C/(a x)^2+(-2*lam*(a x)^2))=(fun x => 2*C/(a x)^2-2*lam*(a x)^2) := by funext x; ring
     change HasDerivAt (fun x => 2*C/(a x)^2+(-2*lam*(a x)^2)) _ t at h
     rw [hf] at h
-    exact h.congr_deriv (by simp only [Pi.pow_apply, Pi.mul_apply, Pi.div_apply]; field_simp [ha0]; ring)
+    exact h.congr_deriv (by simp only [Pi.pow_apply]; field_simp [ha0]; ring)
   · have h := h3.add hT.2.1
     have hf : (fun x => -4*C*v x/(a x)^3+(-4*lam*a x*v x))=(fun x => -4*C*v x/(a x)^3-4*lam*a x*v x) := by funext x; ring
     change HasDerivAt (fun x => -4*C*v x/(a x)^3+(-4*lam*a x*v x)) _ t at h
     rw [hf] at h
-    exact h.congr_deriv (by simp only [Pi.pow_apply, Pi.mul_apply, Pi.div_apply]; field_simp [ha0]; ring)
+    exact h.congr_deriv (by simp only [Pi.pow_apply]; field_simp [ha0]; ring)
   · have h := h4.add hT.2.2
     have hf : (fun x => (4*C*K/(a x)^2+8*C*lam+12*C*(v x)^2/(a x)^4)+
        (4*K*(a x)^2*lam+8*(a x)^4*lam^2-4*lam*(v x)^2))=
@@ -5463,7 +5464,7 @@ theorem h1_scalar_potential_jets (a v : ℝ → ℝ) (C K lam t : ℝ) (ha0 : a 
     change HasDerivAt (fun x => (4*C*K/(a x)^2+8*C*lam+12*C*(v x)^2/(a x)^4)+
        (4*K*(a x)^2*lam+8*(a x)^4*lam^2-4*lam*(v x)^2)) _ t at h
     rw [hf] at h
-    exact h.congr_deriv (by simp only [Pi.pow_apply, Pi.mul_apply, Pi.div_apply]; field_simp [ha0]; ring)
+    exact h.congr_deriv (by simp only [Pi.pow_apply]; field_simp [ha0]; ring)
 
 /-- Actual commutation on the full real line for the tensor potential. -/
 theorem h1_tensor_lax_commutation {C K lam : ℝ} (b : RadiationCycle C K lam)
@@ -5506,7 +5507,7 @@ theorem h1_scalar_lax_commutation {C K lam : ℝ} (b : RadiationCycle C K lam)
   have hkdv (t : ℝ) (ht : t∈U) : V3 t-6*V t*V1 t+4*K*V1 t=0 := by
     have h := (fg6_scalar_kdv (b.a t) (b.v t) C K lam ht (b.friedmann t)).2
     dsimp [V,V1,V3]
-    convert h using 1 <;> ring
+    convert h using 1; ring
   have h := h1_stationary_commutation V V1 V2 V3 f f1 f2 f3 f4 f5 K U hU
     (fun t ht => (hj t ht).1) (fun t ht => (hj t ht).2.1) (fun t ht => (hj t ht).2.2)
     hf hf1 hf2 hf3 hf4 hkdv
@@ -5775,7 +5776,9 @@ theorem h1_phase_kernel_identity (a v C K lam x E omega : ℝ)
     calc
       C/x+a^2 = (x*a^2+C)/x := by field_simp [hx]; ring
       _ = 0 := by rw [hz,zero_div]
-  field_simp [hx,hDT,hB,hB'] <;> ring
+  field_simp [hx,hDT,hB,hB']
+  ring_nf
+  linear_combination (x*omega+lam*omega*a^2) * (mul_inv_cancel₀ hB')
 
 /-- The positive tensor band is mapped onto the positive scalar band by the
 same isogeny coordinate, with the corresponding positive square roots. -/
@@ -5842,7 +5845,8 @@ theorem h1_isogeny_phase_trajectory {C K lam : ℝ} (b : RadiationCycle C K lam)
     apply hh.congr_deriv
     dsimp only
     change Real.sqrt (phaseSq C K lam E)*(b.a s)^2/DS s-2*(Real.sqrt (tensorN C K lam (x+K))*(1:ℝ)^2/DT s)+omega*1+h1BackgroundRate b omega s=0
-    rw [hsN,htN,one_pow,mul_one]
+    rw [hsN,htN]
+    simp only [one_pow,mul_one]
     have hdt : DT s=x-lam*(b.a s)^2 := by dsimp [DT,tensorD]; ring
     have hds : ampSq (b.a s) (b.v s) (omega^2)=DS s := by rw [ho2]
     have hkernel := h1_phase_kernel_identity (b.a s) (b.v s) C K lam x E omega (ne_of_gt hx0) rfl (b.friedmann s) (by rw [← hdt]; exact ne_of_gt (hDT s)) (ne_of_gt (hDS s))
