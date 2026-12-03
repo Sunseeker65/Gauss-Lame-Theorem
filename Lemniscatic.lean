@@ -1197,8 +1197,7 @@ theorem scalar_zero_mode (a v : ℝ → ℝ) (C K lam t : ℝ)
   · have h := ((hasDerivAt_const t (-C)).div (ha.pow 2) (pow_ne_zero 2 ha0)).sub
         ((ha.pow 2).const_mul lam)
     apply h.congr_deriv
-    change (0*(a t)^2-(-C)*(2*a t*v t))/((a t)^2)^2 -
-      lam*(2*a t*v t) = scalarV C lam 0 (a t)*(v t/a t)
+    simp only [Pi.pow_apply]
     unfold scalarV
     field_simp [ha0]
     ring
@@ -1367,10 +1366,10 @@ theorem tensor_global_bound (a v y w : ℝ → ℝ) (C K lam T A s t : ℝ)
   have hd (x : ℝ) : HasDerivAt D (d x) x := tensorD_deriv a v K lam T x (ha x)
   have hq (x : ℝ) : HasDerivAt y (d x/(2*D x)*y x+(fun _ : ℝ => (1:ℝ)) x ^2/D x*p x) x := by
     have hh := (tensor_to_regular a v y w C K lam T x (ne_of_gt (hD x)) (hF x) (ha x) (hv x) (hy x) (hw x)).1
-    simpa only [one_pow, one_div, div_eq_mul_inv, mul_comm] using hh
+    simpa [D, d, p, div_eq_mul_inv, mul_comm] using hh
   have hp (x : ℝ) : HasDerivAt p (d x/(2*D x)*p x-N*(fun _ : ℝ => (1:ℝ)) x ^2/D x*y x) x := by
     have hh := (tensor_to_regular a v y w C K lam T x (ne_of_gt (hD x)) (hF x) (ha x) (hv x) (hy x) (hw x)).2
-    simpa only [one_pow, mul_one] using hh
+    simpa [D, d, p, N] using hh
   have hB : D t ≤ T-K := by
     change T-K-lam*(a t)^2 ≤ T-K
     nlinarith [mul_nonneg hl.le (sq_nonneg (a t))]
@@ -1435,11 +1434,7 @@ theorem allEnergy_scalar_to_regular (a v u w : ℝ → ℝ) (C K lam E t : ℝ)
     ring
   · unfold allEnergyR
     apply (hn.div (ha.pow 2) (pow_ne_zero 2 ha0)).congr_deriv
-    change (((v t*w t+a t*(scalarV C lam E (a t)*u t))+
-      ((-K*a t-2*lam*(a t)^3-(v t*allEnergyF (a t) (v t) C K E+
-      a t*allEnergyFJet (a t) (v t) C K lam E))*u t+
-      (v t-a t*allEnergyF (a t) (v t) C K E)*w t))*(a t)^2-
-      (a t*w t+(v t-a t*allEnergyF (a t) (v t) C K E)*u t)*(2*a t*v t))/((a t)^2)^2 = _
+    simp only [Pi.mul_apply, Pi.add_apply, Pi.sub_apply, Pi.pow_apply]
     have hCeq : C=(v t)^2+K*(a t)^2+lam*(a t)^4 := by linarith
     unfold allEnergyF allEnergyFJet allEnergyB scalarV
     field_simp [ha0,hC]
@@ -1470,12 +1465,7 @@ theorem allEnergy_regular_to_scalar (a v q r : ℝ → ℝ) (C K lam E t : ℝ)
     ring
   · unfold allEnergyW
     apply ((ha.mul hr).add (hn.div (ha.pow 2) (pow_ne_zero 2 ha0))).congr_deriv
-    change (v t*r t+a t*(-allEnergyB (a t) (v t) C K lam E*q t-
-      allEnergyF (a t) (v t) C K E*r t))+
-      (((v t*allEnergyF (a t) (v t) C K E+a t*allEnergyFJet (a t) (v t) C K lam E-
-      (-K*a t-2*lam*(a t)^3))*q t+
-      (a t*allEnergyF (a t) (v t) C K E-v t)*(allEnergyF (a t) (v t) C K E*q t+(a t)^2*r t))*(a t)^2-
-      (a t*allEnergyF (a t) (v t) C K E-v t)*q t*(2*a t*v t))/((a t)^2)^2 = _
+    simp only [Pi.mul_apply, Pi.sub_apply, Pi.pow_apply]
     have hCeq : C=(v t)^2+K*(a t)^2+lam*(a t)^4 := by linarith
     unfold allEnergyF allEnergyFJet allEnergyB scalarV
     field_simp [ha0,hC]
@@ -1504,7 +1494,7 @@ open Filter Topology
 theorem crossing_slope_limit (a : ℝ → ℝ) (t v : ℝ)
     (ha : HasDerivAt a v t) (ha0 : a t=0) :
     Tendsto (fun x => a x/(x-t)) (𝓝[≠] t) (𝓝 v) := by
-  simpa [slope,ha0,div_eq_mul_inv,mul_comm] using ha.tendsto_slope
+  simpa only [slope_fun_def_field, ha0, sub_zero] using ha.tendsto_slope
 
 /-- The pole branch: a genuine punctured-neighbourhood limit, not a jet assumption. -/
 theorem frobenius_residue_limit (a q : ℝ → ℝ) (t v : ℝ)
@@ -1515,12 +1505,9 @@ theorem frobenius_residue_limit (a q : ℝ → ℝ) (t v : ℝ)
   have hq' : Tendsto q (𝓝[≠] t) (𝓝 (q t)) := hq.mono_left nhdsWithin_le_nhds
   have h := hq'.div hs hv
   apply h.congr'
-  filter_upwards [self_mem_nhdsWithin] with x hx
-  have hx' : x ≠ t := by simpa using hx
-  by_cases ha' : a x=0
-  · simp [ha']
-  · field_simp [ha',sub_ne_zero.mpr hx']
-    ring
+  filter_upwards with x
+  change q x / (a x / (x-t)) = (x-t)*(q x/a x)
+  rw [div_div_eq_mul_div, ← mul_div_assoc, mul_comm (q x) (x-t)]
 
 /-- A primitive of a²g at a simple zero has the exact cubic coefficient.
     This uses L'Hopital on the punctured real neighbourhood. -/
@@ -1534,13 +1521,13 @@ theorem crossing_cubic_primitive_limit (a g X : ℝ → ℝ) (t v : ℝ)
       (𝓝[≠] t) (𝓝 (v^2*g t/3)) := by
     have hh := ((hs.pow 2).mul hg').div tendsto_const_nhds (by norm_num : (3:ℝ) ≠ 0)
     apply hh.congr'
-    filter_upwards [self_mem_nhdsWithin] with x hx
-    have hx' : x ≠ t := by simpa using hx
-    field_simp [sub_ne_zero.mpr hx']
-    ring
+    filter_upwards with x
+    change ((a x/(x-t))^2*g x)/3 = (a x)^2*g x/(3*(x-t)^2)
+    rw [div_pow, div_mul_eq_mul_div, div_div, mul_comm ((x-t)^2) 3]
   have hf : ∀ᶠ x in 𝓝[≠] t, HasDerivAt X ((a x)^2*g x) x := Eventually.of_forall hX
   have hd (x : ℝ) : HasDerivAt (fun z : ℝ => (z-t)^3) (3*(x-t)^2) x := by
     convert ((hasDerivAt_id x).sub_const t).pow 3 using 1
+    simp only [id_eq]
     ring
   have hd' : ∀ᶠ x in 𝓝[≠] t, HasDerivAt (fun z : ℝ => (z-t)^3) (3*(x-t)^2) x :=
     Eventually.of_forall hd
@@ -1602,7 +1589,6 @@ theorem frobenius_regular_limit (a D d q p : ℝ → ℝ) (t v C : ℝ)
     dsimp [g]
     rw [hv,← hD0]
     field_simp [ne_of_gt (hD t),hR t,hv0]
-    ring
   rw [hvalue] at hh
   apply hh.congr'
   filter_upwards [self_mem_nhdsWithin] with x hx
@@ -1611,7 +1597,6 @@ theorem frobenius_regular_limit (a D d q p : ℝ → ℝ) (t v C : ℝ)
   by_cases hax : a x=0
   · simp [hax]
   · field_simp [hax,hR x,sub_ne_zero.mpr hx']
-    ring
 
 end LemScalar
 
@@ -1652,9 +1637,7 @@ theorem zeroScalarG_deriv (a v : ℝ → ℝ) (K lam M t : ℝ)
   have hn := ((hasDerivAt_const t K).add (((hasDerivAt_const t M).sub (ha.pow 2)).const_mul lam)).neg
   have hd := ((hasDerivAt_const t K).add (((ha.pow 2).const_add M).const_mul lam)).const_mul (K+2*lam*M)
   apply (hn.div hd (mul_ne_zero hS hB)).congr_deriv
-  change ((-(0+lam*(0-2*a t*v t)))*((K+2*lam*M)*(K+lam*(M+(a t)^2))) -
-    (-(K+lam*(M-(a t)^2)))*((K+2*lam*M)*(0+lam*(2*a t*v t))))/
-    ((K+2*lam*M)*(K+lam*(M+(a t)^2)))^2 = _
+  simp only [Pi.add_apply, Pi.sub_apply, Pi.pow_apply, Pi.neg_apply]
   field_simp [hS,hB]
   ring
 
@@ -1663,10 +1646,10 @@ theorem zeroScalar_wronskian (a v C K lam M : ℝ) (ha : a≠0)
     (hS : K+2*lam*M≠0) (hB : K+lam*(M+a^2)≠0)
     (hC : C=M*(K+lam*M)) (hF : v^2=C-K*a^2-lam*a^4) :
     (v/a)^2*zeroScalarG a K lam M-(1/(K+2*lam*M))*(-C/a^2-lam*a^2)=1 := by
+  have hv : v^2 = (M-a^2)*(K+lam*(M+a^2)) := by rw [hF,hC]; ring
   unfold zeroScalarG
+  rw [div_pow, hv, hC]
   field_simp [ha,hS,hB]
-  ring_nf
-  rw [hF,hC]
   ring
 
 /-- The second derivative identity is valid even at v=0 (a!=0). -/
@@ -1756,11 +1739,13 @@ theorem tensor_upper_edge_jet (a v : ℝ → ℝ) (C K lam M t : ℝ)
   have hd := (hasDerivAt_const t M).sub (ha.pow 2)
   have hz : HasDerivAt (fun x => Real.sqrt (M-(a x)^2)) (-(a t*v t)/Real.sqrt (M-(a t)^2)) t := by
     apply (hd.sqrt (ne_of_gt hM)).congr_deriv
+    simp only [Pi.sub_apply, Pi.pow_apply]
     field_simp [hz0]
     ring
   constructor
   · exact hz
   · apply (((ha.mul hv).neg).div hz hz0).congr_deriv
+    simp only [Pi.neg_apply, Pi.mul_apply]
     have hfac := tensor_turning_factor (a t) (v t) C K lam M hC hF
     generalize hR : Real.sqrt (M-(a t)^2)=R at hzs hz0 ⊢
     have hM' : M=R^2+(a t)^2 := by linarith
@@ -1880,6 +1865,7 @@ theorem allEnergyL_deriv (a v : ℝ → ℝ) (C K lam E t : ℝ)
   unfold allEnergyL allEnergyLJet
   have h := (((hasDerivAt_const t (E-K)).sub ((ha.pow 2).const_mul lam)).const_mul (E-K)).div_const C
   apply ((ha.mul hv).mul (h.add_const (2*lam))).congr_deriv
+  simp only [Pi.mul_apply, Pi.sub_apply, Pi.pow_apply]
   ring
 
 /-- Actual derivative of the diagonal coefficient. -/
@@ -1908,11 +1894,7 @@ theorem allEnergyInvariant_deriv (a v q r : ℝ → ℝ) (C K lam E t : ℝ)
   have hL := allEnergyL_deriv a v C K lam E t ha hv
   have hQ := allEnergyQ_deriv a v C K lam E t ha
   apply (((hd.mul (hr.pow 2)).add (((hL.const_mul 2).mul hq).mul hr)).add (hQ.mul (hq.pow 2))).congr_deriv
-  change ampJet (a t) (v t) E K lam*(r t)^2 +
-    ampSq (a t) (v t) E*(2*r t*(-allEnergyB (a t) (v t) C K lam E*q t-allEnergyF (a t) (v t) C K E*r t)) +
-    ((2*allEnergyLJet (a t) (v t) C K lam E*q t+2*allEnergyL (a t) (v t) C K lam E*(allEnergyF (a t) (v t) C K E*q t+(a t)^2*r t))*r t +
-    2*allEnergyL (a t) (v t) C K lam E*q t*(-allEnergyB (a t) (v t) C K lam E*q t-allEnergyF (a t) (v t) C K E*r t)) +
-    (allEnergyQJet (a t) (v t) C K lam E*(q t)^2 + allEnergyQ (a t) C K lam E*(2*q t*(allEnergyF (a t) (v t) C K E*q t+(a t)^2*r t))) = 0
+  simp only [Pi.pow_apply, Pi.mul_apply]
   have h := allEnergy_form_identities (a t) (v t) C K lam E hC hF
   dsimp only at h
   linear_combination (r t)^2*h.1+2*q t*r t*h.2.1+(q t)^2*h.2.2
@@ -1935,7 +1917,7 @@ theorem allEnergyInvariant_at_zero (v C K lam E q r : ℝ) (hC : C≠0) (hv : v^
   rw [hv]
   simp
   field_simp [hC]
-  ring
+  simp
 
 /-- Negative E has a strictly negative scalar spectral determinant. -/
 theorem scalar_negative_discriminant (C K lam E : ℝ) (hC : 0<C) (hl : 0<lam) (hE : E<0) :
@@ -2024,7 +2006,7 @@ theorem zeroScalar_basis_period (a v : ℝ → ℝ) (C K lam M L t : ℝ)
   rw [hvp,hap t,zeroScalarPrimitive_period a v C K lam M L t hC hl hM hF ha hap]
   simp only [neg_div_neg_eq]
   constructor
-  · rfl
+  · trivial
   · ring
 
 end LemScalar
@@ -2032,3 +2014,881 @@ end LemScalar
 #print axioms LemScalar.zeroScalarPrimitive_deriv
 #print axioms LemScalar.zeroScalarPrimitive_period
 #print axioms LemScalar.zeroScalar_basis_period
+
+
+/-! ## F/G1: explicit nonsingular real Bloch bases.
+The following construction is independent of the Hermite and interval-comparison
+approaches. S>0 and C=S*(lam*S-K-h²) parametrize the negative scalar spectral
+parameter -h² and the tensor spectral parameter K+C/S. The same real primitive
+appears in both sectors. No division by the vanishing amplitude D occurs. -/
+namespace LemScalar
+open MeasureTheory
+
+noncomputable def blochKernel (a S : ℝ) : ℝ := a^2/(a^2+S)
+noncomputable def blochPrimitive (a : ℝ → ℝ) (S t : ℝ) : ℝ :=
+  ∫ x in (0:ℝ)..t, blochKernel (a x) S
+
+/-- The positive root provides the parameter for every negative energy. -/
+theorem bloch_parameter_exists (C K lam h : ℝ) (hC : 0<C) (hl : 0<lam) :
+    ∃ S : ℝ, 0<S ∧ C=S*(lam*S-K-h^2) := by
+  let d := Real.sqrt ((K+h^2)^2+4*C*lam)
+  have hd0 : 0 ≤ d := Real.sqrt_nonneg _
+  have hd2 : d^2=(K+h^2)^2+4*C*lam := Real.sq_sqrt (by positivity)
+  have hd : K+h^2+d>0 := by
+    by_contra! hh
+    have hn : d ≤ -(K+h^2) := by linarith
+    have hnn : 0 ≤ -(K+h^2) := le_trans hd0 hn
+    have hsq := mul_le_mul hn hn hd0 hnn
+    nlinarith [mul_pos hC hl]
+  refine ⟨(K+h^2+d)/(2*lam),div_pos hd (by positivity),?_⟩
+  have heq : lam*((K+h^2+d)/(2*lam))=(K+h^2+d)/2 := by
+    field_simp [ne_of_gt hl]
+    ring
+  rw [heq]
+  calc
+    C = (d^2-(K+h^2)^2)/(4*lam) := by rw [hd2]; field_simp [ne_of_gt hl]; ring
+    _ = _ := by field_simp [ne_of_gt hl]; ring
+
+/-- The tensor parameter has a positive real Bloch rate throughout the open gap. -/
+theorem bloch_tensor_parameter (C K lam M T : ℝ) (hC : 0<C) (hl : 0<lam)
+    (hM : 0<M) (hF : C=M*(K+lam*M)) (hlo : K<T) (hhi : T<K+lam*M)
+    (hK : 0≤K) :
+    ∃ S h : ℝ, 0<S ∧ 0<h ∧ C=S*(lam*S-K-h^2) ∧ T=K+C/S := by
+  let R := (T-K)/lam
+  have hR : 0<R := div_pos (sub_pos.mpr hlo) hl
+  have hRM : R<M := (div_lt_iff₀ hl).2 (by linarith)
+  let S := C/(lam*R)
+  have hS : 0<S := div_pos hC (mul_pos hl hR)
+  have hf : C-K*R-lam*R^2=(M-R)*(K+lam*(M+R)) := by rw [hF]; ring
+  have hx : 0<C-K*R-lam*R^2 := by
+    rw [hf]
+    exact mul_pos (sub_pos.mpr hRM) (by positivity)
+  let h := Real.sqrt ((C-K*R-lam*R^2)/R)
+  have hh : 0<h := Real.sqrt_pos.2 (div_pos hx hR)
+  have hh2 : h^2=(C-K*R-lam*R^2)/R := Real.sq_sqrt (div_pos hx hR).le
+  have hTR : T=K+lam*R := by dsimp [R]; field_simp [ne_of_gt hl]; ring
+  have hSR : C/S=lam*R := by dsimp [S]; field_simp [ne_of_gt hC,ne_of_gt hl,ne_of_gt hR]
+  refine ⟨S,h,hS,hh,?_,by rw [hSR]; exact hTR⟩
+  rw [hh2]
+  dsimp [S]
+  field_simp [ne_of_gt hl,ne_of_gt hR]
+  ring
+
+/-- A continuous, globally regular phase integrand. -/
+theorem blochKernel_continuous (a : ℝ → ℝ) (S : ℝ) (hS : 0<S) (ha : Continuous a) :
+    Continuous (fun x => blochKernel (a x) S) := by
+  unfold blochKernel
+  exact (ha.pow 2).div ((ha.pow 2).add continuous_const) (fun x => ne_of_gt (by positivity))
+
+/-- Construct the primitive rather than assuming its existence. -/
+theorem blochPrimitive_deriv (a : ℝ → ℝ) (S t : ℝ) (hS : 0<S) (ha : Continuous a) :
+    HasDerivAt (blochPrimitive a S) (blochKernel (a t) S) t := by
+  have hc := blochKernel_continuous a S hS ha
+  exact (intervalIntegral.integral_hasStrictDerivAt_right
+    (hc.intervalIntegrable (μ := volume) 0 t) (hc.stronglyMeasurableAtFilter _ _) hc.continuousAt).hasDerivAt
+
+/-- Translation formula for the actual integral. -/
+theorem blochPrimitive_period (a : ℝ → ℝ) (S L t : ℝ) (hS : 0<S) (ha : Continuous a)
+    (hap : ∀ x, a (x+L) = -a x) :
+    blochPrimitive a S (t+L)=blochPrimitive a S t+blochPrimitive a S L := by
+  let P := blochPrimitive a S
+  have hp (x : ℝ) := blochPrimitive_deriv a S x hS ha
+  have hd (x : ℝ) : HasDerivAt (fun y => P (y+L)-P y) 0 x := by
+    apply (((hp (x+L)).comp x ((hasDerivAt_id x).add_const L)).sub (hp x)).congr_deriv
+    simp [blochKernel,hap x]
+  have hc := is_const_of_deriv_eq_zero (fun x => (hd x).differentiableAt) (fun x => (hd x).deriv) t 0
+  have h0 : P 0=0 := by simp [P,blochPrimitive]
+  change P (t+L)-P t=P (0+L)-P 0 at hc
+  rw [zero_add,h0,sub_zero] at hc
+  change P (t+L)=P t+P L
+  linarith
+
+/-- Strict positivity of the tensor exponent on any nontrivial cycle. -/
+theorem blochPrimitive_pos (a : ℝ → ℝ) (S L : ℝ) (hS : 0<S) (hL : 0<L)
+    (ha : Continuous a) (hnz : ∃ t ∈ Set.Icc 0 L, a t≠0) : 0<blochPrimitive a S L := by
+  unfold blochPrimitive
+  apply intervalIntegral.integral_pos hL (blochKernel_continuous a S hS ha).continuousOn
+  · intro x _
+    unfold blochKernel
+    positivity
+  · rcases hnz with ⟨t,ht,ht0⟩
+    refine ⟨t,ht,?_⟩
+    unfold blochKernel
+    exact div_pos (sq_pos_of_ne_zero ht0) (by positivity)
+
+/-- Strict decrease of the normalized negative-scalar exponent with the root S. -/
+theorem blochPrimitive_strict_decrease (a : ℝ → ℝ) (S1 S2 L : ℝ)
+    (hS1 : 0<S1) (hS2 : S1<S2) (hL : 0<L) (ha : Continuous a)
+    (hnz : ∃ t ∈ Set.Icc 0 L, a t≠0) :
+    blochPrimitive a S2 L < blochPrimitive a S1 L := by
+  have hS2' : 0<S2 := lt_trans hS1 hS2
+  unfold blochPrimitive
+  apply intervalIntegral.integral_lt_integral_of_continuousOn_of_le_of_exists_lt hL
+    (blochKernel_continuous a S2 hS2' ha).continuousOn
+    (blochKernel_continuous a S1 hS1 ha).continuousOn
+  · intro x _
+    unfold blochKernel
+    apply (div_le_div_iff₀ (by positivity : 0<(a x)^2+S2) (by positivity : 0<(a x)^2+S1)).2
+    nlinarith [mul_nonneg (sq_nonneg (a x)) (sub_nonneg.mpr hS2.le)]
+  · rcases hnz with ⟨t,ht,ht0⟩
+    refine ⟨t,ht,?_⟩
+    unfold blochKernel
+    apply (div_lt_div_iff₀ (by positivity : 0<(a t)^2+S2) (by positivity : 0<(a t)^2+S1)).2
+    nlinarith [mul_pos (sq_pos_of_ne_zero ht0) (sub_pos.mpr hS2)]
+
+/-- The root S is strictly increasing in h² (h positive). -/
+theorem bloch_parameter_order (C K lam h1 h2 S1 S2 : ℝ) (hC : 0<C) (hl : 0<lam)
+    (hS1 : 0<S1) (hS2 : 0<S2) (hh1 : 0<h1) (hh2 : h1<h2)
+    (hr1 : C=S1*(lam*S1-K-h1^2)) (hr2 : C=S2*(lam*S2-K-h2^2)) : S1<S2 := by
+  -- The direct comparison avoids differentiating the root formula.
+  have h1' : C/S1=lam*S1-K-h1^2 := (div_eq_iff (ne_of_gt hS1)).2 (by linarith [hr1])
+  have h2' : C/S2=lam*S2-K-h2^2 := (div_eq_iff (ne_of_gt hS2)).2 (by linarith [hr2])
+  by_contra! hh
+  have hd : C/S1≤C/S2 := (div_le_div_iff₀ hS1 hS2).2 (mul_le_mul_of_nonneg_left hh hC.le)
+  have hs : h1^2<h2^2 := by nlinarith [mul_pos (sub_pos.mpr hh2) (by linarith : 0<h1+h2)]
+  rw [h1',h2'] at hd
+  nlinarith [mul_nonneg hl.le (sub_nonneg.mpr hh)]
+
+/-- At most one negative exceptional energy, characterized without zeta functions. -/
+theorem negative_exception_unique (a : ℝ → ℝ) (C K lam h1 h2 S1 S2 L : ℝ)
+    (hC : 0<C) (hl : 0<lam) (hS1 : 0<S1) (hS2 : 0<S2)
+    (hh1 : 0<h1) (hh2 : h1<h2) (hL : 0<L) (ha : Continuous a)
+    (hnz : ∃ t ∈ Set.Icc 0 L, a t≠0)
+    (hr1 : C=S1*(lam*S1-K-h1^2)) (hr2 : C=S2*(lam*S2-K-h2^2))
+    (he1 : 2*blochPrimitive a S1 L-L=0) : 2*blochPrimitive a S2 L-L<0 := by
+  have hs := bloch_parameter_order C K lam h1 h2 S1 S2 hC hl hS1 hS2 hh1 hh2 hr1 hr2
+  have hp := blochPrimitive_strict_decrease a S1 S2 L hS1 hs hL ha hnz
+  linarith
+
+noncomputable def scalarBlochRate (a h S : ℝ) : ℝ := h*((a^2-S)/(a^2+S))
+noncomputable def scalarBlochRFactor (a v C K lam h S : ℝ) : ℝ :=
+  a*(-2*lam+(-h^2-K)*(K+lam*a^2)/C)-(-h^2-K)*h*v/C+2*h*((v+h*a)/(a^2+S))
+noncomputable def scalarBlochRJet (a v C K lam h S : ℝ) : ℝ :=
+  v*(-2*lam+(-h^2-K)*(K+lam*a^2)/C)+a*((-h^2-K)*(2*lam*a*v)/C)
+  -(-h^2-K)*h*(-K*a-2*lam*a^3)/C+
+  2*h*((((-K*a-2*lam*a^3)+h*v)*(a^2+S)-(v+h*a)*(2*a*v))/(a^2+S)^2)
+
+/-- Actual derivative of the globally nonsingular scalar prefactor. -/
+theorem scalarBlochRFactor_deriv (a v : ℝ → ℝ) (C K lam h S t : ℝ) (hS : 0<S)
+    (ha : HasDerivAt a (v t) t) (hv : HasDerivAt v (-K*a t-2*lam*(a t)^3) t) :
+    HasDerivAt (fun x => scalarBlochRFactor (a x) (v x) C K lam h S)
+      (scalarBlochRJet (a t) (v t) C K lam h S) t := by
+  have hb : HasDerivAt (fun x => -2*lam+(-h^2-K)*(K+lam*(a x)^2)/C)
+      ((-h^2-K)*(2*lam*a t*v t)/C) t := by
+    have hh := (((((ha.pow 2).const_mul lam).const_add K).const_mul (-h^2-K)).div_const C).const_add (-2*lam)
+    exact hh.congr_deriv (by ring)
+  have hn : HasDerivAt (fun x => v x+h*a x) (-K*a t-2*lam*(a t)^3+h*v t) t := hv.add (ha.const_mul h)
+  have hd : HasDerivAt (fun x => (a x)^2+S) (2*a t*v t) t := ((ha.pow 2).add_const S).congr_deriv (by ring)
+  have hden : (a t)^2+S≠0 := ne_of_gt (by positivity)
+  unfold scalarBlochRFactor scalarBlochRJet
+  exact (((ha.mul hb).sub ((hv.const_mul ((-h^2-K)*h)).div_const C)).add
+    ((hn.div hd hden).const_mul (2*h))).congr_deriv (by ring)
+
+set_option maxHeartbeats 4000000 in
+/-- Polynomial certificates for the actual regular scalar Bloch equation. -/
+theorem scalarBloch_equations (a v C K lam h S : ℝ) (hC : C≠0) (hS : 0<S)
+    (hF : v^2=C-K*a^2-lam*a^4) (hr : C=S*(lam*S-K-h^2)) :
+    let q := v+h*a
+    let r := scalarBlochRFactor a v C K lam h S
+    let f := allEnergyF a v C K (-h^2)
+    let b := allEnergyB a v C K lam (-h^2)
+    -K*a-2*lam*a^3+h*v+scalarBlochRate a h S*q=f*q+a^2*r ∧
+    scalarBlochRJet a v C K lam h S+scalarBlochRate a h S*r= -b*q-f*r := by
+  dsimp only
+  have hden : a^2+S≠0 := ne_of_gt (by positivity)
+  have hf0 : v^2-C+K*a^2+lam*a^4=0 := by linarith
+  have hr0 : C-S*(lam*S-K-h^2)=0 := sub_eq_zero.mpr hr
+  constructor
+  · apply sub_eq_zero.mp
+    calc
+      _ = (a*(K+h^2)/C)*(v^2-C+K*a^2+lam*a^4) := by
+        unfold scalarBlochRate scalarBlochRFactor allEnergyF
+        field_simp [hC,hden]
+        ring
+      _ = 0 := by rw [hf0,mul_zero]
+  · apply sub_eq_zero.mp
+    calc
+      _ = ((K+h^2)^2*v/C^2-2*a*h*(2*C+(K+h^2)*(S+a^2))/(C*(S+a^2)^2))*(v^2-C+K*a^2+lam*a^4)
+          -4*a*h/(S+a^2)^2*(C-S*(lam*S-K-h^2)) := by
+        unfold scalarBlochRJet scalarBlochRate scalarBlochRFactor allEnergyB allEnergyF
+        have hd' : S+a^2≠0 := ne_of_gt (by positivity)
+        field_simp [hC,hden,hd']
+        ring
+      _ = 0 := by rw [hf0,hr0]; ring
+
+noncomputable def scalarBlochQ (a v : ℝ → ℝ) (h S t : ℝ) : ℝ :=
+  Real.exp (h*(2*blochPrimitive a S t-t))*(v t+h*a t)
+noncomputable def scalarBlochR (a v : ℝ → ℝ) (C K lam h S t : ℝ) : ℝ :=
+  Real.exp (h*(2*blochPrimitive a S t-t))*scalarBlochRFactor (a t) (v t) C K lam h S
+
+/-- The explicit negative-energy solutions solve the regular equations at every
+    time, including all zeros of a and D. h is signed; use h and -h for the pair. -/
+theorem scalarBloch_regular_jet (a v : ℝ → ℝ) (C K lam h S t : ℝ)
+    (hC : C≠0) (hS : 0<S) (hr : C=S*(lam*S-K-h^2))
+    (hF : (v t)^2=C-K*(a t)^2-lam*(a t)^4) (hca : Continuous a)
+    (ha : HasDerivAt a (v t) t) (hv : HasDerivAt v (-K*a t-2*lam*(a t)^3) t) :
+    let q := scalarBlochQ a v h S
+    let r := scalarBlochR a v C K lam h S
+    let f := allEnergyF (a t) (v t) C K (-h^2)
+    let b := allEnergyB (a t) (v t) C K lam (-h^2)
+    HasDerivAt q (f*q t+(a t)^2*r t) t ∧ HasDerivAt r (-b*q t-f*r t) t := by
+  dsimp only
+  let Z := fun x => Real.exp (h*(2*blochPrimitive a S x-x))
+  have hz : HasDerivAt Z (Z t*scalarBlochRate (a t) h S) t := by
+    have hh := ((((blochPrimitive_deriv a S t hS hca).const_mul 2).sub (hasDerivAt_id t)).const_mul h).exp
+    apply hh.congr_deriv
+    change Real.exp (h*(2*blochPrimitive a S t-t))*(h*(2*blochKernel (a t) S-1))=Z t*scalarBlochRate (a t) h S
+    dsimp [Z]
+    unfold blochKernel scalarBlochRate
+    have hd : (a t)^2+S≠0 := ne_of_gt (by positivity)
+    field_simp [hd]
+    ring
+  have hq := hv.add (ha.const_mul h)
+  have hR := scalarBlochRFactor_deriv a v C K lam h S t hS ha hv
+  have he := scalarBloch_equations (a t) (v t) C K lam h S hC hS hF hr
+  dsimp only at he
+  constructor
+  · unfold scalarBlochQ scalarBlochR
+    apply (hz.mul hq).congr_deriv
+    change Z t*scalarBlochRate (a t) h S*(v t+h*a t)+Z t*(-K*a t-2*lam*(a t)^3+h*v t)=_
+    change _ = allEnergyF (a t) (v t) C K (-h^2)*(Z t*(v t+h*a t))+(a t)^2*(Z t*scalarBlochRFactor (a t) (v t) C K lam h S)
+    linear_combination Z t*he.1
+  · unfold scalarBlochQ scalarBlochR
+    apply (hz.mul hR).congr_deriv
+    change Z t*scalarBlochRate (a t) h S*scalarBlochRFactor (a t) (v t) C K lam h S+Z t*scalarBlochRJet (a t) (v t) C K lam h S = _
+    change _ = -allEnergyB (a t) (v t) C K lam (-h^2)*(Z t*(v t+h*a t))-allEnergyF (a t) (v t) C K (-h^2)*(Z t*scalarBlochRFactor (a t) (v t) C K lam h S)
+    linear_combination Z t*he.2
+
+/-- Initial determinant of the two actual regular scalar solutions. -/
+theorem scalarBloch_wronskian_zero (a v : ℝ → ℝ) (C K lam h S : ℝ)
+    (hC : C≠0) (hS : 0<S) (ha0 : a 0=0) (hv0 : (v 0)^2=C)
+    (hr : C=S*(lam*S-K-h^2)) :
+    scalarBlochQ a v h S 0*scalarBlochR a v C K lam (-h) S 0-
+      scalarBlochR a v C K lam h S 0*scalarBlochQ a v (-h) S 0= -2*h*(C/S+lam*S) := by
+  have hj : C/S=lam*S-K-h^2 := (div_eq_iff (ne_of_gt hS)).2 (by rw [hr]; ring)
+  unfold scalarBlochQ scalarBlochR scalarBlochRFactor blochPrimitive
+  rw [ha0]
+  simp
+  calc
+    _ = 2*h*((-h^2-K)*((v 0)^2/C)-2*((v 0)^2/S)) := by ring
+    _ = _ := by rw [hv0,div_self hC,hj]; ring
+
+/-- The scalar multiplier is positive: the sign of a cancels that of v+h*a. -/
+theorem scalarBloch_period (a v : ℝ → ℝ) (h S L t : ℝ) (hS : 0<S)
+    (ha : ∀ x, HasDerivAt a (v x) x) (hap : ∀ x, a (x+L) = -a x) :
+    scalarBlochQ a v h S (t+L)/a (t+L) =
+      Real.exp (h*(2*blochPrimitive a S L-L))*(scalarBlochQ a v h S t/a t) := by
+  have hca : Continuous a := continuous_iff_continuousAt.2 (fun x => (ha x).continuousAt)
+  have hvp := background_velocity_flip a v L t ha hap
+  unfold scalarBlochQ
+  rw [hvp,hap t,blochPrimitive_period a S L t hS hca hap]
+  have he : h*(2*(blochPrimitive a S t+blochPrimitive a S L)-(t+L)) =
+      h*(2*blochPrimitive a S L-L)+h*(2*blochPrimitive a S t-t) := by ring
+  rw [he,Real.exp_add]
+  rw [show -v t+h*(-a t)=-(v t+h*a t) by ring]
+  simp [mul_assoc,mul_div_assoc]
+
+noncomputable def tensorBlochRate (a v h S : ℝ) : ℝ := (h*a^2-a*v)/(a^2+S)
+noncomputable def tensorBlochRateJet (a v K lam h S : ℝ) : ℝ :=
+  ((2*h*a*v-(v^2+a*(-K*a-2*lam*a^3)))*(a^2+S)-(h*a^2-a*v)*(2*a*v))/(a^2+S)^2
+noncomputable def tensorBlochWFactor (a v K lam h S : ℝ) : ℝ :=
+  -K*a-2*lam*a^3+h*v+tensorBlochRate a v h S*(v+h*a)
+noncomputable def tensorBlochWJet (a v K lam h S : ℝ) : ℝ :=
+  -(K+6*lam*a^2)*v+h*(-K*a-2*lam*a^3)+tensorBlochRateJet a v K lam h S*(v+h*a)+
+    tensorBlochRate a v h S*(-K*a-2*lam*a^3+h*v)
+
+/-- Derivative of the nonsingular tensor jet factor. -/
+theorem tensorBlochWFactor_deriv (a v : ℝ → ℝ) (K lam h S t : ℝ) (hS : 0<S)
+    (ha : HasDerivAt a (v t) t) (hv : HasDerivAt v (-K*a t-2*lam*(a t)^3) t) :
+    HasDerivAt (fun x => tensorBlochWFactor (a x) (v x) K lam h S)
+      (tensorBlochWJet (a t) (v t) K lam h S) t := by
+  have hacc : HasDerivAt (fun x => -K*a x-2*lam*(a x)^3) (-(K+6*lam*(a t)^2)*v t) t := by
+    exact ((ha.const_mul (-K)).sub ((ha.pow 3).const_mul (2*lam))).congr_deriv (by ring)
+  have hq := hv.add (ha.const_mul h)
+  have hn : HasDerivAt (fun x => h*(a x)^2-a x*v x)
+      (2*h*a t*v t-((v t)^2+a t*(-K*a t-2*lam*(a t)^3))) t := by
+    exact (((ha.pow 2).const_mul h).sub (ha.mul hv)).congr_deriv (by ring)
+  have hd : HasDerivAt (fun x => (a x)^2+S) (2*a t*v t) t := ((ha.pow 2).add_const S).congr_deriv (by ring)
+  have hden : (a t)^2+S≠0 := ne_of_gt (by positivity)
+  have hm : HasDerivAt (fun x => tensorBlochRate (a x) (v x) h S)
+      (tensorBlochRateJet (a t) (v t) K lam h S) t := hn.div hd hden
+  unfold tensorBlochWFactor tensorBlochWJet
+  exact ((hacc.add (hv.const_mul h)).add (hm.mul hq)).congr_deriv (by ring)
+
+set_option maxHeartbeats 4000000 in
+/-- Exact tensor differential identity; certificate uses only the two background equations. -/
+theorem tensorBloch_equation (a v C K lam h S : ℝ) (hS : 0<S)
+    (hF : v^2=C-K*a^2-lam*a^4) (hr : C=S*(lam*S-K-h^2)) :
+    tensorBlochWJet a v K lam h S+tensorBlochRate a v h S*tensorBlochWFactor a v K lam h S =
+      tensorV a lam (K+C/S)*(v+h*a) := by
+  have hd : a^2+S≠0 := ne_of_gt (by positivity)
+  have hd' : S+a^2≠0 := ne_of_gt (by positivity)
+  have hf0 : v^2-C+K*a^2+lam*a^4=0 := by linarith
+  have hr0 : C-S*(lam*S-K-h^2)=0 := sub_eq_zero.mpr hr
+  apply sub_eq_zero.mp
+  calc
+    _ = (-S*a*h-S*v-2*a^3*h+2*a^2*v)/(S+a^2)^2*(v^2-C+K*a^2+lam*a^4)+
+      a^2*(4*S*v+a^3*h+a^2*v)/(S*(S+a^2)^2)*(C-S*(lam*S-K-h^2)) := by
+      unfold tensorBlochWJet tensorBlochWFactor tensorBlochRate tensorBlochRateJet tensorV
+      field_simp [hd,hd',ne_of_gt hS]
+      ring
+    _ = 0 := by rw [hf0,hr0]; ring
+
+noncomputable def tensorBlochScale (a : ℝ → ℝ) (h S t : ℝ) : ℝ :=
+  Real.exp (h*blochPrimitive a S t)/Real.sqrt ((a t)^2+S)
+noncomputable def tensorBlochY (a v : ℝ → ℝ) (h S t : ℝ) : ℝ :=
+  tensorBlochScale a h S t*(v t+h*a t)
+noncomputable def tensorBlochW (a v : ℝ → ℝ) (K lam h S t : ℝ) : ℝ :=
+  tensorBlochScale a h S t*tensorBlochWFactor (a t) (v t) K lam h S
+
+/-- The scale's logarithmic derivative is regular throughout the cycle. -/
+theorem tensorBlochScale_deriv (a v : ℝ → ℝ) (h S t : ℝ) (hS : 0<S)
+    (hca : Continuous a) (ha : HasDerivAt a (v t) t) :
+    HasDerivAt (tensorBlochScale a h S) (tensorBlochScale a h S t*tensorBlochRate (a t) (v t) h S) t := by
+  have hd : HasDerivAt (fun x => (a x)^2+S) (2*a t*v t) t := ((ha.pow 2).add_const S).congr_deriv (by ring)
+  have hp : 0<(a t)^2+S := by positivity
+  have hr0 : Real.sqrt ((a t)^2+S)≠0 := ne_of_gt (Real.sqrt_pos.2 hp)
+  have hr2 := Real.sq_sqrt hp.le
+  have he := ((blochPrimitive_deriv a S t hS hca).const_mul h).exp
+  unfold tensorBlochScale
+  apply (he.div (hd.sqrt (ne_of_gt hp)) hr0).congr_deriv
+  unfold blochKernel tensorBlochRate
+  generalize hR : Real.sqrt ((a t)^2+S)=R at hr0 hr2 ⊢
+  rw [← hr2]
+  field_simp [hr0]
+  ring
+
+/-- Actual tensor Bloch solution, valid even at the zeros of D_T. -/
+theorem tensorBloch_jet (a v : ℝ → ℝ) (C K lam h S t : ℝ) (hS : 0<S)
+    (hr : C=S*(lam*S-K-h^2)) (hF : (v t)^2=C-K*(a t)^2-lam*(a t)^4)
+    (hca : Continuous a) (ha : HasDerivAt a (v t) t) (hv : HasDerivAt v (-K*a t-2*lam*(a t)^3) t) :
+    HasDerivAt (tensorBlochY a v h S) (tensorBlochW a v K lam h S t) t ∧
+    HasDerivAt (tensorBlochW a v K lam h S) (tensorV (a t) lam (K+C/S)*tensorBlochY a v h S t) t := by
+  have hs := tensorBlochScale_deriv a v h S t hS hca ha
+  have hq := hv.add (ha.const_mul h)
+  have hw := tensorBlochWFactor_deriv a v K lam h S t hS ha hv
+  constructor
+  · unfold tensorBlochY tensorBlochW tensorBlochWFactor
+    exact (hs.mul hq).congr_deriv (by ring)
+  · unfold tensorBlochY tensorBlochW
+    apply (hs.mul hw).congr_deriv
+    have hh := tensorBloch_equation (a t) (v t) C K lam h S hS hF hr
+    change tensorBlochScale a h S t*tensorBlochRate (a t) (v t) h S*tensorBlochWFactor (a t) (v t) K lam h S+
+      tensorBlochScale a h S t*tensorBlochWJet (a t) (v t) K lam h S = _
+    linear_combination tensorBlochScale a h S t*hh
+
+/-- The Bloch multiplier in the tensor gap is negative with modulus >1 for h>0. -/
+theorem tensorBloch_period (a v : ℝ → ℝ) (h S L t : ℝ) (hS : 0<S)
+    (ha : ∀ x, HasDerivAt a (v x) x) (hap : ∀ x, a (x+L) = -a x) :
+    tensorBlochY a v h S (t+L)= -Real.exp (h*blochPrimitive a S L)*tensorBlochY a v h S t := by
+  have hca : Continuous a := continuous_iff_continuousAt.2 (fun x => (ha x).continuousAt)
+  have hvp := background_velocity_flip a v L t ha hap
+  unfold tensorBlochY tensorBlochScale
+  rw [hvp,hap t,blochPrimitive_period a S L t hS hca hap,neg_sq,mul_add,Real.exp_add]
+  ring
+
+/-- Actual eigenmode at the lower tensor edge and its independent secular partner. -/
+theorem tensor_lower_edge_pair (a v I : ℝ → ℝ) (K lam t : ℝ)
+    (ha : HasDerivAt a (v t) t) (hv : HasDerivAt v (-K*a t-2*lam*(a t)^3) t)
+    (hI : HasDerivAt I ((a t)^2) t) :
+    let y := fun x => v x+lam*a x*I x
+    let w := fun x => -K*a x-2*lam*(a x)^3+lam*(v x*I x+a x*(a x)^2)
+    HasDerivAt y (w t) t ∧ HasDerivAt w (tensorV (a t) lam K*y t) t := by
+  dsimp only
+  have hacc : HasDerivAt (fun x => -K*a x-2*lam*(a x)^3) (-(K+6*lam*(a t)^2)*v t) t := by
+    exact ((ha.const_mul (-K)).sub ((ha.pow 3).const_mul (2*lam))).congr_deriv (by ring)
+  constructor
+  · exact (hv.add ((ha.const_mul lam).mul hI)).congr_deriv (by ring)
+  · apply (hacc.add (((hv.mul hI).add (ha.mul (ha.pow 2))).const_mul lam)).congr_deriv
+    simp only [Pi.pow_apply]
+    unfold tensorV
+    ring
+
+/-- Genuine iterate theorem, not just the trace of a stipulated matrix. -/
+theorem bloch_iterates (y : ℝ → ℝ) (L m t : ℝ) (hp : ∀ x, y (x+L)=m*y x) :
+    ∀ n : ℕ, y (t+(n:ℝ)*L)=m^n*y t := by
+  intro n
+  induction n with
+  | zero => simp
+  | succ n ih =>
+    rw [Nat.cast_succ,show t+((n:ℝ)+1)*L=t+(n:ℝ)*L+L by ring,hp,ih,pow_succ]
+    ring
+
+/-- A conserved nonzero determinant gives the full global solution-space representation. -/
+theorem allEnergy_basis_spans (a f b q r q1 r1 q2 r2 : ℝ → ℝ) (s t : ℝ)
+    (hq : ∀ x, HasDerivAt q (f x*q x+(a x)^2*r x) x)
+    (hr : ∀ x, HasDerivAt r (-b x*q x-f x*r x) x)
+    (hq1 : ∀ x, HasDerivAt q1 (f x*q1 x+(a x)^2*r1 x) x)
+    (hr1 : ∀ x, HasDerivAt r1 (-b x*q1 x-f x*r1 x) x)
+    (hq2 : ∀ x, HasDerivAt q2 (f x*q2 x+(a x)^2*r2 x) x)
+    (hr2 : ∀ x, HasDerivAt r2 (-b x*q2 x-f x*r2 x) x) :
+    let d := q1 s*r2 s-r1 s*q2 s
+    let A := q s*r2 s-r s*q2 s
+    let B := q1 s*r s-r1 s*q s
+    q t*d=A*q1 t+B*q2 t ∧ r t*d=A*r1 t+B*r2 t := by
+  dsimp only
+  have hd := allEnergy_wronskian_constant a f b q1 r1 q2 r2 s t hq1 hr1 hq2 hr2
+  have hA := allEnergy_wronskian_constant a f b q r q2 r2 s t hq hr hq2 hr2
+  have hB := allEnergy_wronskian_constant a f b q1 r1 q r s t hq1 hr1 hq hr
+  rw [hd,hA,hB]
+  constructor <;> ring
+
+end LemScalar
+
+
+/-! ## Closure of the background construction by a global phase inverse.
+The positive turning amplitude and anti-periodicity are constructed, rather
+than imposed, using a strictly increasing quadrature with a uniform lower slope. -/
+namespace LemScalar
+open MeasureTheory Filter Topology
+
+/-- A differentiable real clock with a uniformly positive derivative admits a
+    continuous, differentiable inverse on the entire real line. -/
+theorem clock_global_inverse (F g : ℝ → ℝ) (m : ℝ) (hm : 0<m)
+    (hF : ∀ x, HasDerivAt F (g x) x) (hg : ∀ x, m≤g x) (h0 : F 0=0) :
+    ∃ θ : ℝ → ℝ, (∀ t, F (θ t)=t) ∧ (∀ x, θ (F x)=x) ∧ StrictMono θ ∧
+      (∀ t, HasDerivAt θ ((g (θ t))⁻¹) t) := by
+  have hmono : StrictMono F := strictMono_of_deriv_pos (fun x => by rw [(hF x).deriv]; exact lt_of_lt_of_le hm (hg x))
+  have hlin : Monotone (fun x => F x-m*x) := by
+    have hd (x : ℝ) : HasDerivAt (fun t => F t-m*t) (g x-m) x :=
+      ((hF x).sub ((hasDerivAt_id x).const_mul m)).congr_deriv (by ring)
+    exact monotone_of_deriv_nonneg (fun x => (hd x).differentiableAt)
+      (fun x => by rw [(hd x).deriv]; exact sub_nonneg.mpr (hg x))
+  have hcont : Continuous F := continuous_iff_continuousAt.2 (fun x => (hF x).continuousAt)
+  have hsurj : Function.Surjective F := by
+    intro y
+    let R := |y|/m+1
+    have hR : 0<R := by dsimp [R]; positivity
+    have hRm : m*R=|y|+m := by dsimp [R]; field_simp [ne_of_gt hm]; ring
+    have hhi := hlin (show (0:ℝ)≤R from hR.le)
+    have hlo := hlin (show -R≤(0:ℝ) by linarith)
+    dsimp only at hhi hlo
+    rw [h0] at hhi hlo
+    have hy : y ∈ Set.Icc (F (-R)) (F R) := by
+      constructor <;> linarith [le_abs_self y,neg_abs_le y]
+    obtain ⟨x,_,hx⟩ := intermediate_value_Icc (show -R≤R by linarith) hcont.continuousOn hy
+    exact ⟨x,hx⟩
+  let e : ℝ ≃o ℝ := {toEquiv := Equiv.ofBijective F ⟨hmono.injective,hsurj⟩,
+    map_rel_iff' := hmono.le_iff_le}
+  let θ : ℝ → ℝ := e.symm
+  have hright (t : ℝ) : F (θ t)=t := e.apply_symm_apply t
+  have hleft (x : ℝ) : θ (F x)=x := e.symm_apply_apply x
+  have hc : Continuous θ := e.symm.continuous
+  refine ⟨θ,hright,hleft,e.symm.strictMono,?_⟩
+  intro t
+  exact HasDerivAt.of_local_left_inverse hc.continuousAt (hF (θ t))
+    (ne_of_gt (lt_of_lt_of_le hm (hg (θ t)))) (Eventually.of_forall hright)
+
+noncomputable def phaseSpeed (K lam M x : ℝ) : ℝ :=
+  Real.sqrt (K+lam*M*(1+(Real.sin x)^2))
+noncomputable def phaseClock (K lam M x : ℝ) : ℝ :=
+  ∫ t in (0:ℝ)..x, (phaseSpeed K lam M t)⁻¹
+
+/-- All parameters C>0, lam>0 and real curvature possess a positive turning amplitude. -/
+theorem background_turning_amplitude (C K lam : ℝ) (hC : 0<C) (hl : 0<lam) :
+    ∃ M : ℝ, 0<M ∧ C=M*(K+lam*M) := by
+  obtain ⟨M,hM,h⟩ := bloch_parameter_exists C (-K) lam 0 hC hl
+  refine ⟨M,hM,?_⟩
+  calc C = M*(lam*M-(-K)-(0:ℝ)^2) := h
+       _ = M*(K+lam*M) := by ring
+
+/-- Actual background solution, with its real anti-period and positive half-cycle,
+    for all curvatures. No existence, periodicity or turning-point hypothesis is assumed. -/
+theorem background_periodic_exists (C K lam : ℝ) (hC : 0<C) (hl : 0<lam) :
+    ∃ a v : ℝ → ℝ, ∃ M L : ℝ, 0<M ∧ 0<L ∧ C=M*(K+lam*M) ∧
+      a 0=0 ∧ v 0=Real.sqrt C ∧
+      (∀ t, HasDerivAt a (v t) t) ∧
+      (∀ t, HasDerivAt v (-K*a t-2*lam*(a t)^3) t) ∧
+      (∀ t, (v t)^2=C-K*(a t)^2-lam*(a t)^4) ∧
+      (∀ t, a (t+L)= -a t) ∧
+      (∀ t, (a t)^2≤M) ∧ (∀ t ∈ Set.Ioo 0 L, 0<a t) := by
+  obtain ⟨M,hM,hrel⟩ := background_turning_amplitude C K lam hC hl
+  have hbase : 0<K+lam*M := by
+    by_contra! h
+    have hn := mul_nonpos_of_nonneg_of_nonpos hM.le h
+    linarith
+  let A := Real.sqrt M
+  have hA : 0<A := Real.sqrt_pos.2 hM
+  have hA2 : A^2=M := Real.sq_sqrt hM.le
+  let b := phaseSpeed K lam M
+  let F := phaseClock K lam M
+  have hrad (x : ℝ) : 0<K+lam*M*(1+(Real.sin x)^2) := by
+    nlinarith [mul_nonneg (mul_nonneg hl.le hM.le) (sq_nonneg (Real.sin x))]
+  have hb (x : ℝ) : 0<b x := Real.sqrt_pos.2 (hrad x)
+  have hb2 (x : ℝ) : (b x)^2=K+lam*M*(1+(Real.sin x)^2) := Real.sq_sqrt (hrad x).le
+  have hcB : Continuous b := by
+    dsimp [b,phaseSpeed]
+    fun_prop
+  have hc : Continuous (fun x => (b x)⁻¹) := hcB.inv₀ (fun x => ne_of_gt (hb x))
+  have hF (x : ℝ) : HasDerivAt F ((b x)⁻¹) x :=
+    (intervalIntegral.integral_hasStrictDerivAt_right (hc.intervalIntegrable (μ := volume) 0 x)
+      (hc.stronglyMeasurableAtFilter _ _) hc.continuousAt).hasDerivAt
+  have hF0 : F 0=0 := by simp [F,phaseClock]
+  let B := Real.sqrt (K+2*lam*M)
+  have hB0 : 0<K+2*lam*M := by nlinarith [mul_pos hl hM]
+  have hB : 0<B := Real.sqrt_pos.2 hB0
+  have hB2 : B^2=K+2*lam*M := Real.sq_sqrt hB0.le
+  have hbB (x : ℝ) : b x≤B := by
+    have hs : (Real.sin x)^2≤1 := by nlinarith [Real.sin_sq_add_cos_sq x,sq_nonneg (Real.cos x)]
+    have hh : (b x)^2≤B^2 := by rw [hb2,hB2]; nlinarith [mul_nonneg (mul_nonneg hl.le hM.le) (sub_nonneg.mpr hs)]
+    by_contra! h
+    nlinarith [mul_pos (sub_pos.mpr h) (add_pos (hb x) hB)]
+  have hmin (x : ℝ) : B⁻¹ ≤ (b x)⁻¹ := (inv_le_inv₀ hB (hb x)).2 (hbB x)
+  obtain ⟨θ,hright,hleft,hθmono,hθ'⟩ := clock_global_inverse F (fun x => (b x)⁻¹) B⁻¹ (inv_pos.mpr hB) hF hmin hF0
+  have hθ (t : ℝ) : HasDerivAt θ (b (θ t)) t := by simpa using hθ' t
+  let L := F Real.pi
+  have hFmono : StrictMono F := strictMono_of_deriv_pos (fun x => by rw [(hF x).deriv]; exact inv_pos.mpr (hb x))
+  have hL : 0<L := by have h := hFmono Real.pi_pos; rw [hF0] at h; exact h
+  have hθ0 : θ 0=0 := by rw [← hF0,hleft]
+  have hθL : θ L=Real.pi := hleft Real.pi
+  have hbp (x : ℝ) : b (x+Real.pi)=b x := by simp [b,phaseSpeed,Real.sin_add_pi]
+  have hperiod (x : ℝ) : F (x+Real.pi)=F x+L := by
+    have hd (t : ℝ) : HasDerivAt (fun y => F (y+Real.pi)-F y) 0 t := by
+      apply (((hF (t+Real.pi)).comp t ((hasDerivAt_id t).add_const Real.pi)).sub (hF t)).congr_deriv
+      simp [hbp]
+    have hh := is_const_of_deriv_eq_zero (fun t => (hd t).differentiableAt) (fun t => (hd t).deriv) x 0
+    change F (x+Real.pi)-F x=F (0+Real.pi)-F 0 at hh
+    rw [zero_add,hF0,sub_zero] at hh
+    change F (x+Real.pi)=F x+F Real.pi
+    linarith
+  have hθp (t : ℝ) : θ (t+L)=θ t+Real.pi := by
+    apply hFmono.injective
+    rw [hright,hperiod,hright]
+  let a := fun t => A*Real.sin (θ t)
+  let v := fun t => A*Real.cos (θ t)*b (θ t)
+  have ha (t : ℝ) : HasDerivAt a (v t) t := by
+    exact ((hθ t).sin.const_mul A).congr_deriv (by dsimp [v]; ring)
+  have hv (t : ℝ) : HasDerivAt v (-K*a t-2*lam*(a t)^3) t := by
+    have hrad' : HasDerivAt (fun t => K+lam*M*(1+(Real.sin (θ t))^2))
+        (2*lam*M*Real.sin (θ t)*Real.cos (θ t)*b (θ t)) t := by
+      have hh := ((((hθ t).sin.pow 2).const_add 1).const_mul (lam*M)).const_add K
+      exact hh.congr_deriv (by ring)
+    have hB' : HasDerivAt (fun t => b (θ t)) (lam*M*Real.sin (θ t)*Real.cos (θ t)) t := by
+      apply (hrad'.sqrt (ne_of_gt (hrad (θ t)))).congr_deriv
+      change _ / (2*b (θ t)) = _
+      field_simp [ne_of_gt (hb (θ t))]
+      ring
+    apply (((hθ t).cos.const_mul A).mul hB').congr_deriv
+    change A*(-Real.sin (θ t)*b (θ t))*b (θ t)+A*Real.cos (θ t)*(lam*M*Real.sin (θ t)*Real.cos (θ t)) = _
+    dsimp [a]
+    calc
+      _ = -A*Real.sin (θ t)*(b (θ t))^2+A*lam*M*Real.sin (θ t)*(Real.cos (θ t))^2 := by ring
+      _ = _ := by
+        rw [hb2, ← hA2]
+        have hs := Real.sin_sq_add_cos_sq (θ t)
+        linear_combination (A^3*lam*Real.sin (θ t))*hs
+  have hFried (t : ℝ) : (v t)^2=C-K*(a t)^2-lam*(a t)^4 := by
+    have hc2 : (Real.cos (θ t))^2=1-(Real.sin (θ t))^2 := by linarith [Real.sin_sq_add_cos_sq (θ t)]
+    change (A*Real.cos (θ t)*b (θ t))^2=C-K*(A*Real.sin (θ t))^2-lam*(A*Real.sin (θ t))^4
+    calc
+      _ = A^2*(Real.cos (θ t))^2*(b (θ t))^2 := by ring
+      _ = M*(1-(Real.sin (θ t))^2)*(K+lam*M*(1+(Real.sin (θ t))^2)) := by rw [hA2,hc2,hb2]
+      _ = _ := by rw [hrel,← hA2]; ring
+  have ha0 : a 0=0 := by simp [a,hθ0]
+  have hv0p : 0<v 0 := by dsimp [v]; rw [hθ0,Real.cos_zero,mul_one]; exact mul_pos hA (hb 0)
+  have hv02 : (v 0)^2=C := by simpa [ha0] using hFried 0
+  have hv0 : v 0=Real.sqrt C := by
+    have hh := Real.sq_sqrt hC.le
+    have hp := Real.sqrt_pos.2 hC
+    have he : (v 0-Real.sqrt C)*(v 0+Real.sqrt C)=0 := by nlinarith [hv02,hh]
+    rcases mul_eq_zero.mp he with h | h
+    · linarith
+    · linarith
+  refine ⟨a,v,M,L,hM,hL,hrel,ha0,hv0,ha,hv,hFried,?_,?_,?_⟩
+  · intro t
+    simp [a,hθp,Real.sin_add_pi]
+  · intro t
+    dsimp [a]
+    rw [mul_pow,hA2]
+    have hh : (Real.sin (θ t))^2≤1 := by nlinarith [Real.sin_sq_add_cos_sq (θ t),sq_nonneg (Real.cos (θ t))]
+    nlinarith [mul_nonneg hM.le (sub_nonneg.mpr hh)]
+  · intro t ht
+    have h1 := hθmono ht.1
+    have h2 := hθmono ht.2
+    rw [hθ0] at h1
+    rw [hθL] at h2
+    exact mul_pos hA (Real.sin_pos_of_pos_of_lt_pi h1 h2)
+
+end LemScalar
+
+
+namespace LemScalar
+open MeasureTheory
+
+/-- Differentiation of the common nonsingular phase kernel. -/
+theorem blochKernel_deriv (a v : ℝ → ℝ) (S t : ℝ) (hS : 0<S)
+    (ha : HasDerivAt a (v t) t) :
+    HasDerivAt (fun x => blochKernel (a x) S) (2*S*a t*v t/((a t)^2+S)^2) t := by
+  have hd : HasDerivAt (fun x => (a x)^2) (2*a t*v t) t := (ha.pow 2).congr_deriv (by ring)
+  have hden : (a t)^2+S≠0 := ne_of_gt (by positivity)
+  unfold blochKernel
+  apply (hd.div (hd.add_const S) hden).congr_deriv
+  field_simp [hden]
+  ring
+
+/-- The derivative of the regular logarithmic tensor amplitude at the edge. -/
+theorem tensorBlochRate_deriv (a v : ℝ → ℝ) (K lam h S t : ℝ) (hS : 0<S)
+    (ha : HasDerivAt a (v t) t) (hv : HasDerivAt v (-K*a t-2*lam*(a t)^3) t) :
+    HasDerivAt (fun x => tensorBlochRate (a x) (v x) h S)
+      (tensorBlochRateJet (a t) (v t) K lam h S) t := by
+  have hn : HasDerivAt (fun x => h*(a x)^2-a x*v x)
+      (2*h*a t*v t-((v t)^2+a t*(-K*a t-2*lam*(a t)^3))) t := by
+    exact (((ha.pow 2).const_mul h).sub (ha.mul hv)).congr_deriv (by ring)
+  have hd : HasDerivAt (fun x => (a x)^2+S) (2*a t*v t) t := ((ha.pow 2).add_const S).congr_deriv (by ring)
+  exact hn.div hd (ne_of_gt (by positivity))
+
+/-- Actual upper-edge second solution: unlike the square-root branch it has no
+    singularity at the turning point. -/
+theorem tensor_upper_edge_pair (a v : ℝ → ℝ) (C K lam S t : ℝ)
+    (hS : 0<S) (hr : C=S*(lam*S-K)) (hF : (v t)^2=C-K*(a t)^2-lam*(a t)^4)
+    (hca : Continuous a) (ha : HasDerivAt a (v t) t) (hv : HasDerivAt v (-K*a t-2*lam*(a t)^3) t) :
+    let Z := tensorBlochScale a 0 S
+    let Y := tensorBlochY a v 0 S
+    let W := tensorBlochW a v K lam 0 S
+    let P := blochPrimitive a S
+    let z := fun x => Z x*a x+Y x*P x
+    let w := fun x => Z x*(v x+tensorBlochRate (a x) (v x) 0 S*a x)+W x*P x+Y x*blochKernel (a x) S
+    HasDerivAt z (w t) t ∧ HasDerivAt w (tensorV (a t) lam (K+C/S)*z t) t := by
+  dsimp only
+  let Z := tensorBlochScale a 0 S
+  let Y := tensorBlochY a v 0 S
+  let W := tensorBlochW a v K lam 0 S
+  let P := blochPrimitive a S
+  let m := fun x => tensorBlochRate (a x) (v x) 0 S
+  let g := fun x => blochKernel (a x) S
+  let V := tensorV (a t) lam (K+C/S)
+  have hZ := tensorBlochScale_deriv a v 0 S t hS hca ha
+  have hzero : C=S*(lam*S-K-(0:ℝ)^2) := by simpa using hr
+  have hY := tensorBloch_jet a v C K lam 0 S t hS hzero hF hca ha hv
+  have hP := blochPrimitive_deriv a S t hS hca
+  have hm := tensorBlochRate_deriv a v K lam 0 S t hS ha hv
+  have hg := blochKernel_deriv a v S t hS ha
+  have hz : HasDerivAt (fun x => Z x*a x) (Z t*(v t+m t*a t)) t := (hZ.mul ha).congr_deriv (by dsimp [m]; ring)
+  have hfactor : HasDerivAt (fun x => v x+m x*a x)
+      (-K*a t-2*lam*(a t)^3+tensorBlochRateJet (a t) (v t) K lam 0 S*a t+m t*v t) t := (hv.add (hm.mul ha)).congr_deriv (by ring)
+  have h1 : HasDerivAt (fun x => Z x*(v x+m x*a x))
+      (Z t*m t*(v t+m t*a t)+Z t*(-K*a t-2*lam*(a t)^3+tensorBlochRateJet (a t) (v t) K lam 0 S*a t+m t*v t)) t := hZ.mul hfactor
+  constructor
+  · exact (hz.add (hY.1.mul hP)).congr_deriv (by ring)
+  · apply ((h1.add (hY.2.mul hP)).add (hY.1.mul hg)).congr_deriv
+    have he : m t*(v t+m t*a t)-K*a t-2*lam*(a t)^3+
+      tensorBlochRateJet (a t) (v t) K lam 0 S*a t+m t*v t-V*a t+
+      2*tensorBlochWFactor (a t) (v t) K lam 0 S*g t+
+      v t*(2*S*a t*v t/((a t)^2+S)^2)=0 := by
+      have hd : (a t)^2+S≠0 := ne_of_gt (by positivity)
+      have hd' : S+(a t)^2≠0 := ne_of_gt (by positivity)
+      have hf0 : (v t)^2-C+K*(a t)^2+lam*(a t)^4=0 := by linarith
+      have hr0 : C-S*(lam*S-K)=0 := sub_eq_zero.mpr hr
+      calc
+        _ = -(a t)*(S+2*(a t)^2)/(S+(a t)^2)^2*((v t)^2-C+K*(a t)^2+lam*(a t)^4)+
+          (a t)^5/(S*(S+(a t)^2)^2)*(C-S*(lam*S-K)) := by
+            dsimp [m,g,V]
+            unfold tensorBlochRate tensorBlochRateJet tensorBlochWFactor tensorV blochKernel
+            field_simp [hd,hd',ne_of_gt hS]
+            ring
+        _ = 0 := by rw [hf0,hr0]; ring
+    change Z t*m t*(v t+m t*a t)+Z t*(-K*a t-2*lam*(a t)^3+tensorBlochRateJet (a t) (v t) K lam 0 S*a t+m t*v t)+
+      (V*Y t*P t+W t*g t)+(W t*g t+Y t*(2*S*a t*v t/((a t)^2+S)^2)) = V*(Z t*a t+Y t*P t)
+    have hyt : Y t=Z t*v t := by simp [Y,Z,tensorBlochY]
+    have hwt : W t=Z t*tensorBlochWFactor (a t) (v t) K lam 0 S := rfl
+    rw [hyt,hwt]
+    linear_combination Z t*he
+
+/-- Upper-edge solutions have a nontrivial triangular period update. -/
+theorem tensor_upper_edge_period (a v : ℝ → ℝ) (S L t : ℝ) (hS : 0<S)
+    (ha : ∀ x, HasDerivAt a (v x) x) (hap : ∀ x, a (x+L) = -a x) :
+    let Y := tensorBlochY a v 0 S
+    let Z := tensorBlochScale a 0 S
+    let P := blochPrimitive a S
+    let y := fun x => Z x*a x+Y x*P x
+    Y (t+L)= -Y t ∧ y (t+L)= -y t-P L*Y t := by
+  dsimp only
+  have hca : Continuous a := continuous_iff_continuousAt.2 (fun x => (ha x).continuousAt)
+  have hY := tensorBloch_period a v 0 S L t hS ha hap
+  simp at hY
+  refine ⟨hY,?_⟩
+  rw [hY,blochPrimitive_period a S L t hS hca hap,hap t]
+  have hZ : tensorBlochScale a 0 S (t+L)=tensorBlochScale a 0 S t := by simp [tensorBlochScale,hap t]
+  rw [hZ]
+  ring
+
+/-- A triangular update iterates with an exact linear drift. -/
+theorem triangular_iterates (y z : ℝ → ℝ) (L b t : ℝ)
+    (hy : ∀ x, y (x+L)= -y x) (hz : ∀ x, z (x+L)= -z x-b*y x) :
+    ∀ n : ℕ, z (t+(n:ℝ)*L)=(-1:ℝ)^n*(z t+(n:ℝ)*b*y t) := by
+  intro n
+  induction n with
+  | zero => simp
+  | succ n ih =>
+    rw [Nat.cast_succ,show t+((n:ℝ)+1)*L=t+(n:ℝ)*L+L by ring,hz,ih,
+      bloch_iterates y L (-1) t (fun x => by simpa using hy x) n,pow_succ]
+    ring
+
+/-- Holomorphic numerator and denominator give a meromorphic quotient; this is
+    the final local analytic implication, not an analytic-ODE existence theorem. -/
+theorem crossing_meromorphic_quotient (a q : ℂ → ℂ) (t : ℂ)
+    (ha : AnalyticAt ℂ a t) (hq : AnalyticAt ℂ q t) :
+    MeromorphicAt (fun z => q z/a z) t := by
+  exact hq.meromorphicAt.div ha.meromorphicAt
+
+end LemScalar
+
+
+namespace LemScalar
+
+/-- Actual tensor determinant at the initial zero; the two Bloch solutions
+    are independent for nonzero h. -/
+theorem tensorBloch_wronskian_zero (a v : ℝ → ℝ) (C K lam h S : ℝ)
+    (hS : 0<S) (ha0 : a 0=0) (hv0 : (v 0)^2=C) :
+    tensorBlochY a v h S 0*tensorBlochW a v K lam (-h) S 0-
+      tensorBlochW a v K lam h S 0*tensorBlochY a v (-h) S 0= -2*h*C/S := by
+  unfold tensorBlochY tensorBlochW tensorBlochScale tensorBlochWFactor tensorBlochRate blochPrimitive
+  rw [ha0]
+  simp
+  calc
+    _ = -2*h*(v 0)^2/(Real.sqrt S)^2 := by ring
+    _ = _ := by rw [hv0,Real.sq_sqrt hS.le]; ring
+
+/-- An actual exponentially growing tensor solution at every point of the open
+    gap, with no assumed spectral transfer or interval comparison. -/
+theorem tensor_gap_actual_mode (a v : ℝ → ℝ) (C K lam M T L : ℝ)
+    (hC : 0<C) (hl : 0<lam) (hM : 0<M) (hK : 0≤K) (hL : 0<L)
+    (hrel : C=M*(K+lam*M)) (hlo : K<T) (hhi : T<K+lam*M)
+    (ha0 : a 0=0) (hv0 : (v 0)^2=C)
+    (ha : ∀ x, HasDerivAt a (v x) x) (hv : ∀ x, HasDerivAt v (-K*a x-2*lam*(a x)^3) x)
+    (hF : ∀ x, (v x)^2=C-K*(a x)^2-lam*(a x)^4)
+    (hap : ∀ x, a (x+L)= -a x) (hnz : ∃ t ∈ Set.Icc 0 L, a t≠0) :
+    ∃ y w : ℝ → ℝ, ∃ m : ℝ, m< -1 ∧ y 0≠0 ∧
+      (∀ t, HasDerivAt y (w t) t) ∧
+      (∀ t, HasDerivAt w (tensorV (a t) lam T*y t) t) ∧
+      (∀ t, y (t+L)=m*y t) ∧ (∀ n : ℕ, y ((n:ℝ)*L)=m^n*y 0) := by
+  obtain ⟨S,h,hS,hh,hr,hT⟩ := bloch_tensor_parameter C K lam M T hC hl hM hrel hlo hhi hK
+  have hca : Continuous a := continuous_iff_continuousAt.2 (fun x => (ha x).continuousAt)
+  let y := tensorBlochY a v h S
+  let w := tensorBlochW a v K lam h S
+  let m := -Real.exp (h*blochPrimitive a S L)
+  have hm : m< -1 := by
+    have hp := blochPrimitive_pos a S L hS hL hca hnz
+    have he := Real.one_lt_exp_iff.mpr (mul_pos hh hp)
+    dsimp [m]
+    linarith
+  have hvn : v 0≠0 := by intro hz; rw [hz] at hv0; norm_num at hv0; linarith
+  have hy0 : y 0≠0 := by
+    have hval : y 0=(Real.sqrt S)⁻¹*v 0 := by simp [y,tensorBlochY,tensorBlochScale,blochPrimitive,ha0]
+    rw [hval]
+    exact mul_ne_zero (ne_of_gt (inv_pos.mpr (Real.sqrt_pos.2 hS))) hvn
+  have hj (t : ℝ) := tensorBloch_jet a v C K lam h S t hS hr (hF t) hca (ha t) (hv t)
+  have hp (t : ℝ) : y (t+L)=m*y t := tensorBloch_period a v h S L t hS ha hap
+  refine ⟨y,w,m,hm,hy0,fun t => (hj t).1,?_,hp,?_⟩
+  · intro t
+    rw [hT]
+    exact (hj t).2
+  · intro n
+    simpa using bloch_iterates y L m 0 hp n
+
+/-- Construction of solutions for arbitrary initial data from a certified
+    independent global basis of the regular system. -/
+theorem allEnergy_basis_initial_data (a f b q1 r1 q2 r2 : ℝ → ℝ) (s q0 r0 : ℝ)
+    (hq1 : ∀ x, HasDerivAt q1 (f x*q1 x+(a x)^2*r1 x) x)
+    (hr1 : ∀ x, HasDerivAt r1 (-b x*q1 x-f x*r1 x) x)
+    (hq2 : ∀ x, HasDerivAt q2 (f x*q2 x+(a x)^2*r2 x) x)
+    (hr2 : ∀ x, HasDerivAt r2 (-b x*q2 x-f x*r2 x) x)
+    (hd : q1 s*r2 s-r1 s*q2 s≠0) :
+    ∃ q r : ℝ → ℝ, q s=q0 ∧ r s=r0 ∧
+      (∀ x, HasDerivAt q (f x*q x+(a x)^2*r x) x) ∧
+      (∀ x, HasDerivAt r (-b x*q x-f x*r x) x) := by
+  let d := q1 s*r2 s-r1 s*q2 s
+  let A := (q0*r2 s-r0*q2 s)/d
+  let B := (q1 s*r0-r1 s*q0)/d
+  let q := fun x => A*q1 x+B*q2 x
+  let r := fun x => A*r1 x+B*r2 x
+  refine ⟨q,r,?_,?_,?_,?_⟩
+  · dsimp [q,A,B]
+    field_simp [show d≠0 from hd]
+    dsimp [d]
+    ring
+  · dsimp [r,A,B]
+    field_simp [show d≠0 from hd]
+    dsimp [d]
+    ring
+  · intro x
+    exact (((hq1 x).const_mul A).add ((hq2 x).const_mul B)).congr_deriv (by dsimp [q,r]; ring)
+  · intro x
+    exact (((hr1 x).const_mul A).add ((hr2 x).const_mul B)).congr_deriv (by dsimp [q,r]; ring)
+
+/-- Negative energies admit a global nonsingular regular solution for arbitrary
+    initial data, constructed from the explicit independent signed-h pair. -/
+theorem negative_regular_global_exists (a v : ℝ → ℝ) (C K lam E s q0 r0 : ℝ)
+    (hC : 0<C) (hl : 0<lam) (hE : E<0) (ha0 : a 0=0) (hv0 : (v 0)^2=C)
+    (ha : ∀ x, HasDerivAt a (v x) x) (hv : ∀ x, HasDerivAt v (-K*a x-2*lam*(a x)^3) x)
+    (hF : ∀ x, (v x)^2=C-K*(a x)^2-lam*(a x)^4) :
+    ∃ q r : ℝ → ℝ, q s=q0 ∧ r s=r0 ∧
+      (∀ x, HasDerivAt q (allEnergyF (a x) (v x) C K E*q x+(a x)^2*r x) x) ∧
+      (∀ x, HasDerivAt r (-allEnergyB (a x) (v x) C K lam E*q x-allEnergyF (a x) (v x) C K E*r x) x) := by
+  let h := Real.sqrt (-E)
+  have hh : 0<h := Real.sqrt_pos.2 (neg_pos.mpr hE)
+  have hh2 : h^2= -E := Real.sq_sqrt (neg_nonneg.mpr hE.le)
+  have hE' : E= -h^2 := by linarith
+  obtain ⟨S,hS,hr⟩ := bloch_parameter_exists C K lam h hC hl
+  have hr' : C=S*(lam*S-K-(-h)^2) := by simpa using hr
+  have hca : Continuous a := continuous_iff_continuousAt.2 (fun x => (ha x).continuousAt)
+  let f := fun x => allEnergyF (a x) (v x) C K E
+  let b := fun x => allEnergyB (a x) (v x) C K lam E
+  let q1 := scalarBlochQ a v h S
+  let r1 := scalarBlochR a v C K lam h S
+  let q2 := scalarBlochQ a v (-h) S
+  let r2 := scalarBlochR a v C K lam (-h) S
+  have h1 (x : ℝ) := scalarBloch_regular_jet a v C K lam h S x (ne_of_gt hC) hS hr (hF x) hca (ha x) (hv x)
+  have h2 (x : ℝ) := scalarBloch_regular_jet a v C K lam (-h) S x (ne_of_gt hC) hS hr' (hF x) hca (ha x) (hv x)
+  have hq1 (x : ℝ) : HasDerivAt q1 (f x*q1 x+(a x)^2*r1 x) x := by simpa [f,hE'] using (h1 x).1
+  have hr1 (x : ℝ) : HasDerivAt r1 (-b x*q1 x-f x*r1 x) x := by simpa [f,b,hE'] using (h1 x).2
+  have hq2 (x : ℝ) : HasDerivAt q2 (f x*q2 x+(a x)^2*r2 x) x := by simpa [f,hE',neg_sq] using (h2 x).1
+  have hr2 (x : ℝ) : HasDerivAt r2 (-b x*q2 x-f x*r2 x) x := by simpa [f,b,hE',neg_sq] using (h2 x).2
+  have hdet := allEnergy_wronskian_constant a f b q1 r1 q2 r2 0 s hq1 hr1 hq2 hr2
+  have hdet0 := scalarBloch_wronskian_zero a v C K lam h S (ne_of_gt hC) hS ha0 hv0 hr
+  have hd : q1 s*r2 s-r1 s*q2 s≠0 := by
+    rw [← hdet]
+    change scalarBlochQ a v h S 0*scalarBlochR a v C K lam (-h) S 0-
+      scalarBlochR a v C K lam h S 0*scalarBlochQ a v (-h) S 0≠0
+    rw [hdet0]
+    have hp : 0<C/S+lam*S := by positivity
+    exact mul_ne_zero (mul_ne_zero (by norm_num) (ne_of_gt hh)) (ne_of_gt hp)
+  exact allEnergy_basis_initial_data a f b q1 r1 q2 r2 s q0 r0 hq1 hr1 hq2 hr2 hd
+
+end LemScalar
+
+#print axioms LemScalar.bloch_parameter_exists
+#print axioms LemScalar.bloch_tensor_parameter
+#print axioms LemScalar.blochKernel_continuous
+#print axioms LemScalar.blochPrimitive_deriv
+#print axioms LemScalar.blochPrimitive_period
+#print axioms LemScalar.blochPrimitive_pos
+#print axioms LemScalar.blochPrimitive_strict_decrease
+#print axioms LemScalar.bloch_parameter_order
+#print axioms LemScalar.negative_exception_unique
+#print axioms LemScalar.scalarBlochRFactor_deriv
+#print axioms LemScalar.scalarBloch_equations
+#print axioms LemScalar.scalarBloch_regular_jet
+#print axioms LemScalar.scalarBloch_wronskian_zero
+#print axioms LemScalar.scalarBloch_period
+#print axioms LemScalar.tensorBlochWFactor_deriv
+#print axioms LemScalar.tensorBloch_equation
+#print axioms LemScalar.tensorBlochScale_deriv
+#print axioms LemScalar.tensorBloch_jet
+#print axioms LemScalar.tensorBloch_period
+#print axioms LemScalar.tensor_lower_edge_pair
+#print axioms LemScalar.bloch_iterates
+#print axioms LemScalar.allEnergy_basis_spans
+#print axioms LemScalar.clock_global_inverse
+#print axioms LemScalar.background_turning_amplitude
+#print axioms LemScalar.background_periodic_exists
+#print axioms LemScalar.blochKernel_deriv
+#print axioms LemScalar.tensorBlochRate_deriv
+#print axioms LemScalar.tensor_upper_edge_pair
+#print axioms LemScalar.tensor_upper_edge_period
+#print axioms LemScalar.triangular_iterates
+#print axioms LemScalar.crossing_meromorphic_quotient
+#print axioms LemScalar.tensorBloch_wronskian_zero
+#print axioms LemScalar.tensor_gap_actual_mode
+#print axioms LemScalar.allEnergy_basis_initial_data
+#print axioms LemScalar.negative_regular_global_exists
