@@ -6120,7 +6120,7 @@ theorem h4_complementary_amplitudes {C K lam : ℝ}
     linarith
   refine ⟨hK,?_⟩
   calc C=b.M*(K+lam*b.M) := b.turning
-       _=lam*b.M*d.M := by rw [hK]; ring
+       _=lam*b.M*d.M := by linear_combination b.M*hK
 
 /-- Factorisation of the first integral and exact turning condition. -/
 theorem h4_turning_condition {C K lam : ℝ} (b : RadiationCycle C K lam) (t : ℝ) :
@@ -6133,7 +6133,8 @@ theorem h4_turning_condition {C K lam : ℝ} (b : RadiationCycle C K lam) (t : �
   have hd : 0<K+lam*(b.M+(b.a t)^2) := by
     nlinarith [mul_nonneg b.lam_pos.le (sq_nonneg (b.a t))]
   have h : (b.v t)^2=(b.M-(b.a t)^2)*(K+lam*(b.M+(b.a t)^2)) := by
-    rw [b.friedmann,b.turning]; ring
+    rw [b.friedmann]
+    linear_combination b.turning
   refine ⟨h,?_⟩
   constructor
   · intro hz
@@ -6221,7 +6222,8 @@ theorem h4_cycle_quarter_shift {C K lam : ℝ} (b : RadiationCycle C K lam) :
   have hB : B^2=K+lam*b.M := Real.sq_sqrt hb.le
   have hBp : 0<B := Real.sqrt_pos.2 hb
   have hc : Real.sqrt C=Real.sqrt b.M*B := by
-    rw [b.turning,Real.sqrt_mul b.M_pos.le]
+    calc Real.sqrt C = Real.sqrt (b.M*(K+lam*b.M)) := congrArg Real.sqrt b.turning
+         _ = Real.sqrt b.M*B := Real.sqrt_mul b.M_pos.le _
   have hA0 : h4QuarterA b 0=Real.sqrt b.M := by
     unfold h4QuarterA
     rw [b.v_zero,b.a_zero,hc]
@@ -6236,7 +6238,9 @@ theorem h4_cycle_quarter_shift {C K lam : ℝ} (b : RadiationCycle C K lam) :
   have he := h4_background_unique K lam (fun x => b.a (x+s)) (fun x => b.v (x+s))
     (h4QuarterA b) (h4QuarterV b) 0 ha hv (fun t => (h4_quarter_jet b t).1) (fun t => (h4_quarter_jet b t).2)
     (by simpa [hA0] using has) (by simpa [hV0] using hvs)
-  have h2s : b.a (s+s)=0 := by rw [(he s).1]; simp [h4QuarterA,hvs]
+  have h2s : b.a (s+s)=0 := by
+    calc b.a (s+s) = h4QuarterA b s := (he s).1
+         _ = 0 := by simp [h4QuarterA,hvs]
   obtain ⟨n,hn⟩ := (fg9_zero_lattice b (s+s)).mp h2s
   have hn0 : (0:ℝ)<(n:ℝ) := by
     by_contra! h
@@ -6345,11 +6349,20 @@ theorem h4_jet_sq {f : ℂ → ℝ} {z : ℂ} {fx fy : ℝ} (hf : H4Jet f z fx f
 theorem h4_jet_div {f g : ℂ → ℝ} {z : ℂ} {fx fy gx gy : ℝ}
     (hf : H4Jet f z fx fy) (hg : H4Jet g z gx gy) (hn : g z≠0) :
     H4Jet (fun w => f w/g w) z ((fx*g z-f z*gx)/(g z)^2) ((fy*g z-f z*gy)/(g z)^2) := by
-  obtain ⟨F,hF,hFx,hFy⟩ := hf
   obtain ⟨G,hG,hGx,hGy⟩ := hg
-  refine ⟨_,hF.div hG hn,?_,?_⟩
-  · simp [hFx,hGx,smul_eq_mul,div_eq_mul_inv] <;> ring
-  · simp [hFy,hGy,smul_eq_mul,div_eq_mul_inv] <;> ring
+  have hi : H4Jet (fun w => (g w)⁻¹) z (-gx/(g z)^2) (-gy/(g z)^2) := by
+    have h := ((hasDerivAt_inv hn).hasFDerivAt).comp z hG
+    refine ⟨_,h,?_,?_⟩
+    · simp [ContinuousLinearMap.comp_apply,hGx,div_eq_mul_inv,smul_eq_mul] <;> ring
+    · simp [ContinuousLinearMap.comp_apply,hGy,div_eq_mul_inv,smul_eq_mul] <;> ring
+  have h := h4_jet_mul hf hi
+  change H4Jet (fun w => f w * (g w)⁻¹) z _ _ at h
+  have ex : fx * (g z)⁻¹ + f z * (-gx/(g z)^2) = (fx*g z-f z*gx)/(g z)^2 := by
+    field_simp [hn] <;> ring
+  have ey : fy * (g z)⁻¹ + f z * (-gy/(g z)^2) = (fy*g z-f z*gy)/(g z)^2 := by
+    field_simp [hn] <;> ring
+  rw [ex,ey] at h
+  simpa only [div_eq_mul_inv] using h
 
 /-- Cauchy-Riemann equations give the actual complex derivative, not just
 formal equality of partial derivatives. -/
@@ -6362,6 +6375,7 @@ theorem h4_jet_holomorphic {f g : ℂ → ℝ} {z : ℂ} {fx fy gx gy : ℝ}
   have hf' := Complex.ofRealCLM.hasFDerivAt.comp z hF
   have hg' := Complex.ofRealCLM.hasFDerivAt.comp z hG
   have h := hf'.add (hg'.const_mul I)
+  change HasFDerivAt (fun w => (f w:ℂ)+I*(g w:ℂ)) _ z at h
   have hx : (fderiv ℝ (fun w => (f w:ℂ)+I*(g w:ℂ)) z) 1=(fx:ℂ)+I*(gx:ℂ) := by
     rw [h.fderiv]
     simp [ContinuousLinearMap.comp_apply,hFx,hGx]
@@ -6408,7 +6422,8 @@ theorem h4_rectangle_denominator {C K lam : ℝ} (b : RadiationCycle C K lam) (d
     0≤h4D b d z ∧ (h4D b d z=0 ↔ b.v z.re=0 ∧ d.v z.im=0) := by
   have hC := (h4_complementary_amplitudes b d).2
   have he : h4D b d z=lam*((b.M-(b.a z.re)^2)*d.M+(b.a z.re)^2*(d.M-(d.a z.im)^2)) := by
-    unfold h4D; rw [hC]; ring
+    unfold h4D
+    linear_combination hC
   have h1 := mul_nonneg (sub_nonneg.mpr (b.bound z.re)) d.M_pos.le
   have h2 := mul_nonneg (sq_nonneg (b.a z.re)) (sub_nonneg.mpr (d.bound z.im))
   refine ⟨by rw [he]; exact mul_nonneg b.lam_pos.le (add_nonneg h1 h2),?_⟩
@@ -6428,8 +6443,8 @@ theorem h4_rectangle_denominator {C K lam : ℝ} (b : RadiationCycle C K lam) (d
     exact ⟨(h4_turning_condition b z.re).2.mpr hp,(h4_turning_condition d z.im).2.mpr hq⟩
   · rintro ⟨hp,hq⟩
     unfold h4D
-    rw [(h4_turning_condition b z.re).2.mp hp,(h4_turning_condition d z.im).2.mp hq,hC]
-    ring
+    rw [(h4_turning_condition b z.re).2.mp hp,(h4_turning_condition d z.im).2.mp hq]
+    exact sub_eq_zero.mpr hC
 
 theorem h4_rectangle_cover {C K lam : ℝ} (b : RadiationCycle C K lam) (d : RadiationCycle C (-K) lam) (z : ℂ) :
     h4D b d z≠0 ∨ h4S b d z≠0 := by
@@ -6505,9 +6520,12 @@ theorem h4_A_deriv {C K lam : ℝ} (b : RadiationCycle C K lam) (d : RadiationCy
   have hcr2 : (c*(p*(K*q-2*lam*q^3))*D-c*(p*w)*(-2*lam*p^2*q*w))/D^2=
       -((c*(q*(-K*p-2*lam*p^3))*D-c*(q*v)*(-2*lam*p*v*q^2))/D^2) := by
     have h := hc.2
-    change p*(K*q-2*lam*q^3)*D-p*w*(-2*lam*p^2*q*w)=_ at h
-    field_simp [hn]
-    linear_combination c*h
+    change p*(K*q-2*lam*q^3)*D-p*w*(-2*lam*p^2*q*w)=
+      -(q*(-K*p-2*lam*p^3)*D-q*v*(-2*lam*p*v*q^2)) at h
+    calc
+      _ = c*(p*(K*q-2*lam*q^3)*D-p*w*(-2*lam*p^2*q*w))/D^2 := by ring
+      _ = c*(-(q*(-K*p-2*lam*p^3)*D-q*v*(-2*lam*p*v*q^2)))/D^2 := by rw [h]
+      _ = _ := by ring
   have hh := h4_jet_holomorphic hx hy hcr1 hcr2
   apply hh.congr_deriv
   push_cast
@@ -6552,10 +6570,12 @@ theorem h4_R_deriv {C K lam : ℝ} (b : RadiationCycle C K lam) (d : RadiationCy
   have hcr2 : (p*(K*q-2*lam*q^3)*(c*S)-p*w*(c*(2*q*w)))/(c*S)^2=
       -((-(q*(-K*p-2*lam*p^3))*(c*S)-(-(q*v))*(c*(2*p*v)))/(c*S)^2) := by
     have h := hc.2
-    change p*(K*q-2*lam*q^3)*S-p*w*(2*q*w)=_ at h
-    apply (div_eq_iff (pow_ne_zero 2 hdn)).2
-    field_simp [hdn]
-    linear_combination c*h
+    change p*(K*q-2*lam*q^3)*S-p*w*(2*q*w)=
+      -(-q*(-K*p-2*lam*p^3)*S+q*v*(2*p*v)) at h
+    calc
+      _ = c*(p*(K*q-2*lam*q^3)*S-p*w*(2*q*w))/(c*S)^2 := by ring
+      _ = c*(-(-q*(-K*p-2*lam*p^3)*S+q*v*(2*p*v)))/(c*S)^2 := by rw [h]
+      _ = _ := by ring
   exact (h4_jet_holomorphic hx hy hcr1 hcr2).differentiableAt
 
 theorem h4_charts_inverse {C K lam : ℝ} (b : RadiationCycle C K lam) (d : RadiationCycle C (-K) lam) (z : ℂ)
@@ -6564,11 +6584,17 @@ theorem h4_charts_inverse {C K lam : ℝ} (b : RadiationCycle C K lam) (d : Radi
   have hn := h4_rectangle_norm (b.a z.re) (d.a z.im) (b.v z.re) (d.v z.im) C K lam
     (b.friedmann z.re) (by simpa only [neg_mul,sub_neg_eq_add] using d.friedmann z.im)
   change (b.a z.re)^2*(d.v z.im)^2+(d.a z.im)^2*(b.v z.re)^2=h4S b d z*h4D b d z at hn
+  have ar : (h4A b d z).re = h4ARe b d z := by simp only [h4A,Complex.add_re,Complex.mul_re,Complex.ofReal_re,Complex.ofReal_im,Complex.I_re,Complex.I_im]; ring
+  have ai : (h4A b d z).im = h4AIm b d z := by simp only [h4A,Complex.add_im,Complex.mul_im,Complex.ofReal_re,Complex.ofReal_im,Complex.I_re,Complex.I_im]; ring
+  have rr : (h4R b d z).re = h4RRe b d z := by simp only [h4R,Complex.add_re,Complex.mul_re,Complex.ofReal_re,Complex.ofReal_im,Complex.I_re,Complex.I_im]; ring
+  have ri : (h4R b d z).im = h4RIm b d z := by simp only [h4R,Complex.add_im,Complex.mul_im,Complex.ofReal_re,Complex.ofReal_im,Complex.I_re,Complex.I_im]; ring
   apply Complex.ext
-  · simp [h4A,h4R,Complex.mul_re,h4ARe,h4AIm,h4RRe,h4RIm]
+  · rw [Complex.mul_re,ar,ai,rr,ri,Complex.one_re]
+    unfold h4ARe h4AIm h4RRe h4RIm
     field_simp [hd,hs,hc]
-    linear_combination hn
-  · simp [h4A,h4R,Complex.mul_im,h4ARe,h4AIm,h4RRe,h4RIm]
+    nlinarith only [hn]
+  · rw [Complex.mul_im,ar,ai,rr,ri,Complex.one_im]
+    unfold h4ARe h4AIm h4RRe h4RIm
     ring
 
 theorem h4_A_analytic {C K lam : ℝ} (b : RadiationCycle C K lam) (d : RadiationCycle C (-K) lam) (z : ℂ)
@@ -6649,12 +6675,12 @@ open Complex
 theorem h4_real_antiperiod {C K lam : ℝ} (b : RadiationCycle C K lam) (d : RadiationCycle C (-K) lam) (z : ℂ) :
     h4A b d (z+(b.L:ℂ)) = -h4A b d z := by
   have hv := background_velocity_flip b.a b.v b.L z.re b.da b.anti
-  apply Complex.ext <;> simp [h4A,h4ARe,h4AIm,h4D,Complex.add_re,Complex.add_im,b.anti,hv,neg_mul,mul_neg,neg_div]
+  apply Complex.ext <;> simp [h4A,h4ARe,h4AIm,h4D,Complex.add_re,Complex.add_im,b.anti,hv,neg_mul,mul_neg,neg_div] <;> ring
 
 theorem h4_imag_antiperiod {C K lam : ℝ} (b : RadiationCycle C K lam) (d : RadiationCycle C (-K) lam) (z : ℂ) :
     h4A b d (z+I*(d.L:ℂ)) = -h4A b d z := by
   have hv := background_velocity_flip d.a d.v d.L z.im d.da d.anti
-  apply Complex.ext <;> simp [h4A,h4ARe,h4AIm,h4D,Complex.add_re,Complex.add_im,Complex.mul_re,Complex.mul_im,d.anti,hv,neg_mul,mul_neg,neg_div]
+  apply Complex.ext <;> simp [h4A,h4ARe,h4AIm,h4D,Complex.add_re,Complex.add_im,Complex.mul_re,Complex.mul_im,d.anti,hv,neg_mul,mul_neg,neg_div] <;> ring
 
 theorem h4_square_real_period {C K lam : ℝ} (b : RadiationCycle C K lam) (d : RadiationCycle C (-K) lam) :
     Function.Periodic (fun z => (h4A b d z)^2) (b.L:ℂ) := by
