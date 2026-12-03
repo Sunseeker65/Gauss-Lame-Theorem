@@ -3073,23 +3073,27 @@ theorem cycle_zeroBloch_bridge {C K lam : ℝ} (b : RadiationCycle C K lam) :
 theorem blochPrimitive_clamped_continuous (a : ℝ → ℝ) (S0 L : ℝ) (hS : 0<S0)
     (ha : Continuous a) : Continuous (fun S => blochPrimitive a (max S0 S) L) := by
   unfold blochPrimitive
-  apply intervalIntegral.continuous_of_dominated_interval (bound := fun _ => (1:ℝ))
-  · intro S
-    have hp : 0<max S0 S := lt_of_lt_of_le hS (le_max_left _ _)
-    exact (blochKernel_continuous a (max S0 S) hp ha).aestronglyMeasurable
-  · intro S
+  refine intervalIntegral.continuous_of_dominated_interval
+    (F := fun (parameter : ℝ) (x : ℝ) => blochKernel (a x) (max S0 parameter))
+    (bound := fun _ => (1 : ℝ)) ?_ ?_ ?_ ?_
+  · intro parameter
+    have hp := lt_of_lt_of_le hS (le_max_left S0 parameter)
+    exact (blochKernel_continuous a (max S0 parameter) hp ha).aestronglyMeasurable
+  · intro parameter
+    have hp := lt_of_lt_of_le hS (le_max_left S0 parameter)
     apply Filter.Eventually.of_forall
-    intro x _
-    have hp : 0<max S0 S := lt_of_lt_of_le hS (le_max_left _ _)
+    intro x _hx
+    have hden : 0 < (a x)^2 + max S0 parameter := add_pos_of_nonneg_of_pos (sq_nonneg _) hp
     unfold blochKernel
-    rw [Real.norm_eq_abs,abs_of_nonneg (by positivity)]
-    exact (div_le_iff₀ (by positivity)).2 (by linarith)
+    rw [Real.norm_eq_abs, abs_of_nonneg (div_nonneg (sq_nonneg _) hden.le)]
+    apply (div_le_iff₀ hden).2
+    linarith
   · exact continuous_const.intervalIntegrable _ _
   · apply Filter.Eventually.of_forall
-    intro x _
+    intro x _hx
     unfold blochKernel
     exact continuous_const.div (continuous_const.add (continuous_const.max continuous_id))
-      (fun S => ne_of_gt (add_pos_of_nonneg_of_pos (sq_nonneg (a x)) (lt_of_lt_of_le hS (le_max_left _ _))))
+      (fun parameter => ne_of_gt (add_pos_of_nonneg_of_pos (sq_nonneg (a x)) (lt_of_lt_of_le hS (le_max_left S0 parameter))))
 
 /-- Strict endpoint bound for S at least as large as the squared amplitude. -/
 theorem cycle_blochPrimitive_lt_half {C K lam : ℝ} (b : RadiationCycle C K lam) (S : ℝ)
@@ -3314,7 +3318,8 @@ theorem zeroRegularRpart_deriv (a v : ℝ → ℝ) (C K lam S t : ℝ) (hS : 0<S
     ring
   change HasDerivAt (fun x => K*v x/C+2*v x/((a x)^2+S)) _ t
   rw [← he]
-  exact h
+  apply h.congr_deriv
+  ring
 
 set_option maxHeartbeats 3000000 in
 /-- The two additional equations for the differentiated h=0 Bloch branch. -/
@@ -3738,7 +3743,7 @@ theorem cycle_tensor_lower_basis {C K lam : ℝ} (b : RadiationCycle C K lam) :
 
 theorem cycle_tensor_lower_wronskian {C K lam : ℝ} (b : RadiationCycle C K lam) :
     b.a 0*lowerTensorZJet b.a b.v K lam 0-b.v 0*lowerTensorZ b.a b.v lam 0= -C := by
-  simp only [lowerTensorZ,lowerTensorZJet,b.a_zero,zero_mul,mul_zero,zero_add,add_zero,zero_sub]
+  simp only [lowerTensorZ,lowerTensorZJet,b.a_zero,zero_mul,mul_zero,add_zero,zero_sub]
   nlinarith [cycle_velocity_sq_zero b]
 
 theorem cycle_tensor_lower_period {C K lam : ℝ} (b : RadiationCycle C K lam) (t : ℝ) :
@@ -3850,9 +3855,34 @@ theorem complex_local_primitive (g : ℂ → ℂ) (z : ℂ) (hg : AnalyticAt ℂ
 theorem complex_local_inverse (F : ℂ → ℂ) (z : ℂ) (hF : AnalyticAt ℂ F z) (hd : deriv F z≠0) :
     ∃ A : ℂ → ℂ, AnalyticAt ℂ A (F z) ∧ A (F z)=z ∧
       (∀ᶠ x in 𝓝 z, A (F x)=x) ∧ (∀ᶠ w in 𝓝 (F z), F (A w)=w) := by
-  let A := HasStrictDerivAt.localInverse F (deriv F z) z (AnalyticAt.hasStrictDerivAt hF) hd
-  have hl : ∀ᶠ x in 𝓝 z, A (F x)=x := (AnalyticAt.hasStrictDerivAt hF).eventually_left_inverse hd
-  exact ⟨A,AnalyticAt.analyticAt_localInverse hF hd,(Filter.Eventually.self_of_nhds hl),hl,(AnalyticAt.hasStrictDerivAt hF).eventually_right_inverse hd⟩
+  have hs : HasStrictDerivAt F (deriv F z) z := by
+    first
+    | exact (show ContDiffAt ℂ 1 F z from hF.contDiffAt).hasStrictDerivAt (by norm_num)
+    | obtain ⟨p, hp⟩ := hF
+      have hh := hp.hasStrictDerivAt
+      rw [← hh.hasDerivAt.deriv]
+      exact hh
+    | exact?
+  let e := ContinuousLinearEquiv.unitsEquivAut ℂ (Units.mk0 (deriv F z) hd)
+  have hf : HasStrictFDerivAt F (e : ℂ →L[ℂ] ℂ) z := by
+    first | exact hs.hasStrictFDerivAt | convert hs.hasStrictFDerivAt using 1 <;> ext w <;> simp [e, mul_comm]
+  let H := hf.toOpenPartialHomeomorph F
+  have hz : z ∈ H.source := hf.mem_toOpenPartialHomeomorph_source
+  have hH : (H : ℂ → ℂ) = F := by rfl
+  have hFa : AnalyticAt ℂ (H : ℂ → ℂ) z := by rw [hH]; exact hF
+  have hder : fderiv ℂ (H : ℂ → ℂ) z = (e : ℂ →L[ℂ] ℂ) := by rw [hH]; exact hf.hasFDerivAt.fderiv
+  have hA : AnalyticAt ℂ (H.symm : ℂ → ℂ) (F z) := by
+    have hh : AnalyticAt ℂ (H.symm : ℂ → ℂ) (H z) := by
+      first
+      | exact H.analyticAt_symm' hz hFa hder
+      | exact H.analyticAt_symm (H.map_source hz) (by simpa only [H.left_inv hz] using hFa) (by simpa only [H.left_inv hz] using hder)
+      | exact?
+    simpa only [hH] using hh
+  let A := HasStrictDerivAt.localInverse F (deriv F z) z hs hd
+  have hl : ∀ᶠ x in 𝓝 z, A (F x) = x := hs.eventually_left_inverse hd
+  have hr : ∀ᶠ w in 𝓝 (F z), F (A w) = w := hs.eventually_right_inverse hd
+  have hAt := Filter.Eventually.self_of_nhds hl
+  exact ⟨A, hA, hAt, hl, hr⟩
 
 /-- A square root germ with a prescribed nonzero initial value. -/
 theorem complex_local_square_root (g : ℂ → ℂ) (z r : ℂ) (hg : AnalyticAt ℂ g z)
@@ -3906,7 +3936,7 @@ theorem complex_background_crossing (C K lam v0 : ℂ) (hv0 : v0≠0) (hC : v0^2
   have hRn : R 0≠0 := by rw [hR0]; exact hv0
   have hRi : AnalyticAt ℂ (fun w => (R w)⁻¹) 0 := hR.inv hRn
   obtain ⟨F,hFa,hF0,hF'⟩ := complex_local_primitive (fun w => (R w)⁻¹) 0 hRi
-  have hF00 : HasDerivAt F (R 0)⁻¹ 0 := Filter.Eventually.self_of_nhds hF'
+  have hF00 := Filter.Eventually.self_of_nhds hF'
   have hd : deriv F 0≠0 := by rw [hF00.deriv]; exact inv_ne_zero hRn
   obtain ⟨A,hA,hA0,_,hAr⟩ := complex_local_inverse F 0 hFa hd
   rw [hF0] at hA hA0 hAr
@@ -4024,22 +4054,20 @@ theorem complex_regular_crossing_exists (C K lam E v0 q0 p0 : ℂ)
   refine ⟨A,V,q,p,hA,hV,hqa,hpa,hA0,hV0,hq0,hp0,crossing_meromorphic_quotient A q 0 hA hqa,?_⟩
   filter_upwards [hbg,hRs,hR',hRne,hDne,hXY] with z hb hrs hr' hrn hdn hxy
   dsimp only
-  rw [← hnu]
-  change HasDerivAt A (V z) z ∧ HasDerivAt V (-K*A z-2*lam*(A z)^3) z ∧
-    (V z)^2=C-K*(A z)^2-lam*(A z)^4 ∧ D z≠0 ∧
-    HasDerivAt q (d z/(2*D z)*q z+g z*p z) z ∧
-    HasDerivAt p (d z/(2*D z)*p z-nu^2*g z*q z) z
   refine ⟨hb.1,hb.2.1,hb.2.2,hdn,?_,?_⟩
-  · apply (hr'.mul hxy.1).congr_deriv
+  -- Explicit changes avoid associativity-dependent definitional equality.
+  · change HasDerivAt q (d z/(2*D z)*q z+g z*p z) z
+    apply (hr'.mul hxy.1).congr_deriv
     dsimp [q,p]
     rw [← hrs]
     field_simp [hrn]
     ring
-  · apply (hr'.mul hxy.2).congr_deriv
+  · change HasDerivAt p (d z/(2*D z)*p z-E*((E-K)^2+4*C*lam)*(A z)^2/D z*q z) z
+    rw [← hnu]
+    apply (hr'.mul hxy.2).congr_deriv
     dsimp [q,p]
     rw [← hrs]
-    field_simp [hrn]
-    ring
+    field_simp [hrn, hdn] <;> ring
 
 end LemScalar
 
@@ -4134,7 +4162,7 @@ theorem complex_meromorphic_scalar_crossing (C K lam E v0 q0 p0 : ℂ)
   have hAd : HasDerivAt A v0 0 := by simpa [hV0] using h0.1
   have hn : deriv A 0≠0 := by rw [hAd.deriv]; exact hv0
   obtain ⟨F,_,_,hleft,_⟩ := complex_local_inverse A 0 hA hn
-  have hleft0 : F (A 0)=0 := Filter.Eventually.self_of_nhds hleft
+  have hleft0 := Filter.Eventually.self_of_nhds hleft
   refine ⟨A,V,q,p,hA,hV,hq,hp,hA0,hV0,hq0,hp0,hAd,hm,?_⟩
   filter_upwards [hj,hleft] with z hz hl hz0
   have haz : A z≠0 := by
@@ -4167,10 +4195,8 @@ theorem crossingVectorField_contDiffAt (C K lam E : ℂ) (x : ℂ × ℂ × ℂ 
   have hd'' : 2*(x.2.1^2+E*x.1^2)≠0 := mul_ne_zero (by norm_num) hd'
   unfold crossingVectorField complexAmpSq complexAmpJet complexPhaseSq
   dsimp only
-  first
-  | fun_prop (disch := assumption)
-  | apply ContDiffAt.restrictScalars (𝕜 := ℝ)
-    fun_prop (disch := assumption)
+  apply ContDiffAt.restrict_scalars ℝ (𝕜' := ℂ)
+  fun_prop (disch := assumption)
 
 /-- Local uniqueness in a neighbourhood of the actual initial state, not global Lipschitzness. -/
 theorem crossingVectorField_real_unique (C K lam E : ℂ) (f g : ℝ → ℂ × ℂ × ℂ × ℂ)
@@ -4248,7 +4274,7 @@ theorem amplitude_allEnergy_shear (a v C K lam E : ℝ) (hC : C≠0)
 at regular phases, not just a matrix eigenvalue. -/
 theorem cycle_scalar_negative_growth {C K lam : ℝ} (b : RadiationCycle C K lam) (h S : ℝ)
     (hS : 0<S) (hr : C=S*(lam*S-K-h^2)) (hg : 0<h*scalarPhasePrimitive b.a S b.L) :
-    ∃ u w : ℝ → ℝ, ∃ t ∈ Set.Ioo 0 b.L, ∃ m : ℝ, 1<m ∧ b.a t≠0 ∧
+    ∃ u w : ℝ → ℝ, ∃ t ∈ Set.Ioo 0 b.L, ∃ m : ℝ, (1 < m) ∧ b.a t ≠ 0 ∧
       (∀ x, b.a x≠0 → HasDerivAt u (w x) x ∧ HasDerivAt w (scalarV C lam (-h^2) (b.a x)*u x) x) ∧
       (∀ x, u (x+b.L)=m*u x) ∧ (∀ B : ℝ, ∃ n : ℕ, B < |u (t+(n:ℝ)*b.L)|) := by
   let q := scalarBlochQ b.a b.v h S
@@ -4259,7 +4285,7 @@ theorem cycle_scalar_negative_growth {C K lam : ℝ} (b : RadiationCycle C K lam
   have hm : 1<m := Real.one_lt_exp_iff.2 hg
   have hp : ∀ x, u (x+b.L)=m*u x := fun x => scalarBloch_period b.a b.v h S b.L x hS b.da b.anti
   have hv : 0<b.v 0+h*b.a 0 := by rw [b.a_zero,b.v_zero]; simpa using Real.sqrt_pos.2 b.C_pos
-  have hc : ContinuousAt (fun x => b.v x+h*b.a x) 0 := (b.dv 0).continuousAt.add ((b.da 0).continuousAt.const_mul h)
+  have hc : ContinuousAt (fun x => b.v x+h*b.a x) 0 := (b.dv 0).continuousAt.add (continuousAt_const.mul (b.da 0).continuousAt)
   obtain ⟨ε,hε,hball⟩ := Metric.mem_nhds_iff.1 (hc.preimage_mem_nhds (Ioi_mem_nhds hv))
   let t := min (ε/2) (b.L/2)
   have ht0 : 0<t := lt_min (by linarith) (by linarith [b.L_pos])
@@ -4551,3 +4577,107 @@ end LemScalar
 #print axioms LemScalar.allEnergy_complex_crossing
 #print axioms LemScalar.cycle_negative_exception_period
 #print axioms LemScalar.cycle_zero_scalar_no_drift
+
+
+namespace LemScalar
+
+/-! FG6: stationary KdV and the algebraic scalar/tensor spectral correspondence.
+The identities below are jet identities; no claim about equivalence of Floquet
+multipliers, or about a global morphism of projective curves, is made here. -/
+
+theorem fg6_kdv_squared_eigenfunction (V V1 V3 E K : ℝ)
+    (h : V3 - 6*V*V1 + 4*K*V1 = 0) :
+    V3/2 - 4*(V-E)*(V1/2) - 2*V1*(E-K+V/2) = 0 := by
+  linear_combination h/2
+
+/-- The stationary KdV commutator coefficient in the third-order Lax operator. -/
+theorem fg6_kdv_lax_coefficients (V V1 V2 V3 K : ℝ)
+    (h : V3 - 6*V*V1 + 4*K*V1 = 0) :
+    -3*V1 + 2*(3*V1/2) = 0 ∧ -3*V2 + 3*V2/2 + 2*(3*V2/4) = 0 ∧
+    -V3/4 + (3*V/2-K)*V1 = 0 := by
+  refine ⟨by ring, by ring, ?_⟩
+  linear_combination -h/4
+
+/-- Restriction of the third-order commuting operator to the two-dimensional
+solution jet: its square is the negative spectral polynomial times identity. -/
+theorem fg6_spectral_jet_square (R R1 R2 V E N : ℝ)
+    (h : R1^2 - 2*R*R2 + 4*(V-E)*R^2 = -4*N) (u w : ℝ) :
+    let U := R1/2*u-R*w
+    let W := (R2/2-R*(V-E))*u-R1/2*w
+    R1/2*U-R*W = -N*u ∧
+      (R2/2-R*(V-E))*U-R1/2*W = -N*w := by
+  dsimp only
+  constructor
+  · linear_combination u*h/4
+  · linear_combination w*h/4
+
+/-- Energy translation of the tensor spectral cubic. -/
+theorem fg6_tensor_cubic_translation (x C K lam : ℝ) :
+    ((x+K)-K)*((x+K)^2-K*(x+K)-C*lam) = x*(x^2+K*x-C*lam) := by ring
+
+/-- The affine rational 2-isogeny identity away from x=0. -/
+theorem fg6_isogeny_affine (x y C K lam : ℂ) (hx : x ≠ 0)
+    (hy : y^2 = x*(x^2+K*x-C*lam)) :
+    let X := x+K-C*lam/x
+    let Y := y*(1+C*lam/x^2)
+    Y^2 = X*(X^2-2*K*X+K^2+4*C*lam) := by
+  dsimp only
+  calc
+    (y*(1+C*lam/x^2))^2 = (y^2)*(1+C*lam/x^2)^2 := by ring
+    _ = (x*(x^2+K*x-C*lam))*(1+C*lam/x^2)^2 := by rw [hy]
+    _ = _ := by field_simp [hx]; ring
+
+/-- The quotient coordinate is the square of the original slope y/x. -/
+theorem fg6_isogeny_x_coordinate (x y C K lam : ℂ) (hx : x ≠ 0)
+    (hy : y^2 = x*(x^2+K*x-C*lam)) :
+    (y/x)^2 = x+K-C*lam/x := by
+  rw [div_pow, hy]
+  field_simp [hx]
+  ring
+
+end LemScalar
+
+#print axioms LemScalar.fg6_kdv_squared_eigenfunction
+#print axioms LemScalar.fg6_kdv_lax_coefficients
+#print axioms LemScalar.fg6_spectral_jet_square
+#print axioms LemScalar.fg6_tensor_cubic_translation
+#print axioms LemScalar.fg6_isogeny_affine
+#print axioms LemScalar.fg6_isogeny_x_coordinate
+
+namespace LemScalar
+
+/-- Integrated and differentiated stationary KdV identities for the tensor potential.
+All displayed jets follow from a'=v and v'=-K*a-2*lam*a^3. -/
+theorem fg6_tensor_kdv (a v C K lam : ℝ)
+    (hF : v^2 = C-K*a^2-lam*a^4) :
+    let V := -2*lam*a^2
+    let V1 := -4*lam*a*v
+    let V2 := 4*K*a^2*lam+8*a^4*lam^2-4*lam*v^2
+    let V3 := 16*K*a*lam*v+48*a^3*lam^2*v
+    V2-3*V^2+4*K*V = -4*C*lam ∧ V3-6*V*V1+4*K*V1 = 0 := by
+  dsimp only
+  constructor
+  · rw [hF]
+    ring
+  · ring
+
+/-- The scalar potential has the same KdV constant of motion parameter K,
+with a different integrated constant and a pole at a=0. -/
+theorem fg6_scalar_kdv (a v C K lam : ℝ) (ha : a ≠ 0)
+    (hF : v^2 = C-K*a^2-lam*a^4) :
+    let V := 2*C/a^2-2*lam*a^2
+    let V1 := -4*C*v/a^3-4*a*lam*v
+    let V2 := 4*C*K/a^2+8*C*lam+12*C*v^2/a^4+4*K*a^2*lam+8*a^4*lam^2-4*lam*v^2
+    let V3 := -32*C*K*v/a^3-48*C*lam*v/a-48*C*v^3/a^5+16*K*a*lam*v+48*a^3*lam^2*v
+    V2-3*V^2+4*K*V = 16*C*lam ∧ V3-6*V*V1+4*K*V1 = 0 := by
+  dsimp only
+  constructor
+  · rw [hF]
+    field_simp [ha] <;> ring
+  · rw [show v^3 = v*(v^2) by ring, hF]
+    field_simp [ha] <;> ring
+
+end LemScalar
+
+#print axioms LemScalar.fg6_tensor_kdv
+#print axioms LemScalar.fg6_scalar_kdv
