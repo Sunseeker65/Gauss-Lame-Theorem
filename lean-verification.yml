@@ -24,8 +24,9 @@ jobs:
         shell: bash
         run: |
           set -o pipefail
+          export EXPECTED_THEOREMS=320
           export FHT_LOG="lemniscatic-verification-${GITHUB_SHA:0:7}.log"
-          printf 'Commit: %s\nExpected theorem reports: 282\n' "$GITHUB_SHA" > "$FHT_LOG"
+          printf 'Commit: %s\nExpected theorem reports: %s\n' "$GITHUB_SHA" "$EXPECTED_THEOREMS" > "$FHT_LOG"
           lake env lean Lemniscatic.lean 2>&1 | tee -a "$FHT_LOG"
           python3 - <<'PY'
           import os, re
@@ -35,16 +36,23 @@ jobs:
           declarations = {'LemScalar.' + n for n in re.findall(r'^theorem\s+(\w+)', Path('Lemniscatic.lean').read_text(), re.M)}
           assert expected == declarations, (declarations - expected, expected - declarations)
           allowed = {'propext', 'Classical.choice', 'Quot.sound'}
+          target = int(os.environ['EXPECTED_THEOREMS'])
           checked = set()
+          reports = []
           for name, deps in re.findall(r"'(LemScalar\.\w+)' depends on axioms:\s*\[([^\]]*)\]", log):
               actual = {s.strip() for s in deps.split(',') if s.strip()}
               assert actual <= allowed, (name, actual - allowed)
               checked.add(name)
-          checked.update(re.findall(r"'(LemScalar\.\w+)' does not depend on any axioms", log))
-          assert len(expected) == 282 and checked == expected, (len(expected), len(checked), expected - checked, checked - expected)
+              reports.append(name)
+          no_axioms = re.findall(r"'(LemScalar\.\w+)' does not depend on any axioms", log)
+          checked.update(no_axioms)
+          reports.extend(no_axioms)
+          assert len(expected) == target, f"Configured count {target}, source count {len(expected)}"
+          assert checked == expected, (expected - checked, checked - expected)
+          assert len(reports) == target, f"Expected {target} reports, got {len(reports)}"
           with Path(os.environ['FHT_LOG']).open('a') as out:
-              out.write('\nAll 282 theorem dependency reports accepted.\n')
-          print('All 282 theorem dependency reports accepted.')
+              out.write(f'\nAll {target} theorem dependency reports accepted.\n')
+          print(f'All {target} theorem dependency reports accepted.')
           PY
       - name: Archive Lean log
         if: always()
