@@ -6900,3 +6900,186 @@ end LemScalar
 #print axioms LemScalar.h7_pole_preserving_period
 #print axioms LemScalar.h7_diagonal_denominator
 #print axioms LemScalar.h7_gaussian_cubic
+
+namespace LemScalar
+open Complex Filter Topology
+
+/-- A pole is not a point of continuity of the totalized squared function. -/
+theorem h10_square_discontinuous_at_pole {C K lam : ℝ}
+    (b : RadiationCycle C K lam) (d : RadiationCycle C (-K) lam) (z : ℂ)
+    (hd : h4D b d z = 0) : ¬ ContinuousAt (fun w => (h4A b d w)^2) z := by
+  intro hc
+  obtain ⟨B,hB,hB0,hfac⟩ := h7_pole_factor b d z hd
+  have htrans : ContinuousAt (fun w : ℂ => w+z) 0 := by fun_prop
+  have hA : ContinuousAt (fun w => (h4A b d (w+z))^2) 0 := by
+    have hc' : ContinuousAt (fun w => (h4A b d w)^2) ((fun w : ℂ => w+z) 0) := by simpa using hc
+    exact hc'.comp htrans
+  let f : ℂ → ℂ := fun w => (w*B w)^2*(h4A b d (w+z))^2
+  have hf : ContinuousAt f 0 := ((continuousAt_id.mul hB.continuousAt).pow 2).mul hA
+  have hf0 : f 0=0 := by simp [f]
+  have he : f =ᶠ[𝓝[≠] (0:ℂ)] (fun _ => (1:ℂ)) := by
+    filter_upwards [(hB.continuousAt.eventually_ne hB0).filter_mono nhdsWithin_le_nhds,
+      self_mem_nhdsWithin] with w hw hn
+    have hw0 : w ≠ 0 := by simpa using hn
+    have hh : w*B w ≠ 0 := mul_ne_zero hw0 hw
+    dsimp [f]
+    rw [hfac w, ← mul_pow, mul_inv_cancel₀ hh, one_pow]
+  have ht : Tendsto f (𝓝[≠] (0:ℂ)) (𝓝 (f 0)) := hf.mono_left nhdsWithin_le_nhds
+  have ht1 : Tendsto (fun _ : ℂ => (1:ℂ)) (𝓝[≠] (0:ℂ)) (𝓝 1) := tendsto_const_nhds
+  have h := tendsto_nhds_unique ht (ht1.congr' he.symm)
+  rw [hf0] at h
+  exact zero_ne_one h
+
+/-- Characterization of poles by continuity, including totalized values. -/
+theorem h10_square_continuous_iff {C K lam : ℝ}
+    (b : RadiationCycle C K lam) (d : RadiationCycle C (-K) lam) (z : ℂ) :
+    ContinuousAt (fun w => (h4A b d w)^2) z ↔ h4D b d z ≠ 0 := by
+  constructor
+  · intro hc hd
+    exact h10_square_discontinuous_at_pole b d z hd hc
+  · intro hd
+    exact (h4_A_analytic b d z hd).continuousAt.pow 2
+
+/-- All periods of the squared background, not merely sufficient periods. -/
+theorem h10_fundamental_period_lattice {C K lam : ℝ}
+    (b : RadiationCycle C K lam) (d : RadiationCycle C (-K) lam) (t : ℂ) :
+    Function.Periodic (fun z => (h4A b d z)^2) t ↔
+      ∃ m n : ℤ, t.re=(m:ℝ)*b.L ∧ t.im=(n:ℝ)*d.L := by
+  constructor
+  · intro hp
+    apply h7_pole_preserving_period b d t
+    intro z hz
+    by_contra hne
+    have hc := (h10_square_continuous_iff b d (z+t)).2 hne
+    have hg : ContinuousAt (fun w : ℂ => w+t) z := by fun_prop
+    have hh : ContinuousAt (fun w => (h4A b d (w+t))^2) z := hc.comp hg
+    have he : (fun w => (h4A b d (w+t))^2) = (fun w => (h4A b d w)^2) := funext hp
+    rw [he] at hh
+    exact h10_square_discontinuous_at_pole b d z hz hh
+  · rintro ⟨m,n,hm,hn⟩
+    have he : t=(m:ℂ)*(b.L:ℂ)+(n:ℂ)*(I*(d.L:ℂ)) := by
+      apply Complex.ext
+      · simpa [Complex.add_re,Complex.mul_re,Complex.mul_im] using hm
+      · simpa [Complex.add_im,Complex.mul_re,Complex.mul_im] using hn
+    rw [he]
+    exact h7_square_lattice_period b d m n
+
+/-- For zero curvature the two complementary real trajectories coincide. -/
+theorem h10_flat_cycles {C lam : ℝ} (b d : RadiationCycle C 0 lam) :
+    (∀ t, b.a t=d.a t ∧ b.v t=d.v t) ∧ b.L=d.L := by
+  have he := h4_background_unique 0 lam b.a b.v d.a d.v 0 b.da b.dv d.da d.dv
+    (b.a_zero.trans d.a_zero.symm) (b.v_zero.trans d.v_zero.symm)
+  have hb : b.a b.L=0 := by simpa [b.a_zero] using b.anti 0
+  have hd : d.a d.L=0 := by simpa [d.a_zero] using d.anti 0
+  refine ⟨he,?_⟩
+  apply le_antisymm
+  · by_contra! h
+    have hp := b.positive d.L ⟨d.L_pos,h⟩
+    rw [(he d.L).1,hd] at hp
+    exact (lt_irrefl 0) hp
+  · by_contra! h
+    have hp := d.positive b.L ⟨b.L_pos,h⟩
+    rw [← (he b.L).1,hb] at hp
+    exact (lt_irrefl 0) hp
+
+/-- The normalized candidate has the required leading Laurent coefficient. -/
+theorem h10_origin_derivative {C K lam : ℝ}
+    (b : RadiationCycle C K lam) (d : RadiationCycle C (-K) lam) :
+    HasDerivAt (h4A b d) (Real.sqrt C : ℂ) 0 := by
+  have hd : h4D b d 0 ≠ 0 := by simpa [h4D,b.a_zero,d.a_zero] using ne_of_gt b.C_pos
+  have h := h4_A_deriv b d 0 hd
+  dsimp only at h
+  simp [b.a_zero,d.a_zero,b.v_zero,d.v_zero] at h
+  have hc := Real.sq_sqrt b.C_pos.le
+  apply h.congr_deriv
+  simp [h4D,b.a_zero,d.a_zero]
+  norm_cast
+  field_simp [ne_of_gt b.C_pos]
+  nlinarith [hc]
+
+end LemScalar
+
+#print axioms LemScalar.h10_square_discontinuous_at_pole
+#print axioms LemScalar.h10_square_continuous_iff
+#print axioms LemScalar.h10_fundamental_period_lattice
+#print axioms LemScalar.h10_flat_cycles
+#print axioms LemScalar.h10_origin_derivative
+
+namespace LemScalar
+open Complex Filter Topology
+
+noncomputable def h10W {C K lam : ℝ} (b : RadiationCycle C K lam)
+    (d : RadiationCycle C (-K) lam) (z : ℂ) : ℂ :=
+  (C:ℂ)/(h4A b d z)^2-(K:ℂ)/3
+
+/-- Leading Laurent coefficient of the normalized candidate at the origin. -/
+theorem h10_normalized_principal_part {C K lam : ℝ}
+    (b : RadiationCycle C K lam) (d : RadiationCycle C (-K) lam) :
+    Tendsto (fun z => z^2*h10W b d z) (𝓝[≠] (0:ℂ)) (𝓝 1) := by
+  have h0 : h4A b d 0=0 := by simp [h4A,h4ARe,h4AIm,b.a_zero,d.a_zero]
+  have hs : Tendsto (fun z => h4A b d z/z) (𝓝[≠] (0:ℂ)) (𝓝 (Real.sqrt C:ℂ)) := by
+    simpa only [slope_fun_def_field,h0,sub_zero] using (h10_origin_derivative b d).tendsto_slope
+  have hc : (Real.sqrt C:ℂ)^2=(C:ℂ) := by exact_mod_cast Real.sq_sqrt b.C_pos.le
+  have hCn : (C:ℂ)≠0 := by exact_mod_cast ne_of_gt b.C_pos
+  have hn : (Real.sqrt C:ℂ)^2≠0 := by rwa [hc]
+  have hmain : Tendsto (fun z => (C:ℂ)/(h4A b d z/z)^2) (𝓝[≠] (0:ℂ)) (𝓝 1) := by
+    have h := (tendsto_const_nhds (x := (C:ℂ))).div (hs.pow 2) hn
+    simpa [hc,hCn] using h
+  have hz : Tendsto (fun z : ℂ => z^2*((K:ℂ)/3)) (𝓝[≠] (0:ℂ)) (𝓝 0) := by
+    have ht : Tendsto (fun z : ℂ => z) (𝓝[≠] (0:ℂ)) (𝓝 0) := nhdsWithin_le_nhds
+    simpa using (ht.pow 2).mul (tendsto_const_nhds (x := (K:ℂ)/3))
+  have ht := hmain.sub hz
+  rw [sub_zero] at ht
+  apply ht.congr'
+  filter_upwards with z
+  unfold h10W
+  rw [div_pow, div_div_eq_mul_div, mul_sub]
+  ring
+
+/-- Gaussian rotation on the real axis, using the actual complex chart. -/
+theorem h10_gaussian_real_axis {C lam : ℝ} (b : RadiationCycle C 0 lam)
+    (d : RadiationCycle C (- (0:ℝ)) lam) (t : ℝ) (ha : b.a t≠0) (hv : b.v t≠0) :
+    (-2*I)*h10W b d ((1-I)*(t:ℂ)) = (C:ℂ)/(b.a t:ℂ)^2-(lam:ℂ)*(b.a t:ℂ)^2 := by
+  have he := h4_background_unique 0 lam b.a b.v d.a d.v 0 b.da b.dv d.da
+    (by simpa using d.dv) (b.a_zero.trans d.a_zero.symm) (b.v_zero.trans d.v_zero.symm)
+  have hp := h4_background_parity d t
+  let z : ℂ := (1-I)*(t:ℂ)
+  have hr : z.re=t := by simp [z,Complex.mul_re,Complex.sub_re,Complex.sub_im]
+  have hi : z.im= -t := by simp [z,Complex.mul_im,Complex.sub_re,Complex.sub_im]
+  have hq : d.a z.im= -b.a t := by rw [hi,hp.1,← (he t).1]
+  have hw : d.v z.im=b.v t := by rw [hi,hp.2,← (he t).2]
+  have hF : (b.v t)^2=C-lam*(b.a t)^4 := by simpa using b.friedmann t
+  have hD : h4D b d z=(b.v t)^2 := by
+    unfold h4D
+    rw [hr,hq,hF]
+    ring
+  have hA : h4A b d z=(1-I)*(Real.sqrt C:ℂ)*(b.a t:ℂ)/(b.v t:ℂ) := by
+    unfold h4A h4ARe h4AIm
+    rw [hr,hq,hw,hD]
+    push_cast
+    have hv' : (b.v t:ℂ)≠0 := by exact_mod_cast hv
+    field_simp [hv']
+    ring
+  change (-2*I)*h10W b d z = _
+  unfold h10W
+  rw [hA]
+  have hc : (Real.sqrt C:ℂ)^2=(C:ℂ) := by exact_mod_cast Real.sq_sqrt b.C_pos.le
+  have ha' : (b.a t:ℂ)≠0 := by exact_mod_cast ha
+  have hv' : (b.v t:ℂ)≠0 := by exact_mod_cast hv
+  have hI : (1-I:ℂ)^2= -2*I := by linear_combination Complex.I_sq
+  have hF' : (b.v t:ℂ)^2=(C:ℂ)-(lam:ℂ)*(b.a t:ℂ)^4 := by exact_mod_cast hF
+  have hC' : (C:ℂ)≠0 := by exact_mod_cast ne_of_gt b.C_pos
+  simp only [Complex.ofReal_zero,zero_div,sub_zero]
+  rw [div_pow,mul_pow,mul_pow,hI,hc]
+  calc
+    _ = (b.v t:ℂ)^2/(b.a t:ℂ)^2 := by
+      field_simp [ha',hv',hC',Complex.I_ne_zero] <;> ring
+    _ = _ := by
+      rw [hF']
+      field_simp [ha']
+      ring
+
+end LemScalar
+
+#print axioms LemScalar.h10_normalized_principal_part
+#print axioms LemScalar.h10_gaussian_real_axis

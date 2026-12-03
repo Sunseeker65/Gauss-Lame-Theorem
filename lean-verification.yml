@@ -24,7 +24,7 @@ jobs:
         shell: bash
         run: |
           set -o pipefail
-          export EXPECTED_THEOREMS=327
+          export EXPECTED_THEOREMS=334
           export FHT_LOG="lemniscatic-verification-${GITHUB_SHA:0:7}.log"
           printf 'Commit: %s\nExpected theorem reports: %s\n' "$GITHUB_SHA" "$EXPECTED_THEOREMS" > "$FHT_LOG"
           lake env lean Lemniscatic.lean 2>&1 | tee -a "$FHT_LOG"
