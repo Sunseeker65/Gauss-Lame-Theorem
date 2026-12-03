@@ -25,7 +25,7 @@ jobs:
         run: |
           set -o pipefail
           export FHT_LOG="lemniscatic-verification-${GITHUB_SHA:0:7}.log"
-          printf 'Commit: %s\nExpected theorem reports: 225\n' "$GITHUB_SHA" > "$FHT_LOG"
+          printf 'Commit: %s\nExpected theorem reports: 233\n' "$GITHUB_SHA" > "$FHT_LOG"
           lake env lean Lemniscatic.lean 2>&1 | tee -a "$FHT_LOG"
           python3 - <<'PY'
           import os, re
@@ -41,10 +41,10 @@ jobs:
               assert actual <= allowed, (name, actual - allowed)
               checked.add(name)
           checked.update(re.findall(r"'(LemScalar\.\w+)' does not depend on any axioms", log))
-          assert len(expected) == 225 and checked == expected, (len(expected), len(checked), expected - checked, checked - expected)
+          assert len(expected) == 233 and checked == expected, (len(expected), len(checked), expected - checked, checked - expected)
           with Path(os.environ['FHT_LOG']).open('a') as out:
-              out.write('\nAll 225 theorem dependency reports accepted.\n')
-          print('All 225 theorem dependency reports accepted.')
+              out.write('\nAll 233 theorem dependency reports accepted.\n')
+          print('All 233 theorem dependency reports accepted.')
           PY
       - name: Archive Lean log
         if: always()
