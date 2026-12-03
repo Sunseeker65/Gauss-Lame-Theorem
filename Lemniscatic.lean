@@ -1,4 +1,5 @@
 import Mathlib
+import Mathlib.Analysis.SpecialFunctions.Elliptic.Weierstrass
 
 /-!
 # The Lemniscatic Universe — Lean certificate, phase 1: the scalar sector as Lamé l = 1
