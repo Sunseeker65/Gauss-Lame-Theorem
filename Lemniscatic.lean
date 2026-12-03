@@ -1653,7 +1653,8 @@ theorem zeroScalar_wronskian (a v C K lam M : ℝ) (ha : a≠0)
     rw [show M * lam * 2 + K = K + 2 * lam * M by ring]
     exact hS
   field_simp [ha,hS,hB,hS']
-  ring
+  ring_nf
+  linear_combination a^2 * (mul_inv_cancel₀ hS')
 
 /-- The second derivative identity is valid even at v=0 (a!=0). -/
 theorem zeroScalar_second_identity (a v C K lam M : ℝ) (ha : a≠0)
@@ -1920,7 +1921,7 @@ theorem allEnergyInvariant_at_zero (v C K lam E q r : ℝ) (hC : C≠0) (hv : v^
   rw [hv]
   simp
   field_simp [hC]
-  exact Or.inl (Or.inl (add_comm _ _))
+  exact Or.inl (by ring)
 
 /-- Negative E has a strictly negative scalar spectral determinant. -/
 theorem scalar_negative_discriminant (C K lam E : ℝ) (hC : 0<C) (hl : 0<lam) (hE : E<0) :
@@ -2478,8 +2479,11 @@ theorem clock_global_inverse (F g : ℝ → ℝ) (lowerBound : ℝ) (hm : 0 < lo
       constructor <;> linarith [le_abs_self y,neg_abs_le y]
     obtain ⟨x,_,hx⟩ := intermediate_value_Icc (show -R≤R by linarith) hcont.continuousOn hy
     exact ⟨x,hx⟩
-  let e : ℝ ≃o ℝ := {toEquiv := Equiv.ofBijective F ⟨hmono.injective,hsurj⟩,
-    map_rel_iff' := hmono.le_iff_le}
+  let e : ℝ ≃o ℝ :=
+    { toEquiv := Equiv.ofBijective F ⟨hmono.injective, hsurj⟩
+      map_rel_iff' := by
+        intro x y
+        exact hmono.le_iff_le }
   let θ : ℝ → ℝ := e.symm
   have hright (t : ℝ) : F (θ t)=t := e.apply_symm_apply t
   have hleft (x : ℝ) : θ (F x)=x := e.symm_apply_apply x
@@ -2549,7 +2553,9 @@ theorem background_periodic_exists (C K lam : ℝ) (hC : 0<C) (hl : 0<lam) :
   let L := F Real.pi
   have hFmono : StrictMono F := strictMono_of_deriv_pos (fun x => by rw [(hF x).deriv]; exact inv_pos.mpr (hb x))
   have hL : 0<L := by have h := hFmono Real.pi_pos; rw [hF0] at h; exact h
-  have hθ0 : θ 0=0 := by rw [← hF0,hleft]
+  have hθ0 : θ 0=0 := calc
+    θ 0 = θ (F 0) := congrArg θ hF0.symm
+    _ = 0 := hleft 0
   have hθL : θ L=Real.pi := hleft Real.pi
   have hbp (x : ℝ) : b (x+Real.pi)=b x := by simp [b,phaseSpeed,Real.sin_add_pi]
   have hperiod (x : ℝ) : F (x+Real.pi)=F x+L := by
@@ -2577,7 +2583,6 @@ theorem background_periodic_exists (C K lam : ℝ) (hC : 0<C) (hl : 0<lam) :
       apply (hrad'.sqrt (ne_of_gt (hrad (θ t)))).congr_deriv
       change _ / (2*b (θ t)) = _
       field_simp [ne_of_gt (hb (θ t))]
-      ring
     apply (((hθ t).cos.const_mul A).mul hB').congr_deriv
     change A*(-Real.sin (θ t)*b (θ t))*b (θ t)+A*Real.cos (θ t)*(lam*M*Real.sin (θ t)*Real.cos (θ t)) = _
     dsimp [a]
