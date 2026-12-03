@@ -25,13 +25,15 @@ jobs:
         run: |
           set -o pipefail
           export FHT_LOG="lemniscatic-verification-${GITHUB_SHA:0:7}.log"
-          printf 'Commit: %s\nExpected theorem reports: 27\n' "$GITHUB_SHA" > "$FHT_LOG"
+          printf 'Commit: %s\nExpected theorem reports: 67\n' "$GITHUB_SHA" > "$FHT_LOG"
           lake env lean Lemniscatic.lean 2>&1 | tee -a "$FHT_LOG"
           python3 - <<'PY'
           import os, re
           from pathlib import Path
           log = Path(os.environ['FHT_LOG']).read_text()
           expected = set(re.findall(r'^#print axioms (LemScalar\.\w+)$', Path('Lemniscatic.lean').read_text(), re.M))
+          declarations = {'LemScalar.' + n for n in re.findall(r'^theorem\s+(\w+)', Path('Lemniscatic.lean').read_text(), re.M)}
+          assert expected == declarations, (declarations - expected, expected - declarations)
           allowed = {'propext', 'Classical.choice', 'Quot.sound'}
           checked = set()
           for name, deps in re.findall(r"'(LemScalar\.\w+)' depends on axioms:\s*\[([^\]]*)\]", log):
@@ -39,10 +41,10 @@ jobs:
               assert actual <= allowed, (name, actual - allowed)
               checked.add(name)
           checked.update(re.findall(r"'(LemScalar\.\w+)' does not depend on any axioms", log))
-          assert len(expected) == 27 and checked == expected, (len(expected), len(checked), expected - checked, checked - expected)
+          assert len(expected) == 67 and checked == expected, (len(expected), len(checked), expected - checked, checked - expected)
           with Path(os.environ['FHT_LOG']).open('a') as out:
-              out.write('\nAll 27 theorem dependency reports accepted.\n')
-          print('All 27 theorem dependency reports accepted.')
+              out.write('\nAll 67 theorem dependency reports accepted.\n')
+          print('All 67 theorem dependency reports accepted.')
           PY
       - name: Archive Lean log
         if: always()
