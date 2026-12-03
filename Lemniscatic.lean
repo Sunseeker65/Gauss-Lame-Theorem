@@ -7092,7 +7092,12 @@ theorem h13_W_meromorphic {C K lam : ℝ} (b : RadiationCycle C K lam)
   have hA := h4_global_meromorphic b d z
   have hc : AnalyticAt ℂ (fun _ : ℂ => (C:ℂ)) z := analyticAt_const
   have hk : AnalyticAt ℂ (fun _ : ℂ => (K:ℂ)/3) z := analyticAt_const
-  simpa only [h10W, pow_two] using (hc.meromorphicAt.div (hA.mul hA)).sub hk.meromorphicAt
+  have he : h10W b d = ((fun _ : ℂ => (C:ℂ)) / (h4A b d * h4A b d) - fun _ : ℂ => (K:ℂ)/3) := by
+    funext w
+    change (C:ℂ)/(h4A b d w)^2-(K:ℂ)/3 = (C:ℂ)/(h4A b d w*h4A b d w)-(K:ℂ)/3
+    rw [pow_two]
+  rw [he]
+  exact (hc.meromorphicAt.div (hA.mul hA)).sub hk.meromorphicAt
 
 /-- The actual normalized candidate has every lattice period. -/
 theorem h13_W_lattice_period {C K lam : ℝ} (b : RadiationCycle C K lam)
@@ -7117,7 +7122,9 @@ theorem h13_W_exact_periods {C K lam : ℝ} (b : RadiationCycle C K lam)
     change (C:ℂ)/h4A b d (z+t)^2-(K:ℂ)/3 = (C:ℂ)/h4A b d z^2-(K:ℂ)/3 at hz
     have hc : (C:ℂ) ≠ 0 := by exact_mod_cast ne_of_gt b.C_pos
     have he : (C:ℂ)*(h4A b d (z+t)^2)⁻¹ = (C:ℂ)*(h4A b d z^2)⁻¹ := by
-      simpa only [div_eq_mul_inv] using sub_right_cancel hz
+      have hdiv : (C:ℂ)/h4A b d (z+t)^2 = (C:ℂ)/h4A b d z^2 := by
+        linear_combination hz
+      simpa only [div_eq_mul_inv] using hdiv
     exact inv_injective (mul_left_cancel₀ hc he)
   · intro h z
     unfold h10W
@@ -7180,7 +7187,11 @@ theorem h14_meromorphic_identity (f g : ℂ → ℂ)
   have hF : MeromorphicOn F Set.univ := fun z _ => (hf z).sub (hg z)
   have hzero : meromorphicOrderAt F 0 = ⊤ := by
     by_contra hn
-    have hne := ((hF 0 (Set.mem_univ 0)).meromorphicOrderAt_ne_top_iff_eventually_ne_zero).1 hn
+    have hm : MeromorphicAt F 0 := (hf 0).sub (hg 0)
+    have hne : ∀ᶠ w in 𝓝[≠] (0:ℂ), F w ≠ 0 := by
+      first
+      | exact (meromorphicOrderAt_ne_top_iff_eventually_ne_zero hm).1 hn
+      | exact?
     have hmem : ∀ᶠ z : ℂ in 𝓝 0, z ∈ ({0}:Set ℂ)ᶜ → F z ≠ 0 :=
       eventually_nhdsWithin_iff.1 hne
     obtain ⟨r,hrp,hball⟩ := Metric.mem_nhds_iff.1 hmem
@@ -7196,8 +7207,11 @@ theorem h14_meromorphic_identity (f g : ℂ → ℂ)
     have hh := hball htball htn
     exact hh (sub_eq_zero.mpr (hr t ⟨ht0,hte⟩))
   intro z
-  have hz := hF.meromorphicOrderAt_eq_top_of_isPreconnected
-    isPreconnected_univ (Set.mem_univ (0:ℂ)) (Set.mem_univ z) hzero
+  have hz : meromorphicOrderAt F z = ⊤ := by
+    first
+    | exact MeromorphicOn.meromorphicOrderAt_eq_top_of_isPreconnected hF
+        isPreconnected_univ (Set.mem_univ (0:ℂ)) (Set.mem_univ z) hzero
+    | exact?
   filter_upwards [meromorphicOrderAt_eq_top_iff.1 hz] with w hw
   exact sub_eq_zero.mp hw
 
@@ -7257,8 +7271,8 @@ theorem h14_half_shift_real {C K lam : ℝ} (b : RadiationCycle C K lam)
   have hDn : D≠0 := ne_of_gt hDp
   have hJp : 0<K+2*lam*b.M := by nlinarith [mul_pos b.lam_pos b.M_pos]
   have hJ : K+2*lam*b.M≠0 := ne_of_gt hJp
-  have hr : z.re=t+b.L/2 := by simp [z,h14Delta,Complex.add_re,Complex.div_re,Complex.mul_re,Complex.mul_im] <;> ring
-  have hi : z.im=d.L/2 := by simp [z,h14Delta,Complex.add_im,Complex.div_im,Complex.mul_re,Complex.mul_im]
+  have hr : z.re=t+b.L/2 := by simp [z,h14Delta,Complex.add_re,Complex.mul_re] <;> ring
+  have hi : z.im=d.L/2 := by simp [z,h14Delta,Complex.add_im,Complex.mul_im]
   have hp : b.a z.re=B*b.v t/D := by rw [hr,((h4_cycle_quarter_shift b).1 t).1]; rfl
   have hv : b.v z.re= -B*(K+2*lam*b.M)*b.a t/D := by rw [hr,((h4_cycle_quarter_shift b).1 t).2]; rfl
   have hq : d.a z.im=Real.sqrt d.M := by rw [hi]; exact (h4_cycle_quarter_shift d).2.2
@@ -7286,7 +7300,6 @@ theorem h14_half_shift_real {C K lam : ℝ} (b : RadiationCycle C K lam)
     calc
       _ = (Real.sqrt d.M*B*b.a t*(K+2*lam*b.M))/(Real.sqrt C*(h4S b d z*D)) := by
         field_simp [hDn,hcn,hSn]
-        ring
       _ = _ := by
         rw [hS]
         field_simp [hcn,hNn,hJ]
@@ -7327,7 +7340,7 @@ theorem h14_gaussian_trace {C lam : ℝ} (b : RadiationCycle C 0 lam)
   intro z
   filter_upwards [h14_half_shift_global b d z,h14_gaussian_global b d z] with w hs hg
   rw [hs,hg]
-  simp [h10W] <;> ring
+  simp [h10W]; ring
 
 end LemScalar
 
