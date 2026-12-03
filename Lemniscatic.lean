@@ -510,7 +510,7 @@ theorem scalar_to_regular (a v u w : ℝ → ℝ) (C K lam E t : ℝ)
     apply (hnum.div (ha.pow 2) (pow_ne_zero 2 ha0)).congr_deriv
     have hh := scalar_frame_p (a t) (v t) C K lam E (u t) (w t) ha0 hD hF
     simp only [Pi.mul_apply, Pi.add_apply, Pi.pow_apply] at *
-    convert hh using 1 <;> ring
+    convert hh using 1; ring
 
 /-- First scalar equation under the forward state map. -/
 theorem regular_frame_u (a v C K lam E q p : ℝ) (ha : a ≠ 0)
@@ -567,9 +567,8 @@ theorem regular_to_scalar (a v q p : ℝ → ℝ) (C K lam E t : ℝ)
   · unfold scalarW
     apply (hn.div ht (mul_ne_zero (pow_ne_zero 2 ha0) hD)).congr_deriv
     have hh := regular_frame_w (a t) (v t) C K lam E (q t) (p t) ha0 hD hF
-    simp only [Pi.mul_apply] at *
-
-    convert hh using 1 <;> ring
+    simp only [Pi.mul_apply, Pi.sub_apply, Pi.pow_apply] at *
+    convert hh using 1; ring
 
 /-- No division at a crossing: a zero is simple and D is exactly C. -/
 theorem crossing_frame_data (a v C K lam E : ℝ) (hC : 0 < C)
@@ -1091,3 +1090,945 @@ end LemScalar
 
 #print axioms LemScalar.scalarMonodromy_action_vec
 #print axioms LemScalar.crossing_state_deriv
+
+/-! ## F: a polynomial crossing frame valid at every real spectral parameter.
+This frame avoids division by the positive-energy amplitude, which can vanish
+at turning points when E <= 0. The only background constant denominator is C.
+-/
+namespace LemScalar
+
+noncomputable def allEnergyF (a v C K E : ℝ) : ℝ := (E-K)*(a*v)/C
+noncomputable def allEnergyB (a v C K lam E : ℝ) : ℝ :=
+  2*lam-(E-K)*lam*a^2/C+(E-K)^2*v^2/C^2
+noncomputable def allEnergyFJet (a v C K lam E : ℝ) : ℝ :=
+  (E-K)*(v^2+a*(-K*a-2*lam*a^3))/C
+
+/-- The new frame coefficient has the indicated actual derivative. -/
+theorem allEnergyF_deriv (a v : ℝ → ℝ) (C K lam E t : ℝ)
+    (ha : HasDerivAt a (v t) t)
+    (hv : HasDerivAt v (-K*a t-2*lam*(a t)^3) t) :
+    HasDerivAt (fun x => allEnergyF (a x) (v x) C K E)
+      (allEnergyFJet (a t) (v t) C K lam E) t := by
+  unfold allEnergyF allEnergyFJet
+  exact (((ha.mul hv).const_mul (E-K)).div_const C).congr_deriv (by ring)
+
+/-- Cancellation of the apparent pole, valid also at a=0 and E<=0. -/
+theorem allEnergy_cancellation (a v C K lam E : ℝ) (hC : C ≠ 0)
+    (hF : v^2 = C-K*a^2-lam*a^4) :
+    allEnergyFJet a v C K lam E + (allEnergyF a v C K E)^2
+      -2*(E-K)*v^2/C + E-K+2*lam*a^2
+      = a^2*allEnergyB a v C K lam E := by
+  have hCeq : C=v^2+K*a^2+lam*a^4 := by linarith
+  unfold allEnergyFJet allEnergyF allEnergyB
+  field_simp [hC]
+  rw [hCeq]
+  ring
+
+/-- Pointwise second-order identity for q'=f q+a^2 r, r'=-B q-f r.
+    No spectral sign restriction enters this identity. -/
+theorem allEnergy_q_equation (a v C K lam E q r : ℝ) (hC : C ≠ 0)
+    (ha : a ≠ 0) (hF : v^2 = C-K*a^2-lam*a^4) :
+    let f := allEnergyF a v C K E
+    let b := allEnergyB a v C K lam E
+    let Q := f*q+a^2*r
+    let R := -b*q-f*r
+    allEnergyFJet a v C K lam E*q+f*Q+2*a*v*r+a^2*R
+      -2*v/a*Q+(E-K+2*lam*a^2)*q = 0 := by
+  dsimp only
+  have hCeq : C=v^2+K*a^2+lam*a^4 := by linarith
+  unfold allEnergyFJet allEnergyF allEnergyB
+  field_simp [hC, ha]
+  rw [hCeq]
+  ring
+
+/-- The all-energy state frame has determinant one and a pointwise inverse. -/
+theorem allEnergy_frame_inverse (a v f u w q r : ℝ) (ha : a ≠ 0) :
+    (a*u)/a = u ∧
+    a*((a*w+(v-a*f)*u)/a^2)+(a*f-v)*(a*u)/a^2 = w ∧
+    a*(q/a) = q ∧
+    (a*(a*r+(a*f-v)*q/a^2)+(v-a*f)*(q/a))/a^2 = r := by
+  constructor
+  · field_simp [ha]
+  constructor
+  · field_simp [ha]; ring
+  constructor
+  · field_simp [ha]
+  · field_simp [ha]; ring
+
+/-- Actual derivative of the determinant of two all-energy trajectories. -/
+theorem allEnergy_wronskian_deriv (a f b q1 r1 q2 r2 : ℝ → ℝ) (t : ℝ)
+    (hq1 : HasDerivAt q1 (f t*q1 t+(a t)^2*r1 t) t)
+    (hr1 : HasDerivAt r1 (-b t*q1 t-f t*r1 t) t)
+    (hq2 : HasDerivAt q2 (f t*q2 t+(a t)^2*r2 t) t)
+    (hr2 : HasDerivAt r2 (-b t*q2 t-f t*r2 t) t) :
+    HasDerivAt (fun x => q1 x*r2 x-r1 x*q2 x) 0 t := by
+  exact ((hq1.mul hr2).sub (hr1.mul hq2)).congr_deriv (by ring)
+
+/-- At a crossing the new regular q derivative vanishes and its companion
+    derivative is explicitly finite, for every E. -/
+theorem allEnergy_crossing (a v C K lam E q r : ℝ) (ha : a = 0)
+    (hC : C ≠ 0) (hF : v^2 = C-K*a^2-lam*a^4) :
+    allEnergyF a v C K E*q+a^2*r = 0 ∧
+    -allEnergyB a v C K lam E*q-allEnergyF a v C K E*r =
+      -(2*lam+(E-K)^2/C)*q := by
+  subst a
+  have hv : v^2 = C := by simpa using hF
+  unfold allEnergyF allEnergyB
+  constructor
+  · simp
+  · rw [hv]
+    field_simp [hC]
+    ring
+
+/-- The E=0 mode H=a'/a and its first two jets. -/
+theorem scalar_zero_mode (a v : ℝ → ℝ) (C K lam t : ℝ)
+    (ha0 : a t ≠ 0)
+    (hF : (v t)^2 = C-K*(a t)^2-lam*(a t)^4)
+    (ha : HasDerivAt a (v t) t)
+    (hv : HasDerivAt v (-K*a t-2*lam*(a t)^3) t) :
+    HasDerivAt (fun x => v x/a x) (-C/(a t)^2-lam*(a t)^2) t ∧
+    HasDerivAt (fun x => -C/(a x)^2-lam*(a x)^2)
+      (scalarV C lam 0 (a t)*(v t/a t)) t := by
+  constructor
+  · apply (hv.div ha ha0).congr_deriv
+    field_simp [ha0]
+    rw [hF]
+    ring
+  · have h := ((hasDerivAt_const t (-C)).div (ha.pow 2) (pow_ne_zero 2 ha0)).sub
+        ((ha.pow 2).const_mul lam)
+    apply h.congr_deriv
+    change (0*(a t)^2-(-C)*(2*a t*v t))/((a t)^2)^2 -
+      lam*(2*a t*v t) = scalarV C lam 0 (a t)*(v t/a t)
+    unfold scalarV
+    field_simp [ha0]
+    ring
+
+/-- Frobenius indicial polynomial and its only two roots. -/
+theorem frobenius_indicial (r : ℝ) : r*(r-1)=2 ↔ r = -1 ∨ r = 2 := by
+  constructor
+  · intro h
+    have hh : (r+1)*(r-2)=0 := by nlinarith
+    rcases mul_eq_zero.mp hh with hh | hh
+    · left; linarith
+    · right; linarith
+  · rintro (rfl | rfl) <;> norm_num
+
+/-- Coefficients of the cubic numerator derived by differentiating q'=alpha*q+beta*p
+    twice at a simple crossing, for a regular branch. This is a jet algebra theorem;
+    the analytic existence of the third derivative is not implied by this theorem. -/
+theorem frobenius_cubic_coefficient (C v p q q1 q2 q3 alpha alpha1 alpha2 beta beta1 beta2 p1 p2 : ℝ)
+    (hC : C ≠ 0) (hv : v^2=C) (hq : q=0) (ha : alpha=0)
+    (hb : beta=0) (hb1 : beta1=0) (hb2 : beta2=2*v^2/C)
+    (h1 : q1=alpha*q+beta*p)
+    (h2 : q2=alpha1*q+alpha*q1+beta1*p+beta*p1)
+    (h3 : q3=alpha2*q+2*alpha1*q1+alpha*q2+beta2*p+2*beta1*p1+beta*p2) :
+    q1=0 ∧ q2=0 ∧ q3/6=p/3 := by
+  have hq1 : q1=0 := by rw [h1,hq,ha,hb]; ring
+  have hq2 : q2=0 := by rw [h2,hq,ha,hq1,hb1,hb]; ring
+  refine ⟨hq1,hq2,?_⟩
+  rw [h3,hq,hq1,hq2,ha,hb2,hb1,hb,hv]
+  field_simp [hC]
+  ring
+
+end LemScalar
+
+#print axioms LemScalar.allEnergyF_deriv
+#print axioms LemScalar.allEnergy_cancellation
+#print axioms LemScalar.allEnergy_q_equation
+#print axioms LemScalar.allEnergy_frame_inverse
+#print axioms LemScalar.allEnergy_wronskian_deriv
+#print axioms LemScalar.allEnergy_crossing
+#print axioms LemScalar.scalar_zero_mode
+#print axioms LemScalar.frobenius_indicial
+#print axioms LemScalar.frobenius_cubic_coefficient
+
+/-! ## G: tensor squared-amplitude invariant and constructive stable region.
+The spectral variable T is the constant term of v_tensor''+(T+2 lam a^2)v_tensor=0.
+For K=0 use T=k^2; for K=1 use T=n^2.
+-/
+namespace LemScalar
+
+noncomputable def tensorD (a K lam T : ℝ) : ℝ := T-K-lam*a^2
+noncomputable def tensorD1 (a v lam : ℝ) : ℝ := (-2*lam)*(a*v)
+noncomputable def tensorD2 (a v K lam : ℝ) : ℝ := -2*lam*(v^2-K*a^2-2*lam*a^4)
+noncomputable def tensorN (C K lam T : ℝ) : ℝ := (T-K)*(T^2-K*T-C*lam)
+noncomputable def tensorV (a lam T : ℝ) : ℝ := -T-2*lam*a^2
+
+/-- Constant spectral discriminant of the tensor squared amplitude. -/
+theorem tensor_amplitude_identity (a v C K lam T : ℝ)
+    (hF : v^2=C-K*a^2-lam*a^4) :
+    2*tensorD a K lam T*tensorD2 a v K lam-(tensorD1 a v lam)^2
+      -4*tensorV a lam T*(tensorD a K lam T)^2=4*tensorN C K lam T := by
+  unfold tensorD tensorD1 tensorD2 tensorV tensorN
+  have hC : C=v^2+K*a^2+lam*a^4 := by linarith
+  rw [hC]
+  ring
+
+/-- Actual derivative of the tensor amplitude. -/
+theorem tensorD_deriv (a v : ℝ → ℝ) (K lam T t : ℝ)
+    (ha : HasDerivAt a (v t) t) :
+    HasDerivAt (fun x => tensorD (a x) K lam T) (tensorD1 (a t) (v t) lam) t := by
+  unfold tensorD tensorD1
+  exact ((hasDerivAt_const t (T-K)).sub ((ha.pow 2).const_mul lam)).congr_deriv (by ring)
+
+/-- Actual second derivative of the tensor amplitude. -/
+theorem tensorD1_deriv (a v : ℝ → ℝ) (K lam t : ℝ)
+    (ha : HasDerivAt a (v t) t)
+    (hv : HasDerivAt v (-K*a t-2*lam*(a t)^3) t) :
+    HasDerivAt (fun x => tensorD1 (a x) (v x) lam) (tensorD2 (a t) (v t) K lam) t := by
+  unfold tensorD1 tensorD2
+  exact ((ha.mul hv).const_mul (-2*lam)).congr_deriv (by ring)
+
+/-- Above the upper algebraic edge the tensor amplitude and discriminant are positive. -/
+theorem tensor_upper_positive (a A C K lam T : ℝ) (hl : 0 < lam) (hA : 0 < A)
+    (hbound : a^2 ≤ A^2) (hC : C=K*A^2+lam*A^4)
+    (hK : 0 ≤ K) (hT : K+lam*A^2 < T) :
+    0 < tensorD a K lam T ∧ 0 < tensorN C K lam T := by
+  have hlA : 0 < lam*A^2 := mul_pos hl (sq_pos_of_ne_zero (ne_of_gt hA))
+  have h1 : 0 < T-K-lam*A^2 := by linarith
+  have h2 : 0 < T+lam*A^2 := by linarith
+  have h3 : 0 < T-K := by linarith
+  have hh : T^2-K*T-C*lam=(T-K-lam*A^2)*(T+lam*A^2) := by rw [hC]; ring
+  constructor
+  · unfold tensorD
+    have := mul_le_mul_of_nonneg_left hbound hl.le
+    linarith
+  · unfold tensorN
+    rw [hh]
+    exact mul_pos h3 (mul_pos h1 h2)
+
+/-- Sign of the tensor discriminant inside the candidate gap. This alone
+    is not an instability theorem: a spectral/monodromy argument is required. -/
+theorem tensor_gap_discriminant (A C K lam T : ℝ) (hl : 0 < lam) (hA : 0 < A)
+    (hC : C=K*A^2+lam*A^4) (hK : 0 ≤ K) (hlo : K<T) (hhi : T<K+lam*A^2) :
+    tensorN C K lam T < 0 := by
+  have hlA : 0 < lam*A^2 := mul_pos hl (sq_pos_of_ne_zero (ne_of_gt hA))
+  have hh : T^2-K*T-C*lam=(T-K-lam*A^2)*(T+lam*A^2) := by rw [hC]; ring
+  unfold tensorN
+  rw [hh]
+  exact mul_neg_of_pos_of_neg (sub_pos.mpr hlo)
+    (mul_neg_of_neg_of_pos (by linarith) (by linarith))
+
+/-- The actual tensor Cauchy flow transforms into the regular amplitude system
+    of C/E with a=1. No Floquet assumption is used. -/
+theorem tensor_to_regular (a v y w : ℝ → ℝ) (C K lam T t : ℝ)
+    (hD : tensorD (a t) K lam T ≠ 0)
+    (hF : (v t)^2=C-K*(a t)^2-lam*(a t)^4)
+    (ha : HasDerivAt a (v t) t)
+    (hv : HasDerivAt v (-K*a t-2*lam*(a t)^3) t)
+    (hy : HasDerivAt y (w t) t)
+    (hw : HasDerivAt w (tensorV (a t) lam T*y t) t) :
+    let D := fun x => tensorD (a x) K lam T
+    let d := fun x => tensorD1 (a x) (v x) lam
+    let p := fun x => D x*w x-d x*y x/2
+    HasDerivAt y (d t/(2*D t)*y t+p t/D t) t ∧
+    HasDerivAt p (d t/(2*D t)*p t-tensorN C K lam T/D t*y t) t := by
+  dsimp only
+  have hd := tensorD_deriv a v K lam T t ha
+  have hdd := tensorD1_deriv a v K lam t ha hv
+  constructor
+  · apply hy.congr_deriv
+    field_simp [hD]
+    ring
+  · apply ((hd.mul hw).sub ((hdd.mul hy).div_const 2)).congr_deriv
+    have hi := tensor_amplitude_identity (a t) (v t) C K lam T hF
+    have haux : tensorD (a t) K lam T*tensorV (a t) lam T - tensorD2 (a t) (v t) K lam/2 =
+        -((tensorD1 (a t) (v t) lam)^2/4+tensorN C K lam T)/tensorD (a t) K lam T := by
+      apply (eq_div_iff hD).2
+      linear_combination (-1/4 : ℝ)*hi
+    calc
+      _ = tensorD1 (a t) (v t) lam/2*w t +
+          (tensorD (a t) K lam T*tensorV (a t) lam T-tensorD2 (a t) (v t) K lam/2)*y t := by ring
+      _ = _ := by rw [haux]; field_simp [hD]; ring
+
+/-- A genuine uniform tensor bound from the conserved regular-system energy,
+    valid everywhere on a globally defined bounded background above the upper edge. -/
+theorem tensor_global_bound (a v y w : ℝ → ℝ) (C K lam T A s t : ℝ)
+    (hl : 0 < lam) (hA : 0 < A) (hC : C=K*A^2+lam*A^4)
+    (hK : 0 ≤ K) (hT : K+lam*A^2<T)
+    (hbound : ∀ x, (a x)^2 ≤ A^2)
+    (hF : ∀ x, (v x)^2=C-K*(a x)^2-lam*(a x)^4)
+    (ha : ∀ x, HasDerivAt a (v x) x)
+    (hv : ∀ x, HasDerivAt v (-K*a x-2*lam*(a x)^3) x)
+    (hy : ∀ x, HasDerivAt y (w x) x)
+    (hw : ∀ x, HasDerivAt w (tensorV (a x) lam T*y x) x) :
+    let D := fun x => tensorD (a x) K lam T
+    let d := fun x => tensorD1 (a x) (v x) lam
+    let p := fun x => D x*w x-d x*y x/2
+    let N := tensorN C K lam T
+    (y t)^2 ≤ regularEnergy N (D s) (y s) (p s)*(T-K)/N := by
+  dsimp only
+  let D := fun x => tensorD (a x) K lam T
+  let d := fun x => tensorD1 (a x) (v x) lam
+  let p := fun x => D x*w x-d x*y x/2
+  let N := tensorN C K lam T
+  have hD (x : ℝ) : 0 < D x := (tensor_upper_positive (a x) A C K lam T hl hA (hbound x) hC hK hT).1
+  have hN : 0 < N := (tensor_upper_positive (a s) A C K lam T hl hA (hbound s) hC hK hT).2
+  have hd (x : ℝ) : HasDerivAt D (d x) x := tensorD_deriv a v K lam T x (ha x)
+  have hq (x : ℝ) : HasDerivAt y (d x/(2*D x)*y x+(fun _ : ℝ => (1:ℝ)) x ^2/D x*p x) x := by
+    have hh := (tensor_to_regular a v y w C K lam T x (ne_of_gt (hD x)) (hF x) (ha x) (hv x) (hy x) (hw x)).1
+    simpa only [one_pow, one_div, div_eq_mul_inv, mul_comm] using hh
+  have hp (x : ℝ) : HasDerivAt p (d x/(2*D x)*p x-N*(fun _ : ℝ => (1:ℝ)) x ^2/D x*y x) x := by
+    have hh := (tensor_to_regular a v y w C K lam T x (ne_of_gt (hD x)) (hF x) (ha x) (hv x) (hy x) (hw x)).2
+    simpa only [one_pow, mul_one] using hh
+  have hB : D t ≤ T-K := by
+    change T-K-lam*(a t)^2 ≤ T-K
+    nlinarith [mul_nonneg hl.le (sq_nonneg (a t))]
+  have hJ := regularEnergy_constant D (fun _ => 1) y p d N hD hd hq hp t s
+  exact (regularEnergy_uniform_bound N (D t) (y t) (p t) _ _ hN (hD t) hB hJ).1
+
+/-- Exact closed-universe threshold arithmetic: existence of a physical integer
+    label n>=3 in the open candidate gap iff lam*A^2>8. -/
+theorem closed_tensor_gap_threshold (x : ℝ) :
+    (∃ n : ℕ, 3 ≤ n ∧ (n : ℝ)^2 < 1+x) ↔ 8 < x := by
+  constructor
+  · rintro ⟨n,hn,h⟩
+    have hn' : (3:ℝ) ≤ (n:ℝ) := by exact_mod_cast hn
+    have hsq : (3:ℝ)*3 ≤ (n:ℝ)*(n:ℝ) := mul_le_mul hn' hn' (by norm_num) (by linarith)
+    nlinarith
+  · intro h
+    exact ⟨3,le_rfl,by norm_num; linarith⟩
+
+/-- At the upper threshold the n=3 mode is exactly on the algebraic edge. -/
+theorem closed_tensor_threshold_edge (x : ℝ) (hx : x=8) : (3:ℝ)^2=1+x := by
+  rw [hx]
+  norm_num
+
+end LemScalar
+
+#print axioms LemScalar.tensor_amplitude_identity
+#print axioms LemScalar.tensorD_deriv
+#print axioms LemScalar.tensorD1_deriv
+#print axioms LemScalar.tensor_upper_positive
+#print axioms LemScalar.tensor_gap_discriminant
+#print axioms LemScalar.tensor_to_regular
+#print axioms LemScalar.tensor_global_bound
+#print axioms LemScalar.closed_tensor_gap_threshold
+#print axioms LemScalar.closed_tensor_threshold_edge
+
+namespace LemScalar
+
+noncomputable def allEnergyR (a v f u w : ℝ) : ℝ := (a*w+(v-a*f)*u)/a^2
+noncomputable def allEnergyW (a v f q r : ℝ) : ℝ := a*r+(a*f-v)*q/a^2
+
+set_option maxHeartbeats 2000000 in
+/-- Actual forward frame at all spectral parameters. -/
+theorem allEnergy_scalar_to_regular (a v u w : ℝ → ℝ) (C K lam E t : ℝ)
+    (hC : C ≠ 0) (ha0 : a t ≠ 0)
+    (hF : (v t)^2=C-K*(a t)^2-lam*(a t)^4)
+    (ha : HasDerivAt a (v t) t)
+    (hv : HasDerivAt v (-K*a t-2*lam*(a t)^3) t)
+    (hu : HasDerivAt u (w t) t)
+    (hw : HasDerivAt w (scalarV C lam E (a t)*u t) t) :
+    let f := fun x => allEnergyF (a x) (v x) C K E
+    let q := fun x => a x*u x
+    let r := fun x => allEnergyR (a x) (v x) (f x) (u x) (w x)
+    HasDerivAt q (f t*q t+(a t)^2*r t) t ∧
+    HasDerivAt r (-allEnergyB (a t) (v t) C K lam E*q t-f t*r t) t := by
+  dsimp only
+  have hf := allEnergyF_deriv a v C K lam E t ha hv
+  have hn := (ha.mul hw).add ((hv.sub (ha.mul hf)).mul hu)
+  constructor
+  · apply (ha.mul hu).congr_deriv
+    unfold allEnergyR
+    field_simp [ha0]
+    ring
+  · unfold allEnergyR
+    apply (hn.div (ha.pow 2) (pow_ne_zero 2 ha0)).congr_deriv
+    change (((v t*w t+a t*(scalarV C lam E (a t)*u t))+
+      ((-K*a t-2*lam*(a t)^3-(v t*allEnergyF (a t) (v t) C K E+
+      a t*allEnergyFJet (a t) (v t) C K lam E))*u t+
+      (v t-a t*allEnergyF (a t) (v t) C K E)*w t))*(a t)^2-
+      (a t*w t+(v t-a t*allEnergyF (a t) (v t) C K E)*u t)*(2*a t*v t))/((a t)^2)^2 = _
+    have hCeq : C=(v t)^2+K*(a t)^2+lam*(a t)^4 := by linarith
+    unfold allEnergyF allEnergyFJet allEnergyB scalarV
+    field_simp [ha0,hC]
+    rw [hCeq]
+    ring
+
+set_option maxHeartbeats 2000000 in
+/-- Actual inverse differential frame: the new regular system implies the
+    original scalar second-order equation at every nonzero a, for any E. -/
+theorem allEnergy_regular_to_scalar (a v q r : ℝ → ℝ) (C K lam E t : ℝ)
+    (hC : C ≠ 0) (ha0 : a t ≠ 0)
+    (hF : (v t)^2=C-K*(a t)^2-lam*(a t)^4)
+    (ha : HasDerivAt a (v t) t)
+    (hv : HasDerivAt v (-K*a t-2*lam*(a t)^3) t)
+    (hq : HasDerivAt q (allEnergyF (a t) (v t) C K E*q t+(a t)^2*r t) t)
+    (hr : HasDerivAt r (-allEnergyB (a t) (v t) C K lam E*q t-
+      allEnergyF (a t) (v t) C K E*r t) t) :
+    HasDerivAt (fun x => q x/a x)
+      (allEnergyW (a t) (v t) (allEnergyF (a t) (v t) C K E) (q t) (r t)) t ∧
+    HasDerivAt (fun x => allEnergyW (a x) (v x) (allEnergyF (a x) (v x) C K E) (q x) (r x))
+      (scalarV C lam E (a t)*(q t/a t)) t := by
+  have hf := allEnergyF_deriv a v C K lam E t ha hv
+  have hn := ((ha.mul hf).sub hv).mul hq
+  constructor
+  · apply (hq.div ha ha0).congr_deriv
+    unfold allEnergyW
+    field_simp [ha0]
+    ring
+  · unfold allEnergyW
+    apply ((ha.mul hr).add (hn.div (ha.pow 2) (pow_ne_zero 2 ha0))).congr_deriv
+    change (v t*r t+a t*(-allEnergyB (a t) (v t) C K lam E*q t-
+      allEnergyF (a t) (v t) C K E*r t))+
+      (((v t*allEnergyF (a t) (v t) C K E+a t*allEnergyFJet (a t) (v t) C K lam E-
+      (-K*a t-2*lam*(a t)^3))*q t+
+      (a t*allEnergyF (a t) (v t) C K E-v t)*(allEnergyF (a t) (v t) C K E*q t+(a t)^2*r t))*(a t)^2-
+      (a t*allEnergyF (a t) (v t) C K E-v t)*q t*(2*a t*v t))/((a t)^2)^2 = _
+    have hCeq : C=(v t)^2+K*(a t)^2+lam*(a t)^4 := by linarith
+    unfold allEnergyF allEnergyFJet allEnergyB scalarV
+    field_simp [ha0,hC]
+    rw [hCeq]
+    ring
+
+/-- Global Wronskian conservation for every real spectral parameter. -/
+theorem allEnergy_wronskian_constant (a f b q1 r1 q2 r2 : ℝ → ℝ) (s t : ℝ)
+    (hq1 : ∀ x, HasDerivAt q1 (f x*q1 x+(a x)^2*r1 x) x)
+    (hr1 : ∀ x, HasDerivAt r1 (-b x*q1 x-f x*r1 x) x)
+    (hq2 : ∀ x, HasDerivAt q2 (f x*q2 x+(a x)^2*r2 x) x)
+    (hr2 : ∀ x, HasDerivAt r2 (-b x*q2 x-f x*r2 x) x) :
+    q1 s*r2 s-r1 s*q2 s=q1 t*r2 t-r1 t*q2 t := by
+  have h (x : ℝ) := allEnergy_wronskian_deriv a f b q1 r1 q2 r2 x (hq1 x) (hr1 x) (hq2 x) (hr2 x)
+  exact is_const_of_deriv_eq_zero (fun x => (h x).differentiableAt) (fun x => (h x).deriv) s t
+
+end LemScalar
+
+#print axioms LemScalar.allEnergy_scalar_to_regular
+#print axioms LemScalar.allEnergy_regular_to_scalar
+#print axioms LemScalar.allEnergy_wronskian_constant
+namespace LemScalar
+open Filter Topology
+
+/-- Derivative at a simple zero in the exact quotient form used below. -/
+theorem crossing_slope_limit (a : ℝ → ℝ) (t v : ℝ)
+    (ha : HasDerivAt a v t) (ha0 : a t=0) :
+    Tendsto (fun x => a x/(x-t)) (𝓝[≠] t) (𝓝 v) := by
+  simpa [slope,ha0,div_eq_mul_inv,mul_comm] using ha.tendsto_slope
+
+/-- The pole branch: a genuine punctured-neighbourhood limit, not a jet assumption. -/
+theorem frobenius_residue_limit (a q : ℝ → ℝ) (t v : ℝ)
+    (ha : HasDerivAt a v t) (ha0 : a t=0) (hv : v ≠ 0)
+    (hq : ContinuousAt q t) :
+    Tendsto (fun x => (x-t)*(q x/a x)) (𝓝[≠] t) (𝓝 (q t/v)) := by
+  have hs := crossing_slope_limit a t v ha ha0
+  have hq' : Tendsto q (𝓝[≠] t) (𝓝 (q t)) := hq.mono_left nhdsWithin_le_nhds
+  have h := hq'.div hs hv
+  apply h.congr'
+  filter_upwards [self_mem_nhdsWithin] with x hx
+  have hx' : x ≠ t := by simpa using hx
+  by_cases ha' : a x=0
+  · simp [ha']
+  · field_simp [ha',sub_ne_zero.mpr hx']
+    ring
+
+/-- A primitive of a²g at a simple zero has the exact cubic coefficient.
+    This uses L'Hopital on the punctured real neighbourhood. -/
+theorem crossing_cubic_primitive_limit (a g X : ℝ → ℝ) (t v : ℝ)
+    (ha : HasDerivAt a v t) (ha0 : a t=0) (hg : ContinuousAt g t)
+    (hX : ∀ x, HasDerivAt X ((a x)^2*g x) x) (hX0 : X t=0) :
+    Tendsto (fun x => X x/(x-t)^3) (𝓝[≠] t) (𝓝 (v^2*g t/3)) := by
+  have hs := crossing_slope_limit a t v ha ha0
+  have hg' : Tendsto g (𝓝[≠] t) (𝓝 (g t)) := hg.mono_left nhdsWithin_le_nhds
+  have hratio : Tendsto (fun x => (a x)^2*g x/(3*(x-t)^2))
+      (𝓝[≠] t) (𝓝 (v^2*g t/3)) := by
+    have hh := ((hs.pow 2).mul hg').div tendsto_const_nhds (by norm_num : (3:ℝ) ≠ 0)
+    apply hh.congr'
+    filter_upwards [self_mem_nhdsWithin] with x hx
+    have hx' : x ≠ t := by simpa using hx
+    field_simp [sub_ne_zero.mpr hx']
+    ring
+  have hf : ∀ᶠ x in 𝓝[≠] t, HasDerivAt X ((a x)^2*g x) x := Eventually.of_forall hX
+  have hd (x : ℝ) : HasDerivAt (fun z : ℝ => (z-t)^3) (3*(x-t)^2) x := by
+    convert ((hasDerivAt_id x).sub_const t).pow 3 using 1
+    ring
+  have hd' : ∀ᶠ x in 𝓝[≠] t, HasDerivAt (fun z : ℝ => (z-t)^3) (3*(x-t)^2) x :=
+    Eventually.of_forall hd
+  have hne : ∀ᶠ x in 𝓝[≠] t, 3*(x-t)^2 ≠ 0 := by
+    filter_upwards [self_mem_nhdsWithin] with x hx
+    have hx' : x ≠ t := by simpa using hx
+    exact mul_ne_zero (by norm_num) (pow_ne_zero 2 (sub_ne_zero.mpr hx'))
+  have hx : Tendsto X (𝓝[≠] t) (𝓝 0) := by
+    rw [← hX0]
+    exact (hX t).continuousAt.mono_left nhdsWithin_le_nhds
+  have hz : Tendsto (fun z : ℝ => (z-t)^3) (𝓝[≠] t) (𝓝 0) := by
+    have hh : ContinuousAt (fun z : ℝ => (z-t)^3) t := ((continuous_id.sub continuous_const).pow 3).continuousAt
+    simpa using hh.mono_left (show 𝓝[≠] t ≤ 𝓝 t from nhdsWithin_le_nhds)
+  exact HasDerivAt.lhopital_zero_nhdsNE hf hd' hne hx hz hratio
+
+/-- Normalized regular state: derivative of q/sqrt D loses the amplitude jet. -/
+theorem regular_normalized_q_deriv (D a d q p : ℝ → ℝ) (t : ℝ)
+    (hD : 0 < D t) (hd : HasDerivAt D (d t) t)
+    (hq : HasDerivAt q (d t/(2*D t)*q t+(a t)^2/D t*p t) t) :
+    HasDerivAt (fun x => q x/Real.sqrt (D x))
+      ((a t)^2*(p t/(D t*Real.sqrt (D t)))) t := by
+  have hr := hd.sqrt (ne_of_gt hD)
+  have hR2 : (Real.sqrt (D t))^2=D t := Real.sq_sqrt hD.le
+  have hR0 : Real.sqrt (D t) ≠ 0 := ne_of_gt (Real.sqrt_pos.2 hD)
+  apply (hq.div hr hR0).congr_deriv
+  generalize hR : Real.sqrt (D t)=R at hR2 hR0 ⊢
+  rw [← hR2]
+  field_simp [hR0]
+  ring
+
+/-- Exact real Frobenius regular-branch coefficient, with no assumed Taylor jet.
+    The limit is two-sided on the punctured real line. -/
+theorem frobenius_regular_limit (a D d q p : ℝ → ℝ) (t v C : ℝ)
+    (ha : HasDerivAt a v t) (ha0 : a t=0) (hC : 0<C) (hv : v^2=C)
+    (hD0 : D t=C) (hD : ∀ x, 0<D x) (hd : ∀ x, HasDerivAt D (d x) x)
+    (hq : ∀ x, HasDerivAt q (d x/(2*D x)*q x+(a x)^2/D x*p x) x)
+    (hp : ContinuousAt p t) (hq0 : q t=0) :
+    Tendsto (fun x => (q x/a x)/(x-t)^2) (𝓝[≠] t) (𝓝 (p t/(3*v))) := by
+  let R := fun x => Real.sqrt (D x)
+  let X := fun x => q x/R x
+  let g := fun x => p x/(D x*R x)
+  have hv0 : v ≠ 0 := by
+    intro hh
+    rw [hh] at hv
+    norm_num at hv
+    linarith
+  have hR (x : ℝ) : R x ≠ 0 := ne_of_gt (Real.sqrt_pos.2 (hD x))
+  have hcr : ContinuousAt R t := Real.continuous_sqrt.continuousAt.comp (hd t).continuousAt
+  have hcg : ContinuousAt g t := hp.div ((hd t).continuousAt.mul hcr)
+    (mul_ne_zero (ne_of_gt (hD t)) (hR t))
+  have hX (x : ℝ) : HasDerivAt X ((a x)^2*g x) x :=
+    regular_normalized_q_deriv D a d q p x (hD x) (hd x) (hq x)
+  have hX0 : X t=0 := by simp [X,hq0]
+  have hlim := crossing_cubic_primitive_limit a g X t v ha ha0 hcg hX hX0
+  have hr' : Tendsto R (𝓝[≠] t) (𝓝 (R t)) := hcr.mono_left nhdsWithin_le_nhds
+  have hs := crossing_slope_limit a t v ha ha0
+  have hh := (hlim.mul hr').div hs hv0
+  have hvalue : (v^2*g t/3)*R t/v=p t/(3*v) := by
+    dsimp [g]
+    rw [hv,← hD0]
+    field_simp [ne_of_gt (hD t),hR t,hv0]
+    ring
+  rw [hvalue] at hh
+  apply hh.congr'
+  filter_upwards [self_mem_nhdsWithin] with x hx
+  have hx' : x ≠ t := by simpa using hx
+  dsimp [X]
+  by_cases hax : a x=0
+  · simp [hax]
+  · field_simp [hax,hR x,sub_ne_zero.mpr hx']
+    ring
+
+end LemScalar
+
+#print axioms LemScalar.crossing_slope_limit
+#print axioms LemScalar.frobenius_residue_limit
+#print axioms LemScalar.crossing_cubic_primitive_limit
+#print axioms LemScalar.regular_normalized_q_deriv
+#print axioms LemScalar.frobenius_regular_limit
+namespace LemScalar
+open scoped Matrix
+
+/-! The homogeneous scalar mode has a regular second solution even at a turning
+point. M is the squared maximal scale factor, not the monodromy matrix. -/
+noncomputable def zeroScalarG (a K lam M : ℝ) : ℝ :=
+  -(K+lam*(M-a^2))/((K+2*lam*M)*(K+lam*(M+a^2)))
+noncomputable def zeroScalarGJet (a v K lam M : ℝ) : ℝ :=
+  4*lam*a*v*(K+lam*M)/((K+2*lam*M)*(K+lam*(M+a^2))^2)
+
+/-- Both denominators of the zero-mode primitive are strictly positive. -/
+theorem zeroScalar_denominators (a C K lam M : ℝ) (hC : 0<C) (hl : 0<lam)
+    (hM : 0<M) (hF : C=M*(K+lam*M)) :
+    0<K+2*lam*M ∧ 0<K+lam*(M+a^2) := by
+  have h : 0<K+lam*M := by
+    by_contra! hn
+    have hh := mul_nonpos_of_nonneg_of_nonpos hM.le hn
+    linarith
+  constructor
+  · linarith [mul_pos hl hM]
+  · nlinarith [mul_nonneg hl.le (sq_nonneg a)]
+
+/-- Differentiation of the zero-mode primitive integrand. -/
+theorem zeroScalarG_deriv (a v : ℝ → ℝ) (K lam M t : ℝ)
+    (hS : K+2*lam*M ≠ 0) (hB : K+lam*(M+(a t)^2) ≠ 0)
+    (ha : HasDerivAt a (v t) t) :
+    HasDerivAt (fun x => zeroScalarG (a x) K lam M)
+      (zeroScalarGJet (a t) (v t) K lam M) t := by
+  unfold zeroScalarG zeroScalarGJet
+  have hn := ((hasDerivAt_const t K).add (((hasDerivAt_const t M).sub (ha.pow 2)).const_mul lam)).neg
+  have hd := ((hasDerivAt_const t K).add (((ha.pow 2).const_add M).const_mul lam)).const_mul (K+2*lam*M)
+  apply (hn.div hd (mul_ne_zero hS hB)).congr_deriv
+  change ((-(0+lam*(0-2*a t*v t)))*((K+2*lam*M)*(K+lam*(M+(a t)^2))) -
+    (-(K+lam*(M-(a t)^2)))*((K+2*lam*M)*(0+lam*(2*a t*v t))))/
+    ((K+2*lam*M)*(K+lam*(M+(a t)^2)))^2 = _
+  field_simp [hS,hB]
+  ring
+
+/-- The exact Wronskian of H and c+H times the new primitive is one. -/
+theorem zeroScalar_wronskian (a v C K lam M : ℝ) (ha : a≠0)
+    (hS : K+2*lam*M≠0) (hB : K+lam*(M+a^2)≠0)
+    (hC : C=M*(K+lam*M)) (hF : v^2=C-K*a^2-lam*a^4) :
+    (v/a)^2*zeroScalarG a K lam M-(1/(K+2*lam*M))*(-C/a^2-lam*a^2)=1 := by
+  unfold zeroScalarG
+  field_simp [ha,hS,hB]
+  ring_nf
+  rw [hF,hC]
+  ring
+
+/-- The second derivative identity is valid even at v=0 (a!=0). -/
+theorem zeroScalar_second_identity (a v C K lam M : ℝ) (ha : a≠0)
+    (hS : K+2*lam*M≠0) (hB : K+lam*(M+a^2)≠0)
+    (hC : C=M*(K+lam*M)) (hF : v^2=C-K*a^2-lam*a^4) :
+    2*(-C/a^2-lam*a^2)*zeroScalarG a K lam M+(v/a)*zeroScalarGJet a v K lam M =
+      scalarV C lam 0 a/(K+2*lam*M) := by
+  unfold zeroScalarG zeroScalarGJet scalarV
+  field_simp [ha,hS,hB]
+  ring_nf
+  rw [hF,hC]
+  ring
+
+/-- The second zero-energy solution, for any primitive of the regular integrand. -/
+theorem zeroScalar_second_solution (a v I : ℝ → ℝ) (C K lam M t : ℝ)
+    (ha0 : a t≠0) (hS : K+2*lam*M≠0) (hB : K+lam*(M+(a t)^2)≠0)
+    (hC : C=M*(K+lam*M)) (hF : (v t)^2=C-K*(a t)^2-lam*(a t)^4)
+    (ha : HasDerivAt a (v t) t) (hv : HasDerivAt v (-K*a t-2*lam*(a t)^3) t)
+    (hI : HasDerivAt I (zeroScalarG (a t) K lam M) t) :
+    let H := fun x => v x/a x
+    let J := fun x => -C/(a x)^2-lam*(a x)^2
+    let G := fun x => zeroScalarG (a x) K lam M
+    let u := fun x => 1/(K+2*lam*M)+H x*I x
+    let w := fun x => J x*I x+H x*G x
+    HasDerivAt u (w t) t ∧ HasDerivAt w (scalarV C lam 0 (a t)*u t) t := by
+  dsimp only
+  have h := scalar_zero_mode a v C K lam t ha0 hF ha hv
+  have hg := zeroScalarG_deriv a v K lam M t hS hB ha
+  constructor
+  · exact ((h.1.mul hI).const_add (1/(K+2*lam*M)))
+  · apply ((h.2.mul hI).add (h.1.mul hg)).congr_deriv
+    have hh := zeroScalar_second_identity (a t) (v t) C K lam M ha0 hS hB hC hF
+    calc
+      _ = scalarV C lam 0 (a t)*(v t/a t)*I t +
+        (2*(-C/(a t)^2-lam*(a t)^2)*zeroScalarG (a t) K lam M+
+        (v t/a t)*zeroScalarGJet (a t) (v t) K lam M) := by ring
+      _ = _ := by rw [hh]; ring
+
+/-- The primitive's derivative is strictly negative for K>=0 and a²<M. -/
+theorem zeroScalarG_negative (a K lam M : ℝ) (hK : 0≤K) (hl : 0<lam)
+    (hM : 0<M) (ha : a^2<M) : zeroScalarG a K lam M<0 := by
+  unfold zeroScalarG
+  have hn : 0<K+lam*(M-a^2) := by nlinarith [mul_pos hl (sub_pos.mpr ha)]
+  have hS : 0<K+2*lam*M := by nlinarith [mul_pos hl hM]
+  have hB : 0<K+lam*(M+a^2) := by nlinarith [mul_pos hl (by linarith [sq_nonneg a] : 0<M+a^2)]
+  exact div_neg_of_neg_of_pos (neg_lt_zero.mpr hn) (mul_pos hS hB)
+
+/-! Tensor gap: a direct Wronskian comparison avoids complex elliptic functions.
+The following formal results cover the differential identity and the transfer
+matrix sign implication. The interval comparison and reflection-to-flow proof
+are in the analytic notes and are not implied by these separate lemmas. -/
+
+/-- Actual comparison identity for two tensor solutions at spectral values T,U. -/
+theorem tensor_comparison_wronskian (a y w z r : ℝ → ℝ) (lam T U t : ℝ)
+    (hy : HasDerivAt y (w t) t) (hw : HasDerivAt w (tensorV (a t) lam T*y t) t)
+    (hz : HasDerivAt z (r t) t) (hr : HasDerivAt r (tensorV (a t) lam U*z t) t) :
+    HasDerivAt (fun x => w x*z x-y x*r x) ((U-T)*y t*z t) t := by
+  apply ((hw.mul hz).sub (hy.mul hr)).congr_deriv
+  unfold tensorV
+  ring
+
+/-- The lower tensor band-edge solution is a itself. -/
+theorem tensor_lower_edge_solution (a v : ℝ → ℝ) (K lam t : ℝ)
+    (ha : HasDerivAt a (v t) t)
+    (hv : HasDerivAt v (-K*a t-2*lam*(a t)^3) t) :
+    HasDerivAt a (v t) t ∧ HasDerivAt v (tensorV (a t) lam K*a t) t := by
+  exact ⟨ha,hv.congr_deriv (by unfold tensorV; ring)⟩
+
+/-- Factorisation used to construct the upper-edge solution. -/
+theorem tensor_turning_factor (a v C K lam M : ℝ)
+    (hC : C=M*(K+lam*M)) (hF : v^2=C-K*a^2-lam*a^4) :
+    v^2=(M-a^2)*(K+lam*(M+a^2)) := by rw [hF,hC]; ring
+
+/-- Upper-edge solution on the open quarter-cycle, where the square root
+    is nonzero. Its endpoint derivative is obtained separately by extension. -/
+theorem tensor_upper_edge_jet (a v : ℝ → ℝ) (C K lam M t : ℝ)
+    (hM : 0<M-(a t)^2) (hC : C=M*(K+lam*M))
+    (hF : (v t)^2=C-K*(a t)^2-lam*(a t)^4)
+    (ha : HasDerivAt a (v t) t) (hv : HasDerivAt v (-K*a t-2*lam*(a t)^3) t) :
+    let z := fun x => Real.sqrt (M-(a x)^2)
+    let r := fun x => -(a x*v x)/z x
+    HasDerivAt z (r t) t ∧ HasDerivAt r (tensorV (a t) lam (K+lam*M)*z t) t := by
+  dsimp only
+  have hz0 : Real.sqrt (M-(a t)^2)≠0 := ne_of_gt (Real.sqrt_pos.2 hM)
+  have hzs : (Real.sqrt (M-(a t)^2))^2=M-(a t)^2 := Real.sq_sqrt hM.le
+  have hd := (hasDerivAt_const t M).sub (ha.pow 2)
+  have hz : HasDerivAt (fun x => Real.sqrt (M-(a x)^2)) (-(a t*v t)/Real.sqrt (M-(a t)^2)) t := by
+    apply (hd.sqrt (ne_of_gt hM)).congr_deriv
+    field_simp [hz0]
+    ring
+  constructor
+  · exact hz
+  · apply (((ha.mul hv).neg).div hz hz0).congr_deriv
+    have hfac := tensor_turning_factor (a t) (v t) C K lam M hC hF
+    generalize hR : Real.sqrt (M-(a t)^2)=R at hzs hz0 ⊢
+    have hM' : M=R^2+(a t)^2 := by linarith
+    rw [hM'] at hfac ⊢
+    unfold tensorV
+    field_simp [hz0]
+    ring_nf
+    rw [hfac]
+    ring
+
+/-- Reflection through a turning point gives this full-period transfer
+    matrix when the quarter-cycle transfer has determinant one. -/
+noncomputable def tensorReflectedTransfer (c s cp sp : ℝ) : Matrix (Fin 2) (Fin 2) ℝ :=
+  !![c*sp+s*cp,2*s*sp;2*c*cp,c*sp+s*cp]
+
+/-- The sign of the two comparison data implies a strictly hyperbolic trace. -/
+theorem tensor_reflected_trace_gap (c s cp sp : ℝ) (hdet : c*sp-s*cp=1)
+    (hc : 0<c) (hsp : sp<0) :
+    Matrix.trace (tensorReflectedTransfer c s cp sp)< -2 := by
+  have hp : c*sp<0 := mul_neg_of_pos_of_neg hc hsp
+  simp [tensorReflectedTransfer,Matrix.trace,Fin.sum_univ_two]
+  linarith
+
+/-- At the upper edge the reflected transfer has trace -2 and a nonzero
+    off-diagonal term if the comparison derivative does not vanish. -/
+theorem tensor_upper_edge_jordan (c s cp sp : ℝ) (hdet : c*sp-s*cp=1)
+    (hc : c=0) (hs : s≠0) (hsp : sp≠0) :
+    Matrix.trace (tensorReflectedTransfer c s cp sp) = -2 ∧
+    tensorReflectedTransfer c s cp sp 0 1 ≠ 0 := by
+  constructor
+  · simp [tensorReflectedTransfer,Matrix.trace,Fin.sum_univ_two,hc] at *
+    linarith
+  · simpa [tensorReflectedTransfer] using mul_ne_zero (mul_ne_zero (by norm_num : (2:ℝ)≠0) hs) hsp
+
+end LemScalar
+
+#print axioms LemScalar.zeroScalar_denominators
+#print axioms LemScalar.zeroScalarG_deriv
+#print axioms LemScalar.zeroScalar_wronskian
+#print axioms LemScalar.zeroScalar_second_identity
+#print axioms LemScalar.zeroScalar_second_solution
+#print axioms LemScalar.zeroScalarG_negative
+#print axioms LemScalar.tensor_comparison_wronskian
+#print axioms LemScalar.tensor_lower_edge_solution
+#print axioms LemScalar.tensor_turning_factor
+#print axioms LemScalar.tensor_upper_edge_jet
+#print axioms LemScalar.tensor_reflected_trace_gap
+#print axioms LemScalar.tensor_upper_edge_jordan
+namespace LemScalar
+
+/-! A conserved quadratic form without division by D, valid at all energies.
+Its determinant is the scalar spectral polynomial N. -/
+noncomputable def allEnergyL (a v C K lam E : ℝ) : ℝ :=
+  a*v*((E-K)*(E-K-lam*a^2)/C+2*lam)
+noncomputable def allEnergyLJet (a v C K lam E : ℝ) : ℝ :=
+  (v^2+a*(-K*a-2*lam*a^3))*((E-K)*(E-K-lam*a^2)/C+2*lam)
+    +a*v*(-2*(E-K)*lam*a*v/C)
+noncomputable def allEnergyQ0 (C K lam E : ℝ) : ℝ := E*(4*lam+(E-K)^2/C)
+noncomputable def allEnergyQ1 (C K lam E : ℝ) : ℝ :=
+  4*lam^2-4*K*(E-K)*lam/C-K*(E-K)^3/C^2
+noncomputable def allEnergyQ2 (C K lam E : ℝ) : ℝ :=
+  -4*(E-K)*lam^2/C+lam*(E-K)^2*(K-(E-K))/C^2
+noncomputable def allEnergyQ3 (C K lam E : ℝ) : ℝ := (E-K)^2*lam^2/C^2
+noncomputable def allEnergyQ (a C K lam E : ℝ) : ℝ :=
+  allEnergyQ0 C K lam E + a^2*allEnergyQ1 C K lam E +
+    a^4*allEnergyQ2 C K lam E + a^6*allEnergyQ3 C K lam E
+noncomputable def allEnergyQJet (a v C K lam E : ℝ) : ℝ :=
+  2*a*v*allEnergyQ1 C K lam E + 4*a^3*v*allEnergyQ2 C K lam E +
+    6*a^5*v*allEnergyQ3 C K lam E
+
+set_option maxHeartbeats 4000000 in
+/-- The determinant is exactly N, with no restriction on the sign of D or E. -/
+theorem allEnergy_form_det (a v C K lam E : ℝ) (hC : C≠0)
+    (hF : v^2=C-K*a^2-lam*a^4) :
+    ampSq a v E*allEnergyQ a C K lam E-(allEnergyL a v C K lam E)^2=phaseSq C K lam E := by
+  have hc : C=v^2+K*a^2+lam*a^4 := by linarith
+  unfold ampSq allEnergyQ allEnergyQ0 allEnergyQ1 allEnergyQ2 allEnergyQ3 allEnergyL phaseSq
+  field_simp [hC]
+  rw [hc]
+  ring
+
+set_option maxHeartbeats 4000000 in
+/-- All coefficient equations for conservation of the nonsingular quadratic form. -/
+theorem allEnergy_form_identities (a v C K lam E : ℝ) (hC : C≠0)
+    (hF : v^2=C-K*a^2-lam*a^4) :
+    let D := ampSq a v E
+    let d := ampJet a v E K lam
+    let f := allEnergyF a v C K E
+    let B := allEnergyB a v C K lam E
+    let L := allEnergyL a v C K lam E
+    let Q := allEnergyQ a C K lam E
+    d-2*f*D+2*a^2*L=0 ∧
+    allEnergyLJet a v C K lam E+a^2*Q-B*D=0 ∧
+    allEnergyQJet a v C K lam E+2*f*Q-2*B*L=0 := by
+  dsimp only
+  have hc : C=v^2+K*a^2+lam*a^4 := by linarith
+  constructor
+  · unfold ampSq ampJet allEnergyF allEnergyL
+    field_simp [hC]
+    rw [hc]
+    ring
+  constructor
+  · unfold allEnergyLJet allEnergyQ allEnergyQ0 allEnergyQ1 allEnergyQ2 allEnergyQ3 allEnergyB ampSq
+    field_simp [hC]
+    rw [hc]
+    ring
+  · unfold allEnergyQJet allEnergyQ allEnergyQ0 allEnergyQ1 allEnergyQ2 allEnergyQ3 allEnergyF allEnergyB allEnergyL
+    field_simp [hC]
+    rw [hc]
+    ring
+
+/-- Actual derivative of the off-diagonal coefficient. -/
+theorem allEnergyL_deriv (a v : ℝ → ℝ) (C K lam E t : ℝ)
+    (ha : HasDerivAt a (v t) t) (hv : HasDerivAt v (-K*a t-2*lam*(a t)^3) t) :
+    HasDerivAt (fun x => allEnergyL (a x) (v x) C K lam E)
+      (allEnergyLJet (a t) (v t) C K lam E) t := by
+  unfold allEnergyL allEnergyLJet
+  have h := (((hasDerivAt_const t (E-K)).sub ((ha.pow 2).const_mul lam)).const_mul (E-K)).div_const C
+  apply ((ha.mul hv).mul (h.add_const (2*lam))).congr_deriv
+  ring
+
+/-- Actual derivative of the diagonal coefficient. -/
+theorem allEnergyQ_deriv (a v : ℝ → ℝ) (C K lam E t : ℝ)
+    (ha : HasDerivAt a (v t) t) :
+    HasDerivAt (fun x => allEnergyQ (a x) C K lam E)
+      (allEnergyQJet (a t) (v t) C K lam E) t := by
+  unfold allEnergyQ allEnergyQJet
+  have hh := ((((ha.pow 2).mul_const (allEnergyQ1 C K lam E)).const_add (allEnergyQ0 C K lam E)).add
+    ((ha.pow 4).mul_const (allEnergyQ2 C K lam E))).add
+      ((ha.pow 6).mul_const (allEnergyQ3 C K lam E))
+  exact hh.congr_deriv (by ring)
+
+noncomputable def allEnergyInvariant (a v C K lam E q r : ℝ) : ℝ :=
+  ampSq a v E*r^2+2*allEnergyL a v C K lam E*q*r+allEnergyQ a C K lam E*q^2
+
+/-- Actual derivative of the global quadratic form; no division by D. -/
+theorem allEnergyInvariant_deriv (a v q r : ℝ → ℝ) (C K lam E t : ℝ)
+    (hC : C≠0) (hF : (v t)^2=C-K*(a t)^2-lam*(a t)^4)
+    (ha : HasDerivAt a (v t) t) (hv : HasDerivAt v (-K*a t-2*lam*(a t)^3) t)
+    (hq : HasDerivAt q (allEnergyF (a t) (v t) C K E*q t+(a t)^2*r t) t)
+    (hr : HasDerivAt r (-allEnergyB (a t) (v t) C K lam E*q t-allEnergyF (a t) (v t) C K E*r t) t) :
+    HasDerivAt (fun x => allEnergyInvariant (a x) (v x) C K lam E (q x) (r x)) 0 t := by
+  unfold allEnergyInvariant
+  have hd := ampSq_deriv a v E K lam t ha hv
+  have hL := allEnergyL_deriv a v C K lam E t ha hv
+  have hQ := allEnergyQ_deriv a v C K lam E t ha
+  apply (((hd.mul (hr.pow 2)).add (((hL.const_mul 2).mul hq).mul hr)).add (hQ.mul (hq.pow 2))).congr_deriv
+  change ampJet (a t) (v t) E K lam*(r t)^2 +
+    ampSq (a t) (v t) E*(2*r t*(-allEnergyB (a t) (v t) C K lam E*q t-allEnergyF (a t) (v t) C K E*r t)) +
+    ((2*allEnergyLJet (a t) (v t) C K lam E*q t+2*allEnergyL (a t) (v t) C K lam E*(allEnergyF (a t) (v t) C K E*q t+(a t)^2*r t))*r t +
+    2*allEnergyL (a t) (v t) C K lam E*q t*(-allEnergyB (a t) (v t) C K lam E*q t-allEnergyF (a t) (v t) C K E*r t)) +
+    (allEnergyQJet (a t) (v t) C K lam E*(q t)^2 + allEnergyQ (a t) C K lam E*(2*q t*(allEnergyF (a t) (v t) C K E*q t+(a t)^2*r t))) = 0
+  have h := allEnergy_form_identities (a t) (v t) C K lam E hC hF
+  dsimp only at h
+  linear_combination (r t)^2*h.1+2*q t*r t*h.2.1+(q t)^2*h.2.2
+
+/-- Global conservation, including turning points and zeros of the scale factor. -/
+theorem allEnergyInvariant_constant (a v q r : ℝ → ℝ) (C K lam E s t : ℝ)
+    (hC : C≠0) (hF : ∀ x, (v x)^2=C-K*(a x)^2-lam*(a x)^4)
+    (ha : ∀ x, HasDerivAt a (v x) x) (hv : ∀ x, HasDerivAt v (-K*a x-2*lam*(a x)^3) x)
+    (hq : ∀ x, HasDerivAt q (allEnergyF (a x) (v x) C K E*q x+(a x)^2*r x) x)
+    (hr : ∀ x, HasDerivAt r (-allEnergyB (a x) (v x) C K lam E*q x-allEnergyF (a x) (v x) C K E*r x) x) :
+    allEnergyInvariant (a s) (v s) C K lam E (q s) (r s)=
+    allEnergyInvariant (a t) (v t) C K lam E (q t) (r t) := by
+  have h (x : ℝ) := allEnergyInvariant_deriv a v q r C K lam E x hC (hF x) (ha x) (hv x) (hq x) (hr x)
+  exact is_const_of_deriv_eq_zero (fun x => (h x).differentiableAt) (fun x => (h x).deriv) s t
+
+/-- At a zero the form is diagonal with entries N/C and C. -/
+theorem allEnergyInvariant_at_zero (v C K lam E q r : ℝ) (hC : C≠0) (hv : v^2=C) :
+    allEnergyInvariant 0 v C K lam E q r=C*r^2+phaseSq C K lam E/C*q^2 := by
+  unfold allEnergyInvariant ampSq allEnergyL allEnergyQ allEnergyQ0 phaseSq
+  rw [hv]
+  simp
+  field_simp [hC]
+  ring
+
+/-- Negative E has a strictly negative scalar spectral determinant. -/
+theorem scalar_negative_discriminant (C K lam E : ℝ) (hC : 0<C) (hl : 0<lam) (hE : E<0) :
+    phaseSq C K lam E<0 := by
+  unfold phaseSq
+  exact mul_neg_of_neg_of_pos hE (by nlinarith [sq_nonneg (E-K),mul_pos hC hl])
+
+/-- Algebra of an orientation-preserving Lorentz matrix. Trace magnitude
+    cannot be below two, and a repeated eigenvalue gives a scalar matrix. -/
+theorem negative_minkowski_trace (a b c d : ℝ) (h1 : a^2-c^2=1)
+    (h2 : d^2-b^2=1) (hdet : a*d-b*c=1) :
+    a=d ∧ b=c ∧ 4≤(a+d)^2 ∧ ((a+d)^2=4 → b=0 ∧ c=0) := by
+  have hcross2 : (a*b-c*d)^2=0 := by
+    calc
+      (a*b-c*d)^2=(a*d-b*c)^2-(a^2-c^2)*(d^2-b^2) := by ring
+      _=0 := by rw [hdet,h1,h2]; norm_num
+  have hcross : a*b-c*d=0 := sq_eq_zero_iff.mp hcross2
+  have had : a=d := by linear_combination d*h1-c*hcross-a*hdet
+  have hbc : b=c := by linear_combination -b*h1+a*hcross+c*hdet
+  have ht : 4≤(a+d)^2 := by rw [← had]; nlinarith [sq_nonneg c]
+  refine ⟨had,hbc,ht,?_⟩
+  intro hh
+  rw [← had] at hh
+  have hc2 : c^2=0 := by nlinarith
+  have hc := sq_eq_zero_iff.mp hc2
+  exact ⟨hbc.trans hc,hc⟩
+
+end LemScalar
+
+#print axioms LemScalar.allEnergy_form_det
+#print axioms LemScalar.allEnergy_form_identities
+#print axioms LemScalar.allEnergyL_deriv
+#print axioms LemScalar.allEnergyQ_deriv
+#print axioms LemScalar.allEnergyInvariant_deriv
+#print axioms LemScalar.allEnergyInvariant_constant
+#print axioms LemScalar.allEnergyInvariant_at_zero
+#print axioms LemScalar.scalar_negative_discriminant
+#print axioms LemScalar.negative_minkowski_trace
+namespace LemScalar
+open MeasureTheory
+
+noncomputable def zeroScalarPrimitive (a : ℝ → ℝ) (K lam M t : ℝ) : ℝ :=
+  ∫ x in (0:ℝ)..t, zeroScalarG (a x) K lam M
+
+/-- Construction of the primitive required by the homogeneous-mode solution. -/
+theorem zeroScalarPrimitive_deriv (a v : ℝ → ℝ) (C K lam M t : ℝ)
+    (hC : 0<C) (hl : 0<lam) (hM : 0<M) (hF : C=M*(K+lam*M))
+    (ha : ∀ x, HasDerivAt a (v x) x) :
+    HasDerivAt (zeroScalarPrimitive a K lam M) (zeroScalarG (a t) K lam M) t := by
+  have hc : Continuous (fun x => zeroScalarG (a x) K lam M) :=
+    continuous_iff_continuousAt.2 (fun x =>
+      let h := zeroScalar_denominators (a x) C K lam M hC hl hM hF
+      (zeroScalarG_deriv a v K lam M x (ne_of_gt h.1) (ne_of_gt h.2) (ha x)).continuousAt)
+  exact (intervalIntegral.integral_hasStrictDerivAt_right
+    (hc.intervalIntegrable (μ := volume) 0 t) (hc.stronglyMeasurableAtFilter _ _) hc.continuousAt).hasDerivAt
+
+/-- The homogeneous-mode primitive acquires an exact additive period. -/
+theorem zeroScalarPrimitive_period (a v : ℝ → ℝ) (C K lam M L t : ℝ)
+    (hC : 0<C) (hl : 0<lam) (hM : 0<M) (hF : C=M*(K+lam*M))
+    (ha : ∀ x, HasDerivAt a (v x) x) (hap : ∀ x, a (x+L) = -a x) :
+    zeroScalarPrimitive a K lam M (t+L)=zeroScalarPrimitive a K lam M t+zeroScalarPrimitive a K lam M L := by
+  let I := zeroScalarPrimitive a K lam M
+  have hi (x : ℝ) := zeroScalarPrimitive_deriv a v C K lam M x hC hl hM hF ha
+  have hd (x : ℝ) : HasDerivAt (fun y => I (y+L)-I y) 0 x := by
+    have hh := ((hi (x+L)).comp x ((hasDerivAt_id x).add_const L)).sub (hi x)
+    apply hh.congr_deriv
+    simp [zeroScalarG,hap x]
+  have hc := is_const_of_deriv_eq_zero (fun x => (hd x).differentiableAt) (fun x => (hd x).deriv) t 0
+  have h0 : I 0=0 := by simp [I,zeroScalarPrimitive]
+  change I (t+L)=I t+I L
+  change I (t+L)-I t=I (0+L)-I 0 at hc
+  rw [zero_add,h0,sub_zero] at hc
+  linarith
+
+/-- The two homogeneous scalar solutions have a triangular period update.
+    The secular coefficient is the actual integral, not a stipulated multiplier. -/
+theorem zeroScalar_basis_period (a v : ℝ → ℝ) (C K lam M L t : ℝ)
+    (hC : 0<C) (hl : 0<lam) (hM : 0<M) (hF : C=M*(K+lam*M))
+    (ha : ∀ x, HasDerivAt a (v x) x) (hap : ∀ x, a (x+L) = -a x) :
+    let I := zeroScalarPrimitive a K lam M
+    let u1 := fun x => v x/a x
+    let u2 := fun x => 1/(K+2*lam*M)+u1 x*I x
+    u1 (t+L)=u1 t ∧ u2 (t+L)=u2 t+I L*u1 t := by
+  dsimp only
+  have hvp := background_velocity_flip a v L t ha hap
+  rw [hvp,hap t,zeroScalarPrimitive_period a v C K lam M L t hC hl hM hF ha hap]
+  simp only [neg_div_neg_eq]
+  constructor
+  · rfl
+  · ring
+
+end LemScalar
+
+#print axioms LemScalar.zeroScalarPrimitive_deriv
+#print axioms LemScalar.zeroScalarPrimitive_period
+#print axioms LemScalar.zeroScalar_basis_period
