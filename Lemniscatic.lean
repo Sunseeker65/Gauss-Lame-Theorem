@@ -7189,9 +7189,7 @@ theorem h14_meromorphic_identity (f g : ℂ → ℂ)
     by_contra hn
     have hm : MeromorphicAt F 0 := (hf 0).sub (hg 0)
     have hne : ∀ᶠ w in 𝓝[≠] (0:ℂ), F w ≠ 0 := by
-      first
-      | exact (meromorphicOrderAt_ne_top_iff_eventually_ne_zero hm).1 hn
-      | exact?
+      exact (meromorphicOrderAt_ne_top_iff_eventually_ne_zero hm).1 hn
     have hmem : ∀ᶠ z : ℂ in 𝓝 0, z ∈ ({0}:Set ℂ)ᶜ → F z ≠ 0 :=
       eventually_nhdsWithin_iff.1 hne
     obtain ⟨r,hrp,hball⟩ := Metric.mem_nhds_iff.1 hmem
