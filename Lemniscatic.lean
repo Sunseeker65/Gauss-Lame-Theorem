@@ -6738,3 +6738,160 @@ end LemScalar
 #print axioms LemScalar.h4_imag_antiperiod
 #print axioms LemScalar.h4_square_real_period
 #print axioms LemScalar.h4_square_imag_period
+
+namespace LemScalar
+open Complex Filter Topology
+
+theorem h7_R_derivative {C K lam : ℝ} (b : RadiationCycle C K lam) (d : RadiationCycle C (-K) lam) (z : ℂ)
+    (hn : h4S b d z≠0) :
+    let p := b.a z.re; let v := b.v z.re; let q := d.a z.im; let w := d.v z.im
+    let S := h4S b d z; let c := Real.sqrt C
+    HasDerivAt (h4R b d)
+      (((((v*w*(c*S)-p*w*(c*(2*p*v)))/(c*S)^2 : ℝ) : ℂ)) +
+        I * (((-(q*(-K*p-2*lam*p^3))*(c*S)-(-(q*v))*(c*(2*p*v)))/(c*S)^2 : ℝ) : ℂ)) z := by
+  dsimp only
+  let p := b.a z.re
+  let v := b.v z.re
+  let q := d.a z.im
+  let w := d.v z.im
+  let S := h4S b d z
+  let c := Real.sqrt C
+  have hp := h4_jet_re b.a z v (b.da z.re)
+  have hv := h4_jet_re b.v z (-K*p-2*lam*p^3) (b.dv z.re)
+  have hq := h4_jet_im d.a z w (d.da z.im)
+  have hw := h4_jet_im d.v z (K*q-2*lam*q^3) (by simpa only [neg_neg] using d.dv z.im)
+  have hS : H4Jet (h4S b d) z (2*p*v) (2*q*w) := by
+    simpa [h4S,p,q,v,w] using h4_jet_add (h4_jet_sq hp) (h4_jet_sq hq)
+  have hDen := h4_jet_scale hS c
+  have hU : H4Jet (fun x => b.a x.re*d.v x.im) z (v*w) (p*(K*q-2*lam*q^3)) := by
+    simpa [p,v,q,w] using h4_jet_mul hp hw
+  have hJ : H4Jet (fun x => -(d.a x.im*b.v x.re)) z (-(q*(-K*p-2*lam*p^3))) (-(w*v)) := by
+    simpa [p,v,q,w] using h4_jet_scale (h4_jet_mul hq hv) (-1)
+  have hc0 : c≠0 := ne_of_gt (Real.sqrt_pos.2 b.C_pos)
+  have hdn : c*h4S b d z≠0 := mul_ne_zero hc0 hn
+  have hx := h4_jet_div hU hDen hdn
+  have hy := h4_jet_div hJ hDen hdn
+  change H4Jet (h4RRe b d) z _ _ at hx
+  change H4Jet (h4RIm b d) z _ _ at hy
+  have hc := h4_R_CR p q v w C K lam (b.friedmann z.re) (by simpa only [neg_mul,sub_neg_eq_add] using d.friedmann z.im)
+  have hcr1 : (v*w*(c*S)-p*w*(c*(2*p*v)))/(c*S)^2=
+      (-(w*v)*(c*S)-(-(q*v))*(c*(2*q*w)))/(c*S)^2 := by
+    dsimp [S,h4S,p,q]
+    ring
+  have hcr2 : (p*(K*q-2*lam*q^3)*(c*S)-p*w*(c*(2*q*w)))/(c*S)^2=
+      -((-(q*(-K*p-2*lam*p^3))*(c*S)-(-(q*v))*(c*(2*p*v)))/(c*S)^2) := by
+    have h := hc.2
+    change p*(K*q-2*lam*q^3)*S-p*w*(2*q*w)=
+      -(-q*(-K*p-2*lam*p^3)*S+q*v*(2*p*v)) at h
+    calc
+      _ = c*(p*(K*q-2*lam*q^3)*S-p*w*(2*q*w))/(c*S)^2 := by ring
+      _ = c*(-(-q*(-K*p-2*lam*p^3)*S+q*v*(2*p*v)))/(c*S)^2 := by rw [h]
+      _ = _ := by ring
+  exact h4_jet_holomorphic hx hy hcr1 hcr2
+
+
+/-- At a simultaneous turning point the reciprocal chart has a simple zero. -/
+theorem h7_pole_simple {C K lam : ℝ} (b : RadiationCycle C K lam)
+    (d : RadiationCycle C (-K) lam) (z : ℂ) (hd : h4D b d z = 0) :
+    h4R b d z = 0 ∧ AnalyticAt ℂ (h4R b d) z ∧ deriv (h4R b d) z ≠ 0 := by
+  have hs := (h4_rectangle_cover b d z).resolve_left (fun h => h hd)
+  have hv := (h4_rectangle_denominator b d z).2.mp hd
+  have hp := (h4_turning_condition b z.re).2.mp hv.1
+  have hq := (h4_turning_condition d z.im).2.mp hv.2
+  have hp0 : b.a z.re ≠ 0 := by intro h; rw [h] at hp; nlinarith [b.M_pos]
+  have hq0 : d.a z.im ≠ 0 := by intro h; rw [h] at hq; nlinarith [d.M_pos]
+  have hh : 0 < K+2*lam*b.M := by
+    have hK := (h4_complementary_amplitudes b d).1
+    nlinarith [mul_pos b.lam_pos b.M_pos,mul_pos b.lam_pos d.M_pos]
+  have ha : -K*b.a z.re-2*lam*(b.a z.re)^3 ≠ 0 := by
+    have he : -K*b.a z.re-2*lam*(b.a z.re)^3 = -(b.a z.re)*(K+2*lam*b.M) := by
+      linear_combination (-2*lam*b.a z.re)*hp
+    rw [he]
+    exact mul_ne_zero (neg_ne_zero.mpr hp0) (ne_of_gt hh)
+  refine ⟨by simp [h4R,h4RRe,h4RIm,hv.1,hv.2],h4_R_analytic b d z hs,?_⟩
+  have h := (h7_R_derivative b d z hs).deriv
+  rw [h]
+  simp only [hv.1,hv.2,zero_mul,mul_zero,sub_zero,neg_zero,zero_div,Complex.ofReal_zero,zero_add]
+  have hc : Real.sqrt C ≠ 0 := ne_of_gt (Real.sqrt_pos.2 b.C_pos)
+  have hn : -(d.a z.im * (-K*b.a z.re-2*lam*(b.a z.re)^3)) * (Real.sqrt C*h4S b d z) / (Real.sqrt C*h4S b d z)^2 ≠ 0 :=
+    div_ne_zero (mul_ne_zero (neg_ne_zero.mpr (mul_ne_zero hq0 ha)) (mul_ne_zero hc hs)) (pow_ne_zero _ (mul_ne_zero hc hs))
+  exact mul_ne_zero Complex.I_ne_zero (by exact_mod_cast hn)
+
+/-- An actual local pole factor, rather than just the zero of a denominator. -/
+theorem h7_pole_factor {C K lam : ℝ} (b : RadiationCycle C K lam)
+    (d : RadiationCycle C (-K) lam) (z : ℂ) (hd : h4D b d z = 0) :
+    ∃ B : ℂ → ℂ, AnalyticAt ℂ B 0 ∧ B 0 ≠ 0 ∧
+      ∀ w : ℂ, h4A b d (w+z) = (w*B w)⁻¹ := by
+  obtain ⟨hz,han,hne⟩ := h7_pole_simple b d z hd
+  let f : ℂ → ℂ := fun w => h4R b d (w+z)
+  have hf : AnalyticAt ℂ f 0 := by
+    have ht : AnalyticAt ℂ (fun w : ℂ => w+z) 0 := by fun_prop
+    have ha : AnalyticAt ℂ (h4R b d) ((0:ℂ)+z) := by simpa only [zero_add] using han
+    exact ha.comp ht
+  have h0 : f 0 = 0 := by simpa [f] using hz
+  obtain ⟨B,hB,hB0,hfac⟩ := h1_analytic_factor f hf h0
+  have hder : deriv f 0 = deriv (h4R b d) z := by
+    have hh := (han.differentiableAt.hasDerivAt).comp (0:ℂ) ((hasDerivAt_id (0:ℂ)).add_const z)
+    simpa [f] using hh.deriv
+  refine ⟨B,hB,by rw [hB0,hder]; exact hne,?_⟩
+  intro w
+  rw [h4_chart_reciprocal]
+  exact congrArg Inv.inv (hfac w)
+
+/-- Both primitive lattice generators and all integer combinations are periods. -/
+theorem h7_square_lattice_period {C K lam : ℝ} (b : RadiationCycle C K lam)
+    (d : RadiationCycle C (-K) lam) (m n : ℤ) :
+    Function.Periodic (fun z => (h4A b d z)^2) ((m:ℂ)*(b.L:ℂ)+(n:ℂ)*(I*(d.L:ℂ))) := by
+  have hm := (h4_square_real_period b d).int_mul m
+  have hn := (h4_square_imag_period b d).int_mul n
+  intro z
+  have hm' := hm z
+  have hn' := hn (z+(m:ℂ)*(b.L:ℂ))
+  simp only [zsmul_eq_mul] at hm' hn'
+  rw [← add_assoc,hn',hm']
+
+/-- Every translation preserving the actual pole set belongs to the rectangle lattice. -/
+theorem h7_pole_preserving_period {C K lam : ℝ} (b : RadiationCycle C K lam)
+    (d : RadiationCycle C (-K) lam) (t : ℂ)
+    (h : ∀ z, h4D b d z = 0 → h4D b d (z+t) = 0) :
+    ∃ m n : ℤ, t.re=(m:ℝ)*b.L ∧ t.im=(n:ℝ)*d.L := by
+  let z : ℂ := (b.L/2:ℝ)+I*(d.L/2:ℝ)
+  have hr : z.re = b.L/2 := by simp [z,Complex.add_re,Complex.mul_re]
+  have hi : z.im = d.L/2 := by simp [z,Complex.add_im,Complex.mul_im]
+  have hz : h4D b d z = 0 := (h4_pole_grid b d z).2 ⟨0,0,by simpa using hr,by simpa using hi⟩
+  obtain ⟨m,n,hm,hn⟩ := (h4_pole_grid b d (z+t)).1 (h z hz)
+  rw [Complex.add_re,hr] at hm
+  rw [Complex.add_im,hi] at hn
+  exact ⟨m,n,by linarith,by linarith⟩
+
+
+/-- The diagonal shift denominator factors into the reciprocal chart denominator. -/
+theorem h7_diagonal_denominator (C lam M N p q : ℝ) :
+    C*(lam*(N+p^2))*(lam*(M+q^2))-C*lam^2*(M-p^2)*(N-q^2) =
+      C*lam^2*(M+N)*(p^2+q^2) := by ring
+
+/-- Gaussian scaling takes the square-lattice cubic to the rotated cubic. -/
+theorem h7_gaussian_cubic (g x y : ℂ) (h : y^2=4*x^3-g*x) :
+    ((1-Complex.I)^3*y)^2 = 4*((1-Complex.I)^2*x)^3-(-4*g)*((1-Complex.I)^2*x) := by
+  have hI : (Complex.I:ℂ)^2 = -1 := Complex.I_sq
+  calc
+    _ = (1-Complex.I)^6*y^2 := by ring
+    _ = (1-Complex.I)^6*(4*x^3-g*x) := by rw [h]
+    _ = _ := by
+      have h4 : (1-Complex.I:ℂ)^4 = -4 := by
+        calc (1-Complex.I:ℂ)^4 = ((1-Complex.I)^2)^2 := by ring
+             _ = (-2*Complex.I)^2 := by rw [show (1-Complex.I:ℂ)^2 = -2*Complex.I by linear_combination hI]
+             _ = -4 := by linear_combination 4*hI
+      calc
+        _ = 4*((1-Complex.I)^2*x)^3 - (1-Complex.I)^2*((1-Complex.I)^4)*g*x := by ring
+        _ = _ := by rw [h4]; ring
+
+end LemScalar
+
+#print axioms LemScalar.h7_R_derivative
+#print axioms LemScalar.h7_pole_simple
+#print axioms LemScalar.h7_pole_factor
+#print axioms LemScalar.h7_square_lattice_period
+#print axioms LemScalar.h7_pole_preserving_period
+#print axioms LemScalar.h7_diagonal_denominator
+#print axioms LemScalar.h7_gaussian_cubic
