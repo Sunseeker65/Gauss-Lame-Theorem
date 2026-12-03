@@ -8,6 +8,15 @@ jobs:
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
+      - name: Verify FG5 source identity
+        shell: bash
+        run: |
+          set -euo pipefail
+          printf 'Commit: %s\nVersion: FG5\n' "$GITHUB_SHA"
+          sha256sum Lemniscatic.lean
+          printf '%s  %s\n' '58a57e0f70655cfba54ae2bd2668ec3882cb3c1c9fd1b9741a783d9c49af052a' 'Lemniscatic.lean' | sha256sum -c -
+          head -n 1 Lemniscatic.lean
+          test "$(grep -c '^#print axioms LemScalar\.' Lemniscatic.lean)" -eq 225
       - name: Initialize Lake manifest
         run: |
           curl -sSf https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh | sh -s -- -y --default-toolchain none
@@ -25,7 +34,8 @@ jobs:
         run: |
           set -o pipefail
           export FHT_LOG="lemniscatic-verification-${GITHUB_SHA:0:7}.log"
-          printf 'Commit: %s\nExpected theorem reports: 225\n' "$GITHUB_SHA" > "$FHT_LOG"
+          printf 'Commit: %s\nVersion: FG5\nExpected theorem reports: 225\n' "$GITHUB_SHA" > "$FHT_LOG"
+          sha256sum Lemniscatic.lean >> "$FHT_LOG"
           lake env lean Lemniscatic.lean 2>&1 | tee -a "$FHT_LOG"
           python3 - <<'PY'
           import os, re
