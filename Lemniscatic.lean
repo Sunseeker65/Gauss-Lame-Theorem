@@ -5031,7 +5031,17 @@ open Filter Topology
 /-- Factor a holomorphic germ at a zero using the analytic divided difference. -/
 theorem h1_analytic_factor (f : ℂ → ℂ) (hf : AnalyticAt ℂ f 0) (h0 : f 0 = 0) :
     ∃ B : ℂ → ℂ, AnalyticAt ℂ B 0 ∧ B 0 = deriv f 0 ∧ ∀ z, f z = z*B z := by
-  refine ⟨dslope f 0, hf.dslope 0, dslope_same f 0, ?_⟩
+  have he := (Complex.analyticAt_iff_eventually_differentiableAt).1 hf
+  have hmem : {z : ℂ | DifferentiableAt ℂ f z} ∈ 𝓝 (0:ℂ) := he
+  have hd : DifferentiableOn ℂ f {z : ℂ | DifferentiableAt ℂ f z} :=
+    fun z hz => hz.differentiableWithinAt
+  have hb := (Complex.differentiableOn_dslope hmem).2 hd
+  have han : AnalyticAt ℂ (dslope f 0) 0 := by
+    apply (Complex.analyticAt_iff_eventually_differentiableAt).2
+    obtain ⟨U,hU,hUo,h0U⟩ := mem_nhds_iff.1 hmem
+    filter_upwards [hUo.mem_nhds h0U] with z hz
+    exact (hb z (hU hz)).differentiableAt (Filter.mem_of_superset (hUo.mem_nhds hz) hU)
+  refine ⟨dslope f 0, han, dslope_same f 0, ?_⟩
   intro z
   have h := sub_smul_dslope f 0 z
   simpa only [sub_zero, h0, smul_eq_mul] using h.symm
@@ -5076,7 +5086,7 @@ theorem h1_regular_cubic (Q H g : ℂ → ℂ) (hQ : AnalyticAt ℂ Q 0)
       filter_upwards [hQ',hFd] with z hz hf
       have hh : HasDerivAt Q (2*z*F z+z^2*deriv F z) z := by
         rw [hQFe]
-        exact (((hasDerivAt_id z).pow 2).mul hf.hasDerivAt).congr_deriv (by norm_num; ring)
+        exact (((hasDerivAt_id z).pow 2).mul hf.hasDerivAt).congr_deriv (by norm_num)
       have hEq := hh.unique hz
       rw [hQF z] at hEq
       dsimp [U,W]
@@ -5096,7 +5106,7 @@ theorem h1_regular_cubic (Q H g : ℂ → ℂ) (hQ : AnalyticAt ℂ Q 0)
     filter_upwards [hQ',hGd] with z hz hf
     have hh : HasDerivAt Q (3*z^2*G z+z^3*deriv G z) z := by
       rw [hQGe]
-      exact (((hasDerivAt_id z).pow 3).mul hf.hasDerivAt).congr_deriv (by norm_num; ring)
+      exact (((hasDerivAt_id z).pow 3).mul hf.hasDerivAt).congr_deriv (by norm_num)
     have hEq := hh.unique hz
     rw [hQG z] at hEq
     dsimp [U3,W3]
@@ -5146,13 +5156,13 @@ theorem h1_complex_regular_branch (A V Q P : ℂ → ℂ) (E K lam v0 : ℂ)
     rw [hF0,hBv]
     dsimp only [g]
     rw [hBv,hD0]
-    field_simp [hv0]; ring
+    field_simp [hv0]
   · filter_upwards [hB.continuousAt.eventually_ne hb0] with z hz
     change Q z/A z=z^2*(F z/B z)
     rw [hQF z,hAB z]
     by_cases he : z=0
     · simp [he]
-    · field_simp [he,hz]; ring
+    · field_simp [he,hz]
 
 /-- The complex regular branch exists for every spectral parameter and every
 regular initial momentum at a simple Friedmann zero. -/
@@ -5206,7 +5216,7 @@ theorem h1_isogeny_moving_divisor (a v C K lam : ℂ) (ha : a≠0) (hl : lam≠0
   refine ⟨hy,?_,?_,fg6_isogeny_affine (lam*a^2) (Complex.I*lam*a*v) C K lam hx hy⟩
   · rw [hF]
     field_simp [ha,hl]; ring
-  · field_simp [ha,hl]; ring
+  · field_simp [ha,hl]
 
 /-- Pullback of the differential along a genuinely differentiable curve map. -/
 theorem h1_isogeny_derivative (x : ℂ → ℂ) (t dx K B : ℂ)
@@ -5255,8 +5265,8 @@ theorem h1_isogeny_deck (x y K B : ℂ) (hx : x≠0) (hB : B≠0)
       _ = _ := by rw [hy]; field_simp [hx]; ring
   · field_simp [hx,hB,hz]; ring
   · field_simp [hx,hB,hz]; ring
-  · field_simp [hx,hB,hz]; ring
-  · field_simp [hx,hB,hz]; ring
+  · field_simp [hx,hB,hz]
+  · field_simp [hx,hB,hz]
 
 /-- The dual quotient, followed by the standard scaling, has the x-coordinate
 of the elliptic doubling law. This is an affine identity away from denominators. -/
@@ -5269,9 +5279,10 @@ theorem h1_isogeny_dual_x (x y K B : ℂ) (hx : x≠0) (hy0 : y≠0)
     intro h
     have he : y^2=0 := by rw [hy,h,mul_zero]
     exact (pow_ne_zero 2 hy0) he
-  have he : x+K+B/x=y^2/x^2 := by rw [hy]; field_simp [hx]; ring
+  have he : x+K+B/x=y^2/x^2 := by rw [hy]; field_simp [hx]
   rw [he,hy]
-  field_simp [hx,hp]; ring
+  have hp' : x*K+x^2+B≠0 := by rwa [show x*K+x^2+B=x^2+K*x+B by ring]
+  field_simp [hx,hp,hp'] <;> ring
 
 /-- Both cubic discriminants are nonzero for every admissible real background. -/
 theorem h1_spectral_discriminants (K C lam : ℝ) (hC : 0<C) (hl : 0<lam) :
@@ -5439,12 +5450,12 @@ theorem h1_scalar_potential_jets (a v : ℝ → ℝ) (C K lam t : ℝ) (ha0 : a 
     have hf : (fun x => 2*C/(a x)^2+(-2*lam*(a x)^2))=(fun x => 2*C/(a x)^2-2*lam*(a x)^2) := by funext x; ring
     change HasDerivAt (fun x => 2*C/(a x)^2+(-2*lam*(a x)^2)) _ t at h
     rw [hf] at h
-    exact h.congr_deriv (by field_simp [ha0]; ring)
+    exact h.congr_deriv (by simp only [Pi.pow_apply, Pi.mul_apply, Pi.div_apply]; field_simp [ha0]; ring)
   · have h := h3.add hT.2.1
     have hf : (fun x => -4*C*v x/(a x)^3+(-4*lam*a x*v x))=(fun x => -4*C*v x/(a x)^3-4*lam*a x*v x) := by funext x; ring
     change HasDerivAt (fun x => -4*C*v x/(a x)^3+(-4*lam*a x*v x)) _ t at h
     rw [hf] at h
-    exact h.congr_deriv (by field_simp [ha0]; ring)
+    exact h.congr_deriv (by simp only [Pi.pow_apply, Pi.mul_apply, Pi.div_apply]; field_simp [ha0]; ring)
   · have h := h4.add hT.2.2
     have hf : (fun x => (4*C*K/(a x)^2+8*C*lam+12*C*(v x)^2/(a x)^4)+
        (4*K*(a x)^2*lam+8*(a x)^4*lam^2-4*lam*(v x)^2))=
@@ -5452,7 +5463,7 @@ theorem h1_scalar_potential_jets (a v : ℝ → ℝ) (C K lam t : ℝ) (ha0 : a 
     change HasDerivAt (fun x => (4*C*K/(a x)^2+8*C*lam+12*C*(v x)^2/(a x)^4)+
        (4*K*(a x)^2*lam+8*(a x)^4*lam^2-4*lam*(v x)^2)) _ t at h
     rw [hf] at h
-    exact h.congr_deriv (by field_simp [ha0]; ring)
+    exact h.congr_deriv (by simp only [Pi.pow_apply, Pi.mul_apply, Pi.div_apply]; field_simp [ha0]; ring)
 
 /-- Actual commutation on the full real line for the tensor potential. -/
 theorem h1_tensor_lax_commutation {C K lam : ℝ} (b : RadiationCycle C K lam)
@@ -5492,7 +5503,10 @@ theorem h1_scalar_lax_commutation {C K lam : ℝ} (b : RadiationCycle C K lam)
   let V2 := fun t => 4*C*K/(b.a t)^2+8*C*lam+12*C*(b.v t)^2/(b.a t)^4+4*K*(b.a t)^2*lam+8*(b.a t)^4*lam^2-4*lam*(b.v t)^2
   let V3 := fun t => -32*C*K*b.v t/(b.a t)^3-48*C*lam*b.v t/b.a t-48*C*(b.v t)^3/(b.a t)^5+16*K*b.a t*lam*b.v t+48*(b.a t)^3*lam^2*b.v t
   have hj (t : ℝ) (ht : t∈U) := h1_scalar_potential_jets b.a b.v C K lam t ht (b.da t) (b.dv t)
-  have hkdv (t : ℝ) (ht : t∈U) : V3 t-6*V t*V1 t+4*K*V1 t=0 := (fg6_scalar_kdv (b.a t) (b.v t) C K lam ht (b.friedmann t)).2
+  have hkdv (t : ℝ) (ht : t∈U) : V3 t-6*V t*V1 t+4*K*V1 t=0 := by
+    have h := (fg6_scalar_kdv (b.a t) (b.v t) C K lam ht (b.friedmann t)).2
+    dsimp [V,V1,V3]
+    convert h using 1 <;> ring
   have h := h1_stationary_commutation V V1 V2 V3 f f1 f2 f3 f4 f5 K U hU
     (fun t ht => (hj t ht).1) (fun t ht => (hj t ht).2.1) (fun t ht => (hj t ht).2.2)
     hf hf1 hf2 hf3 hf4 hkdv
@@ -5606,7 +5620,7 @@ theorem h1_cycle_regular_laurent {C K lam : ℝ} (b : RadiationCycle C K lam) (E
     push_cast
     have hv_eq : v 0=b.v s := by simp [v]
     rw [hv_eq,← hvC]
-    field_simp [hvn]; ring
+    field_simp [hvn]
   refine ⟨A,Q,G,hA,hQ,hG,hGval,hGQ,?_⟩
   filter_upwards [he] with t ht
   exact ⟨ht.1,ht.2.2.1,by rw [ht.1,ht.2.2.1]; norm_cast⟩
@@ -5671,8 +5685,8 @@ theorem h1_background_angle_rotation {C K lam : ℝ} (b : RadiationCycle C K lam
     have hj : (-K*b.a t-2*lam*(b.a t)^3)*D t-b.v t*d t/2= -omega^2*b.a t*(C+lam*(b.a t)^4) :=
       (h1_background_rotation_algebra (b.a t) (b.v t) C K lam omega (b.friedmann t)).1
     calc
-      _ = ((-K*b.a t-2*lam*(b.a t)^3)*D t-b.v t*d t/2)/(R t*D t) := by rw [← hR2 t]; field_simp [hRn t]; ring
-      _ = _ := by rw [hj]; field_simp [hRn t,ne_of_gt (hD t)]; ring
+      _ = ((-K*b.a t-2*lam*(b.a t)^3)*D t-b.v t*d t/2)/(R t*D t) := by rw [← hR2 t]; field_simp [hRn t]
+      _ = _ := by rw [hj]; field_simp [hRn t,ne_of_gt (hD t)]
   have hs (t : ℝ) : HasDerivAt s (g t*c t) t := by
     apply (((b.da t).const_mul omega).div (hRd t) (hRn t)).congr_deriv
     change (omega*b.v t*R t-omega*b.a t*(d t/(2*R t)))/(R t)^2 =
@@ -5680,8 +5694,8 @@ theorem h1_background_angle_rotation {C K lam : ℝ} (b : RadiationCycle C K lam
     have hj : omega*(b.v t*D t-b.a t*d t/2)=omega*b.v t*(C+lam*(b.a t)^4) :=
       (h1_background_rotation_algebra (b.a t) (b.v t) C K lam omega (b.friedmann t)).2
     calc
-      _ = omega*(b.v t*D t-b.a t*d t/2)/(R t*D t) := by rw [← hR2 t]; field_simp [hRn t]; ring
-      _ = _ := by rw [hj]; field_simp [hRn t,ne_of_gt (hD t)]; ring
+      _ = omega*(b.v t*D t-b.a t*d t/2)/(R t*D t) := by rw [← hR2 t]; field_simp [hRn t]
+      _ = _ := by rw [hj]; field_simp [hRn t,ne_of_gt (hD t)]
   have hcos (t : ℝ) : HasDerivAt (fun x => Real.cos (theta x)) (-g t*Real.sin (theta t)) t :=
     ((ht t).cos).congr_deriv (by ring)
   have hsin (t : ℝ) : HasDerivAt (fun x => Real.sin (theta x)) (g t*Real.cos (theta t)) t :=
@@ -5710,6 +5724,7 @@ theorem h1_background_half_turn {C K lam : ℝ} (b : RadiationCycle C K lam) (om
     h1BackgroundAngle b omega b.L=Real.pi := by
   obtain ⟨hd,hm,h0,hrot⟩ := h1_background_angle_rotation b omega ho
   let theta := h1BackgroundAngle b omega
+  have hztheta : theta 0=0 := h0
   have hcont : Continuous theta := continuous_iff_continuousAt.2 (fun t => (hd t).continuousAt)
   have hpos : 0<theta b.L := by have hh := hm b.L_pos; rw [h0] at hh; exact hh
   have haL : b.a b.L=0 := by simpa only [zero_add,b.a_zero,neg_zero] using b.anti 0
@@ -5719,12 +5734,12 @@ theorem h1_background_half_turn {C K lam : ℝ} (b : RadiationCycle C K lam) (om
     exact (ne_of_gt (Real.sin_pos_of_pos_of_lt_pi hpos hh)) hsinL
   have hhi : theta b.L≤Real.pi := by
     by_contra! hh
-    have hp : Real.pi∈Set.Icc (theta 0) (theta b.L) := by rw [h0]; exact ⟨Real.pi_pos.le,hh.le⟩
+    have hp : Real.pi∈Set.Icc (theta 0) (theta b.L) := by rw [hztheta]; exact ⟨Real.pi_pos.le,hh.le⟩
     obtain ⟨t,ht,he⟩ := intermediate_value_Icc b.L_pos.le hcont.continuousOn hp
     have ht0 : 0<t := by
       by_contra! hn
       have hz : t=0 := le_antisymm hn ht.1
-      rw [hz,h0] at he
+      rw [hz,hztheta] at he
       exact (ne_of_gt Real.pi_pos) he.symm
     have htL : t<b.L := by
       by_contra! hn
@@ -5754,7 +5769,13 @@ theorem h1_phase_kernel_identity (a v C K lam x E omega : ℝ)
     intro h
     exact hDS (by rw [hf,h,mul_zero])
   rw [hf]
-  field_simp [hx,hDT,hB]; ring
+  have hB' : x*a^2+C≠0 := by
+    intro hz
+    apply hB
+    calc
+      C/x+a^2 = (x*a^2+C)/x := by field_simp [hx]; ring
+      _ = 0 := by rw [hz,zero_div]
+  field_simp [hx,hDT,hB,hB'] <;> ring
 
 /-- The positive tensor band is mapped onto the positive scalar band by the
 same isogeny coordinate, with the corresponding positive square roots. -/
@@ -5819,7 +5840,8 @@ theorem h1_isogeny_phase_trajectory {C K lam : ℝ} (b : RadiationCycle C K lam)
     have hh := (((hdS s).sub ((hdT s).const_mul 2)).add ((hasDerivAt_id s).const_mul omega)).add (hdb s)
     change HasDerivAt (fun z => h1ScalarAngle b E z-2*h1TensorAngle b (x+K) z+omega*z+h1BackgroundAngle b omega z) _ s at hh
     apply hh.congr_deriv
-    change Real.sqrt (phaseSq C K lam E)*(b.a s)^2/DS s-2*(Real.sqrt (tensorN C K lam (x+K))*(1:ℝ)^2/DT s)+omega+h1BackgroundRate b omega s=0
+    dsimp only
+    change Real.sqrt (phaseSq C K lam E)*(b.a s)^2/DS s-2*(Real.sqrt (tensorN C K lam (x+K))*(1:ℝ)^2/DT s)+omega*1+h1BackgroundRate b omega s=0
     rw [hsN,htN,one_pow,mul_one]
     have hdt : DT s=x-lam*(b.a s)^2 := by dsimp [DT,tensorD]; ring
     have hds : ampSq (b.a s) (b.v s) (omega^2)=DS s := by rw [ho2]
@@ -5855,7 +5877,7 @@ antiperiodic-frame sign is exactly cancelled by the half-turn. -/
 theorem h1_isogeny_floquet_trace {C K lam : ℝ} (b : RadiationCycle C K lam) (x : ℝ)
     (hx : lam*b.M<x) :
     let E := x+K-C*lam/x
-    -2*Real.cos (h1ScalarAngle b E b.L)=2*Real.cos (2*h1TensorAngle b (x+K) b.L-Real.sqrt E*b.L) := by
+    (-2 * Real.cos (h1ScalarAngle b E b.L) = 2 * Real.cos (2*h1TensorAngle b (x+K) b.L-Real.sqrt E*b.L)) := by
   dsimp only
   rw [h1_isogeny_floquet_phase b x hx,Real.cos_sub_pi]
   ring
@@ -5926,10 +5948,10 @@ theorem h1_tensor_period_rotation {C K lam : ℝ} (b : RadiationCycle C K lam) (
   have hD (t : ℝ) : 0<D t := by unfold D tensorD; linarith [mul_le_mul_of_nonneg_left (b.bound t) b.lam_pos.le]
   have hd (t : ℝ) : HasDerivAt D (d t) t := tensorD_deriv b.a b.v K lam (x+K) t (b.da t)
   have hj (t : ℝ) := tensor_to_regular b.a b.v y w C K lam (x+K) t (ne_of_gt (hD t)) (b.friedmann t) (b.da t) (b.dv t) (hy.1 t) (hy.2 t)
-  have hq (t : ℝ) : HasDerivAt y (d t/(2*D t)*y t+(fun _ : ℝ => (1:ℝ)) t^2/D t*p t) t := by simpa [D,d,p] using (hj t).1
+  have hq (t : ℝ) : HasDerivAt y (d t/(2*D t)*y t+(fun _ : ℝ => (1:ℝ)) t^2/D t*p t) t := by simpa [D,d,p,div_eq_mul_inv,mul_comm] using (hj t).1
   have hp (t : ℝ) : HasDerivAt p (d t/(2*D t)*p t-nu^2*(fun _ : ℝ => (1:ℝ)) t^2/D t*y t) t := by
     rw [hnu2]
-    simpa [D,d,p] using (hj t).2
+    simpa [D,d,p,div_eq_mul_inv,mul_comm] using (hj t).2
   have h := regularFlow_formula D (fun _ => (1:ℝ)) d y p nu 0 b.L hnu hD hd continuous_const hq hp
   have hDp : D b.L=D 0 := by
     have h := b.anti 0
@@ -5941,11 +5963,11 @@ theorem h1_tensor_period_rotation {C K lam : ℝ} (b : RadiationCycle C K lam) (
   · change y b.L=y 0*Real.cos (h1TensorAngle b (x+K) b.L)+p 0/nu*Real.sin (h1TensorAngle b (x+K) b.L)
     rw [h.1]
     change Real.sqrt (D 0)*(y 0/Real.sqrt (D 0)*Real.cos (h1TensorAngle b (x+K) b.L)+p 0/(nu*Real.sqrt (D 0))*Real.sin (h1TensorAngle b (x+K) b.L))=_
-    field_simp [hr,ne_of_gt hnu]; ring
+    field_simp [hr,ne_of_gt hnu]
   · change p b.L=p 0*Real.cos (h1TensorAngle b (x+K) b.L)-nu*y 0*Real.sin (h1TensorAngle b (x+K) b.L)
     rw [h.2]
     change nu*Real.sqrt (D 0)*(p 0/(nu*Real.sqrt (D 0))*Real.cos (h1TensorAngle b (x+K) b.L)-y 0/Real.sqrt (D 0)*Real.sin (h1TensorAngle b (x+K) b.L))=_
-    field_simp [hr,ne_of_gt hnu]; ring
+    field_simp [hr,ne_of_gt hnu]
 
 end LemScalar
 
