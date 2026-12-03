@@ -3878,10 +3878,10 @@ theorem complex_local_inverse (F : ℂ → ℂ) (z : ℂ) (hF : AnalyticAt ℂ F
       | exact H.analyticAt_symm (H.map_source hz) (by simpa only [H.left_inv hz] using hFa) (by simpa only [H.left_inv hz] using hder)
       | exact?
     simpa only [hH] using hh
-  let A := HasStrictDerivAt.localInverse F (deriv F z) z hs hd
-  have hl : ∀ᶠ x in 𝓝 z, A (F x) = x := hs.eventually_left_inverse hd
-  have hr : ∀ᶠ w in 𝓝 (F z), F (A w) = w := hs.eventually_right_inverse hd
-  have hAt := Filter.Eventually.self_of_nhds hl
+  let A : ℂ → ℂ := H.symm
+  have hl : ∀ᶠ x in 𝓝 z, A (F x) = x := hf.eventually_left_inverse
+  have hr : ∀ᶠ w in 𝓝 (F z), F (A w) = w := hf.eventually_right_inverse
+  have hAt : A (F z) = z := H.left_inv hz
   exact ⟨A, hA, hAt, hl, hr⟩
 
 /-- A square root germ with a prescribed nonzero initial value. -/
@@ -4061,13 +4061,12 @@ theorem complex_regular_crossing_exists (C K lam E v0 q0 p0 : ℂ)
     dsimp [q,p]
     rw [← hrs]
     field_simp [hrn]
-    ring
   · change HasDerivAt p (d z/(2*D z)*p z-E*((E-K)^2+4*C*lam)*(A z)^2/D z*q z) z
     rw [← hnu]
     apply (hr'.mul hxy.2).congr_deriv
-    dsimp [q,p]
+    dsimp only [q,p,g]
     rw [← hrs]
-    field_simp [hrn, hdn] <;> ring
+    field_simp [hrn]; ring
 
 end LemScalar
 
@@ -4273,7 +4272,7 @@ theorem amplitude_allEnergy_shear (a v C K lam E : ℝ) (hC : C≠0)
 /-- A nontrivial negative exponent gives an actual unbounded scalar trajectory
 at regular phases, not just a matrix eigenvalue. -/
 theorem cycle_scalar_negative_growth {C K lam : ℝ} (b : RadiationCycle C K lam) (h S : ℝ)
-    (hS : 0<S) (hr : C=S*(lam*S-K-h^2)) (hg : 0<h*scalarPhasePrimitive b.a S b.L) :
+    (hS : 0 < S) (hr : C=S*(lam*S-K-h^2)) (hg : 0 < h*scalarPhasePrimitive b.a S b.L) :
     ∃ u w : ℝ → ℝ, ∃ t ∈ Set.Ioo 0 b.L, ∃ m : ℝ, (1 < m) ∧ b.a t ≠ 0 ∧
       (∀ x, b.a x≠0 → HasDerivAt u (w x) x ∧ HasDerivAt w (scalarV C lam (-h^2) (b.a x)*u x) x) ∧
       (∀ x, u (x+b.L)=m*u x) ∧ (∀ B : ℝ, ∃ n : ℕ, B < |u (t+(n:ℝ)*b.L)|) := by
@@ -4282,18 +4281,18 @@ theorem cycle_scalar_negative_growth {C K lam : ℝ} (b : RadiationCycle C K lam
   let u := fun x => q x/b.a x
   let w := fun x => allEnergyW (b.a x) (b.v x) (allEnergyF (b.a x) (b.v x) C K (-h^2)) (q x) (r x)
   let m := Real.exp (h*scalarPhasePrimitive b.a S b.L)
-  have hm : 1<m := Real.one_lt_exp_iff.2 hg
+  have hm : 1 < m := Real.one_lt_exp_iff.mpr hg
   have hp : ∀ x, u (x+b.L)=m*u x := fun x => scalarBloch_period b.a b.v h S b.L x hS b.da b.anti
-  have hv : 0<b.v 0+h*b.a 0 := by rw [b.a_zero,b.v_zero]; simpa using Real.sqrt_pos.2 b.C_pos
+  have hv : 0 < b.v 0+h*b.a 0 := by rw [b.a_zero,b.v_zero]; simpa using Real.sqrt_pos.2 b.C_pos
   have hc : ContinuousAt (fun x => b.v x+h*b.a x) 0 := (b.dv 0).continuousAt.add (continuousAt_const.mul (b.da 0).continuousAt)
   obtain ⟨ε,hε,hball⟩ := Metric.mem_nhds_iff.1 (hc.preimage_mem_nhds (Ioi_mem_nhds hv))
   let t := min (ε/2) (b.L/2)
-  have ht0 : 0<t := lt_min (by linarith) (by linarith [b.L_pos])
-  have htL : t<b.L := lt_of_le_of_lt (min_le_right _ _) (by linarith [b.L_pos])
-  have htε : t<ε := lt_of_le_of_lt (min_le_left _ _) (by linarith)
+  have ht0 : 0 < t := lt_min (by linarith) (by linarith [b.L_pos])
+  have htL : t < b.L := lt_of_le_of_lt (min_le_right _ _) (by linarith [b.L_pos])
+  have htε : t < ε := lt_of_le_of_lt (min_le_left _ _) (by linarith)
   have ht : t∈Set.Ioo 0 b.L := ⟨ht0,htL⟩
   have ht' : t∈Metric.ball (0:ℝ) ε := by rw [Metric.mem_ball,Real.dist_eq,sub_zero,abs_of_pos ht0]; exact htε
-  have hvt : 0<b.v t+h*b.a t := hball ht'
+  have hvt : 0 < b.v t+h*b.a t := hball ht'
   have hat : b.a t≠0 := ne_of_gt (b.positive t ht)
   have hut : u t≠0 := by
     change scalarBlochQ b.a b.v h S t/b.a t≠0
@@ -4305,7 +4304,7 @@ theorem cycle_scalar_negative_growth {C K lam : ℝ} (b : RadiationCycle C K lam
     have hj := scalarBloch_regular_jet b.a b.v C K lam h S x (ne_of_gt b.C_pos) hS hr (b.friedmann x) (cycle_continuous b) (b.da x) (b.dv x)
     exact allEnergy_regular_to_scalar b.a b.v q r C K lam (-h^2) x (ne_of_gt b.C_pos) hx (b.friedmann x) (b.da x) (b.dv x) hj.1 hj.2
   · intro B
-    have hm' : 1 < |m| := by rw [abs_of_pos (by linarith : 0<m)]; exact hm
+    have hm' : 1 < |m| := by rw [abs_of_pos (by linarith : 0 < m)]; exact hm
     obtain ⟨n,hn⟩ := geometric_sequence_unbounded m (u t) hm' hut B
     exact ⟨n,by rw [bloch_iterates u b.L m t hp n]; exact hn⟩
 
@@ -4633,7 +4632,6 @@ theorem fg6_isogeny_x_coordinate (x y C K lam : ℂ) (hx : x ≠ 0)
     (y/x)^2 = x+K-C*lam/x := by
   rw [div_pow, hy]
   field_simp [hx]
-  ring
 
 end LemScalar
 
@@ -4673,9 +4671,9 @@ theorem fg6_scalar_kdv (a v C K lam : ℝ) (ha : a ≠ 0)
   dsimp only
   constructor
   · rw [hF]
-    field_simp [ha] <;> ring
+    field_simp [ha]; ring
   · rw [show v^3 = v*(v^2) by ring, hF]
-    field_simp [ha] <;> ring
+    field_simp [ha]; ring
 
 end LemScalar
 
