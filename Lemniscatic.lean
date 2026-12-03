@@ -511,7 +511,8 @@ theorem scalar_to_regular (a v u w : ℝ → ℝ) (C K lam E t : ℝ)
     apply (hnum.div (ha.pow 2) (pow_ne_zero 2 ha0)).congr_deriv
     have hh := scalar_frame_p (a t) (v t) C K lam E (u t) (w t) ha0 hD hF
     simp only [Pi.mul_apply, Pi.add_apply, Pi.pow_apply] at *
-    convert hh using 1; ring
+    unfold scalarP at hh
+    first | exact hh | (convert hh using 1 <;> ring)
 
 /-- First scalar equation under the forward state map. -/
 theorem regular_frame_u (a v C K lam E q p : ℝ) (ha : a ≠ 0)
@@ -889,7 +890,7 @@ theorem background_velocity_flip (a v : ℝ → ℝ) (L t : ℝ)
     (ha : ∀ x, HasDerivAt a (v x) x) (hap : ∀ x, a (x+L) = -a x) :
     v (t+L) = -v t := by
   have hh := (ha (t+L)).comp t ((hasDerivAt_id t).add_const L)
-  have h1 : HasDerivAt (fun x => a (x+L)) (v (t+L)) t := by simpa using hh
+  have h1 : HasDerivAt (fun x => a (x+L)) (v (t+L)) t := by simpa [Function.comp_def] using hh
   have hf : (fun x => a (x+L)) = (fun x => -a x) := funext hap
   rw [hf] at h1
   exact h1.unique ((ha t).neg)
@@ -1528,7 +1529,7 @@ theorem crossing_cubic_primitive_limit (a g X : ℝ → ℝ) (t v : ℝ)
   have hf : ∀ᶠ x in 𝓝[≠] t, HasDerivAt X ((a x)^2*g x) x := Eventually.of_forall hX
   have hd (x : ℝ) : HasDerivAt (fun z : ℝ => (z-t)^3) (3*(x-t)^2) x := by
     convert ((hasDerivAt_id x).sub_const t).pow 3 using 1
-    simp only [id_eq]
+    try simp only [id_eq]
     ring
   have hd' : ∀ᶠ x in 𝓝[≠] t, HasDerivAt (fun z : ℝ => (z-t)^3) (3*(x-t)^2) x :=
     Eventually.of_forall hd
@@ -3724,7 +3725,10 @@ theorem cycle_tensor_upper_all_linear {C K lam : ℝ} (b : RadiationCycle C K la
   refine ⟨A,B,?_⟩
   intro t n
   rw [(hAB _ (Set.mem_univ _)).1]
-  have hyi := bloch_iterates Y b.L (-1) t (fun x => by simpa using (hp x).1) n
+  have hyi := bloch_iterates Y b.L (-1) t (fun x => by
+    change tensorBlochY b.a b.v 0 S (x+b.L) = (-1:ℝ)*tensorBlochY b.a b.v 0 S x
+    rw [neg_one_mul]
+    exact (hp x).1) n
   have hzi := triangular_iterates Y Z b.L (blochPrimitive b.a S b.L) t (fun x => (hp x).1) (fun x => (hp x).2) n
   change A*Y (t+(n:ℝ)*b.L)+B*Z (t+(n:ℝ)*b.L)=(-1:ℝ)^n*(A*Y t+B*(Z t+(n:ℝ)*blochPrimitive b.a S b.L*Y t))
   rw [hyi,hzi]
@@ -4826,7 +4830,7 @@ theorem fg9_zero_lattice {C K lam : ℝ} (b : RadiationCycle C K lam) (t : ℝ) 
     let s := t-(n:ℝ)*b.L
     have hn : (n:ℝ)≤t/b.L := Int.floor_le _
     have hn' : t/b.L<(n:ℝ)+1 := Int.lt_floor_add_one _
-    have hs : 0≤s := by dsimp [s]; linarith [(le_div_iff₀ b.L_pos).mp hn]
+    have hs : 0 ≤ s := by dsimp [s]; linarith [(le_div_iff₀ b.L_pos).mp hn]
     have hs' : s<b.L := by dsimp [s]; linarith [(div_lt_iff₀ b.L_pos).mp hn']
     have he : s+(n:ℝ)*b.L=t := by dsimp [s]; ring
     have hsq := fg9_square_integer_period b s n
@@ -4942,13 +4946,13 @@ theorem fg9_all_crossings {C K lam : ℝ} (b : RadiationCycle C K lam) (E s : �
   let q' := fun t : ℝ => q (t+s)
   let r' := fun t : ℝ => r (t+s)
   have ha (t : ℝ) : HasDerivAt a (v t) t := by
-    simpa [a,v] using (b.da (t+s)).comp t ((hasDerivAt_id t).add_const s)
+    simpa [Function.comp_def,a,v] using (b.da (t+s)).comp t ((hasDerivAt_id t).add_const s)
   have hv (t : ℝ) : HasDerivAt v (-K*a t-2*lam*(a t)^3) t := by
-    simpa [a,v] using (b.dv (t+s)).comp t ((hasDerivAt_id t).add_const s)
+    simpa [Function.comp_def,a,v] using (b.dv (t+s)).comp t ((hasDerivAt_id t).add_const s)
   have hq (t : ℝ) : HasDerivAt q' (allEnergyF (a t) (v t) C K E*q' t+(a t)^2*r' t) t := by
-    simpa [a,v,q',r'] using (h.1 (t+s)).comp t ((hasDerivAt_id t).add_const s)
+    simpa [Function.comp_def,a,v,q',r'] using (h.1 (t+s)).comp t ((hasDerivAt_id t).add_const s)
   have hr (t : ℝ) : HasDerivAt r' (-allEnergyB (a t) (v t) C K lam E*q' t-allEnergyF (a t) (v t) C K E*r' t) t := by
-    simpa [a,v,q',r'] using (h.2 (t+s)).comp t ((hasDerivAt_id t).add_const s)
+    simpa [Function.comp_def,a,v,q',r'] using (h.2 (t+s)).comp t ((hasDerivAt_id t).add_const s)
   have hF (t : ℝ) : (v t)^2=C-K*(a t)^2-lam*(a t)^4 := b.friedmann (t+s)
   have ha0 : a 0=0 := by simpa [a] using hs
   have hv2 : (v 0)^2=C := by simpa [v] using (fg9_crossing_simple b s hs).1
@@ -5577,13 +5581,13 @@ theorem h1_cycle_regular_laurent {C K lam : ℝ} (b : RadiationCycle C K lam) (E
   let q' := fun t : ℝ => q (t+s)
   let r' := fun t : ℝ => r (t+s)
   have ha (t : ℝ) : HasDerivAt a (v t) t := by
-    simpa [a,v] using (b.da (t+s)).comp t ((hasDerivAt_id t).add_const s)
+    simpa [Function.comp_def,a,v] using (b.da (t+s)).comp t ((hasDerivAt_id t).add_const s)
   have hv (t : ℝ) : HasDerivAt v (-K*a t-2*lam*(a t)^3) t := by
-    simpa [a,v] using (b.dv (t+s)).comp t ((hasDerivAt_id t).add_const s)
+    simpa [Function.comp_def,a,v] using (b.dv (t+s)).comp t ((hasDerivAt_id t).add_const s)
   have hq (t : ℝ) : HasDerivAt q' (allEnergyF (a t) (v t) C K E*q' t+(a t)^2*r' t) t := by
-    simpa [a,v,q',r'] using (h.1 (t+s)).comp t ((hasDerivAt_id t).add_const s)
+    simpa [Function.comp_def,a,v,q',r'] using (h.1 (t+s)).comp t ((hasDerivAt_id t).add_const s)
   have hr (t : ℝ) : HasDerivAt r' (-allEnergyB (a t) (v t) C K lam E*q' t-allEnergyF (a t) (v t) C K E*r' t) t := by
-    simpa [a,v,q',r'] using (h.2 (t+s)).comp t ((hasDerivAt_id t).add_const s)
+    simpa [Function.comp_def,a,v,q',r'] using (h.2 (t+s)).comp t ((hasDerivAt_id t).add_const s)
   have hF (t : ℝ) : (v t)^2=C-K*(a t)^2-lam*(a t)^4 := b.friedmann (t+s)
   have ha0 : a 0=0 := by simpa [a] using hs
   have hv2 : (v 0)^2=C := by simpa [v] using (fg9_crossing_simple b s hs).1
@@ -5844,7 +5848,7 @@ theorem h1_isogeny_phase_trajectory {C K lam : ℝ} (b : RadiationCycle C K lam)
     have hh := (((hdS s).sub ((hdT s).const_mul 2)).add ((hasDerivAt_id s).const_mul omega)).add (hdb s)
     change HasDerivAt (fun z => h1ScalarAngle b E z-2*h1TensorAngle b (x+K) z+omega*z+h1BackgroundAngle b omega z) _ s at hh
     apply hh.congr_deriv
-    dsimp only
+    try dsimp only
     change Real.sqrt (phaseSq C K lam E)*(b.a s)^2/DS s-2*(Real.sqrt (tensorN C K lam (x+K))*(1:ℝ)^2/DT s)+omega*1+h1BackgroundRate b omega s=0
     rw [hsN,htN]
     simp only [one_pow,mul_one]
@@ -6233,9 +6237,9 @@ theorem h4_cycle_quarter_shift {C K lam : ℝ} (b : RadiationCycle C K lam) :
     field_simp [ne_of_gt hBp]
   have hV0 : h4QuarterV b 0=0 := by simp [h4QuarterV,b.a_zero]
   have ha (t : ℝ) : HasDerivAt (fun x => b.a (x+s)) (b.v (t+s)) t := by
-    simpa using (b.da (t+s)).comp t ((hasDerivAt_id t).add_const s)
+    simpa [Function.comp_def] using (b.da (t+s)).comp t ((hasDerivAt_id t).add_const s)
   have hv (t : ℝ) : HasDerivAt (fun x => b.v (x+s)) (-K*b.a (t+s)-2*lam*(b.a (t+s))^3) t := by
-    simpa using (b.dv (t+s)).comp t ((hasDerivAt_id t).add_const s)
+    simpa [Function.comp_def] using (b.dv (t+s)).comp t ((hasDerivAt_id t).add_const s)
   have he := h4_background_unique K lam (fun x => b.a (x+s)) (fun x => b.v (x+s))
     (h4QuarterA b) (h4QuarterV b) 0 ha hv (fun t => (h4_quarter_jet b t).1) (fun t => (h4_quarter_jet b t).2)
     (by simpa [hA0] using has) (by simpa [hV0] using hvs)
@@ -6553,7 +6557,8 @@ theorem h4_R_deriv {C K lam : ℝ} (b : RadiationCycle C K lam) (d : RadiationCy
   have hq := h4_jet_im d.a z w (d.da z.im)
   have hw := h4_jet_im d.v z (K*q-2*lam*q^3) (by simpa only [neg_neg] using d.dv z.im)
   have hS : H4Jet (h4S b d) z (2*p*v) (2*q*w) := by
-    simpa [h4S,p,q,v,w] using h4_jet_add (h4_jet_sq hp) (h4_jet_sq hq)
+    change H4Jet (fun x => (b.a x.re)^2+(d.a x.im)^2) z (2*p*v) (2*q*w)
+    simpa [p,q,v,w] using h4_jet_add (h4_jet_sq hp) (h4_jet_sq hq)
   have hDen := h4_jet_scale hS c
   have hU : H4Jet (fun x => b.a x.re*d.v x.im) z (v*w) (p*(K*q-2*lam*q^3)) := by
     simpa [p,v,q,w] using h4_jet_mul hp hw
@@ -6762,7 +6767,8 @@ theorem h7_R_derivative {C K lam : ℝ} (b : RadiationCycle C K lam) (d : Radiat
   have hq := h4_jet_im d.a z w (d.da z.im)
   have hw := h4_jet_im d.v z (K*q-2*lam*q^3) (by simpa only [neg_neg] using d.dv z.im)
   have hS : H4Jet (h4S b d) z (2*p*v) (2*q*w) := by
-    simpa [h4S,p,q,v,w] using h4_jet_add (h4_jet_sq hp) (h4_jet_sq hq)
+    change H4Jet (fun x => (b.a x.re)^2+(d.a x.im)^2) z (2*p*v) (2*q*w)
+    simpa [p,q,v,w] using h4_jet_add (h4_jet_sq hp) (h4_jet_sq hq)
   have hDen := h4_jet_scale hS c
   have hU : H4Jet (fun x => b.a x.re*d.v x.im) z (v*w) (p*(K*q-2*lam*q^3)) := by
     simpa [p,v,q,w] using h4_jet_mul hp hw
@@ -7025,6 +7031,8 @@ theorem h10_normalized_principal_part {C K lam : ℝ}
   have hn : (Real.sqrt C:ℂ)^2≠0 := by rwa [hc]
   have hmain : Tendsto (fun z => (C:ℂ)/(h4A b d z/z)^2) (𝓝[≠] (0:ℂ)) (𝓝 1) := by
     have h := (tendsto_const_nhds (x := (C:ℂ))).div (hs.pow 2) hn
+    have he : ((fun _ : ℂ => (C:ℂ)) / (fun z : ℂ => (h4A b d z/z)^2)) = (fun z : ℂ => (C:ℂ)/(h4A b d z/z)^2) := by rfl
+    rw [he] at h
     simpa [hc,hCn] using h
   have hz : Tendsto (fun z : ℂ => z^2*((K:ℂ)/3)) (𝓝[≠] (0:ℂ)) (𝓝 0) := by
     have ht : Tendsto (fun z : ℂ => z) (𝓝[≠] (0:ℂ)) (𝓝 0) := nhdsWithin_le_nhds
@@ -7176,7 +7184,12 @@ theorem h14_W_comp_meromorphic {C K lam : ℝ} (b : RadiationCycle C K lam)
   have hA := h14_A_comp_meromorphic b d g z hg
   have hc : AnalyticAt ℂ (fun _ : ℂ => (C:ℂ)) z := analyticAt_const
   have hk : AnalyticAt ℂ (fun _ : ℂ => (K:ℂ)/3) z := analyticAt_const
-  simpa only [h10W,pow_two] using (hc.meromorphicAt.div (hA.mul hA)).sub hk.meromorphicAt
+  have he : (fun w => h10W b d (g w)) = ((fun _ : ℂ => (C:ℂ)) / ((fun w => h4A b d (g w)) * (fun w => h4A b d (g w))) - fun _ : ℂ => (K:ℂ)/3) := by
+    funext w
+    change (C:ℂ)/(h4A b d (g w))^2-(K:ℂ)/3 = (C:ℂ)/(h4A b d (g w)*h4A b d (g w))-(K:ℂ)/3
+    rw [pow_two]
+  rw [he]
+  exact (hc.meromorphicAt.div (hA.mul hA)).sub hk.meromorphicAt
 
 /-- Identity theorem in the appropriate sense for meromorphic functions:
 all punctured germs agree. No values at poles are inferred. -/
@@ -7231,7 +7244,12 @@ theorem h14_gaussian_global {C lam : ℝ} (b : RadiationCycle C 0 lam)
     have ha := h4_global_meromorphic b d z
     have hc : AnalyticAt ℂ (fun _ : ℂ => (C:ℂ)) z := analyticAt_const
     have hl : AnalyticAt ℂ (fun _ : ℂ => (lam:ℂ)) z := analyticAt_const
-    simpa only [pow_two] using (hc.meromorphicAt.div (ha.mul ha)).sub (hl.meromorphicAt.mul (ha.mul ha))
+    have he : (fun w => (C:ℂ)/(h4A b d w)^2-(lam:ℂ)*(h4A b d w)^2) = ((fun _ : ℂ => (C:ℂ)) / (h4A b d * h4A b d) - (fun _ : ℂ => (lam:ℂ)) * (h4A b d * h4A b d)) := by
+      funext w
+      change (C:ℂ)/(h4A b d w)^2-(lam:ℂ)*(h4A b d w)^2 = (C:ℂ)/(h4A b d w*h4A b d w)-(lam:ℂ)*(h4A b d w*h4A b d w)
+      rw [pow_two]
+    rw [he]
+    exact (hc.meromorphicAt.div (ha.mul ha)).sub (hl.meromorphicAt.mul (ha.mul ha))
   · intro t ht
     have htr := lt_of_lt_of_le ht.2 (min_le_left r b.L)
     have htL := lt_of_lt_of_le ht.2 (min_le_right r b.L)
@@ -7325,7 +7343,12 @@ theorem h14_half_shift_global {C K lam : ℝ} (b : RadiationCycle C K lam)
     have ha := h4_global_meromorphic b d z
     have hl : AnalyticAt ℂ (fun _ : ℂ => -(lam:ℂ)) z := analyticAt_const
     have hk : AnalyticAt ℂ (fun _ : ℂ => (K:ℂ)/3) z := analyticAt_const
-    simpa only [pow_two] using (hl.meromorphicAt.mul (ha.mul ha)).sub hk.meromorphicAt
+    have he : (fun w => -(lam:ℂ)*(h4A b d w)^2-(K:ℂ)/3) = ((fun _ : ℂ => -(lam:ℂ)) * (h4A b d * h4A b d) - fun _ : ℂ => (K:ℂ)/3) := by
+      funext w
+      change -(lam:ℂ)*(h4A b d w)^2-(K:ℂ)/3 = -(lam:ℂ)*(h4A b d w*h4A b d w)-(K:ℂ)/3
+      rw [pow_two]
+    rw [he]
+    exact (hl.meromorphicAt.mul (ha.mul ha)).sub hk.meromorphicAt
   · intro t _
     simpa only [h4_real_restriction b d t] using h14_half_shift_real b d t
 
