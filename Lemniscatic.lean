@@ -3856,16 +3856,10 @@ theorem complex_local_inverse (F : ℂ → ℂ) (z : ℂ) (hF : AnalyticAt ℂ F
     ∃ A : ℂ → ℂ, AnalyticAt ℂ A (F z) ∧ A (F z)=z ∧
       (∀ᶠ x in 𝓝 z, A (F x)=x) ∧ (∀ᶠ w in 𝓝 (F z), F (A w)=w) := by
   have hs : HasStrictDerivAt F (deriv F z) z := by
-    first
-    | exact (show ContDiffAt ℂ 1 F z from hF.contDiffAt).hasStrictDerivAt (by norm_num)
-    | obtain ⟨p, hp⟩ := hF
-      have hh := hp.hasStrictDerivAt
-      rw [← hh.hasDerivAt.deriv]
-      exact hh
-    | exact?
+    exact (show ContDiffAt ℂ 1 F z from hF.contDiffAt).hasStrictDerivAt (by norm_num)
   let e := ContinuousLinearEquiv.unitsEquivAut ℂ (Units.mk0 (deriv F z) hd)
   have hf : HasStrictFDerivAt F (e : ℂ →L[ℂ] ℂ) z := by
-    first | exact hs.hasStrictFDerivAt | convert hs.hasStrictFDerivAt using 1 <;> ext w <;> simp [e, mul_comm]
+    exact hs.hasStrictFDerivAt
   let H := hf.toOpenPartialHomeomorph F
   have hz : z ∈ H.source := hf.mem_toOpenPartialHomeomorph_source
   have hH : (H : ℂ → ℂ) = F := by rfl
@@ -3873,10 +3867,7 @@ theorem complex_local_inverse (F : ℂ → ℂ) (z : ℂ) (hF : AnalyticAt ℂ F
   have hder : fderiv ℂ (H : ℂ → ℂ) z = (e : ℂ →L[ℂ] ℂ) := by rw [hH]; exact hf.hasFDerivAt.fderiv
   have hA : AnalyticAt ℂ (H.symm : ℂ → ℂ) (F z) := by
     have hh : AnalyticAt ℂ (H.symm : ℂ → ℂ) (H z) := by
-      first
-      | exact H.analyticAt_symm' hz hFa hder
-      | exact H.analyticAt_symm (H.map_source hz) (by simpa only [H.left_inv hz] using hFa) (by simpa only [H.left_inv hz] using hder)
-      | exact?
+      exact H.analyticAt_symm' hz hFa hder
     simpa only [hH] using hh
   let A : ℂ → ℂ := H.symm
   have hl : ∀ᶠ x in 𝓝 z, A (F x) = x := hf.eventually_left_inverse
