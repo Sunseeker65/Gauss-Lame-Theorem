@@ -6823,16 +6823,20 @@ theorem h7_pole_factor {C K lam : ℝ} (b : RadiationCycle C K lam)
     ∃ B : ℂ → ℂ, AnalyticAt ℂ B 0 ∧ B 0 ≠ 0 ∧
       ∀ w : ℂ, h4A b d (w+z) = (w*B w)⁻¹ := by
   obtain ⟨hz,han,hne⟩ := h7_pole_simple b d z hd
-  let f : ℂ → ℂ := fun w => h4R b d (w+z)
-  have hf : AnalyticAt ℂ f 0 := by
-    have ht : AnalyticAt ℂ (fun w : ℂ => w+z) 0 := by fun_prop
-    have ha : AnalyticAt ℂ (h4R b d) ((0:ℂ)+z) := by simpa only [zero_add] using han
-    exact ha.comp ht
-  have h0 : f 0 = 0 := by simpa [f] using hz
+  let g : ℂ → ℂ := fun w => w+z
+  let f : ℂ → ℂ := (h4R b d) ∘ g
+  have ht : AnalyticAt ℂ g 0 := by unfold g; fun_prop
+  have ha : AnalyticAt ℂ (h4R b d) (g 0) := by simpa [g] using han
+  have hf : AnalyticAt ℂ f 0 := ha.comp ht
+  have h0 : f 0 = 0 := by simpa [f,g] using hz
   obtain ⟨B,hB,hB0,hfac⟩ := h1_analytic_factor f hf h0
   have hder : deriv f 0 = deriv (h4R b d) z := by
-    have hh := (han.differentiableAt.hasDerivAt).comp (0:ℂ) ((hasDerivAt_id (0:ℂ)).add_const z)
-    simpa [f] using hh.deriv
+    have hg : HasDerivAt g 1 0 := by
+      simpa [g] using (hasDerivAt_id (0:ℂ)).add_const z
+    have hR : HasDerivAt (h4R b d) (deriv (h4R b d) z) (g 0) := by
+      simpa [g] using han.differentiableAt.hasDerivAt
+    have hh : HasDerivAt f (deriv (h4R b d) z * 1) 0 := hR.comp 0 hg
+    simpa only [mul_one] using hh.deriv
   refine ⟨B,hB,by rw [hB0,hder]; exact hne,?_⟩
   intro w
   rw [h4_chart_reciprocal]
@@ -6847,7 +6851,7 @@ theorem h7_square_lattice_period {C K lam : ℝ} (b : RadiationCycle C K lam)
   intro z
   have hm' := hm z
   have hn' := hn (z+(m:ℂ)*(b.L:ℂ))
-  simp only [zsmul_eq_mul] at hm' hn'
+  change h4A b d (z+((m:ℂ)*(b.L:ℂ)+(n:ℂ)*(I*(d.L:ℂ)))) ^ 2 = h4A b d z ^ 2
   rw [← add_assoc,hn',hm']
 
 /-- Every translation preserving the actual pole set belongs to the rectangle lattice. -/
