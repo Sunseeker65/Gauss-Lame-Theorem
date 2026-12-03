@@ -4670,3 +4670,337 @@ end LemScalar
 
 #print axioms LemScalar.fg6_tensor_kdv
 #print axioms LemScalar.fg6_scalar_kdv
+
+/-! FG9: constructive consolidation.  The original 233 audited declarations
+are retained verbatim.  No elliptic-function identification is assumed. -/
+namespace LemScalar
+open Filter Topology
+
+/-- One regular frame for every real energy, including the singular scalar slices. -/
+def CycleRegular {C K lam : ℝ} (b : RadiationCycle C K lam) (E : ℝ)
+    (q r : ℝ → ℝ) : Prop :=
+  (∀ t, HasDerivAt q (allEnergyF (b.a t) (b.v t) C K E*q t+(b.a t)^2*r t) t) ∧
+  (∀ t, HasDerivAt r (-allEnergyB (b.a t) (b.v t) C K lam E*q t-allEnergyF (b.a t) (b.v t) C K E*r t) t)
+
+/-- The inverse shear is nonsingular wherever the positive-energy amplitude is nonzero. -/
+theorem fg9_inverse_shear_algebra (D d L L1 Q B f N a q r : ℝ) (hD : D ≠ 0)
+    (h1 : d-2*f*D+2*a^2*L=0) (h2 : L1+a^2*Q-B*D=0)
+    (h3 : D*Q-L^2=N) :
+    d/(2*D)*q+a^2/D*(D*r+L*q)=f*q+a^2*r ∧
+    (d/(2*D)*(D*r+L*q)-N*a^2/D*q-L1*q-L*(f*q+a^2*r)-d*r)/D = -B*q-f*r := by
+  have hd : d=2*f*D-2*a^2*L := by linarith
+  have hL1 : L1=B*D-a^2*Q := by linarith
+  constructor
+  · rw [hd]
+    field_simp [hD]; ring
+  · rw [hd, hL1, ← h3]
+    field_simp [hD]; ring
+
+/-- Actual inverse change of dynamical frame. -/
+theorem fg9_amplitude_to_allEnergy {C K lam : ℝ} (b : RadiationCycle C K lam)
+    (E : ℝ) (hE : 0<E) (q p : ℝ → ℝ)
+    (hq : ∀ t, HasDerivAt q (ampJet (b.a t) (b.v t) E K lam/(2*ampSq (b.a t) (b.v t) E)*q t+(b.a t)^2/ampSq (b.a t) (b.v t) E*p t) t)
+    (hp : ∀ t, HasDerivAt p (ampJet (b.a t) (b.v t) E K lam/(2*ampSq (b.a t) (b.v t) E)*p t-phaseSq C K lam E*(b.a t)^2/ampSq (b.a t) (b.v t) E*q t) t) :
+    CycleRegular b E q (fun t => (p t-allEnergyL (b.a t) (b.v t) C K lam E*q t)/ampSq (b.a t) (b.v t) E) := by
+  let D := fun t => ampSq (b.a t) (b.v t) E
+  let d := fun t => ampJet (b.a t) (b.v t) E K lam
+  let L := fun t => allEnergyL (b.a t) (b.v t) C K lam E
+  let L1 := fun t => allEnergyLJet (b.a t) (b.v t) C K lam E
+  let f := fun t => allEnergyF (b.a t) (b.v t) C K E
+  let B := fun t => allEnergyB (b.a t) (b.v t) C K lam E
+  let N := phaseSq C K lam E
+  let r := fun t => (p t-L t*q t)/D t
+  have hD (t : ℝ) : D t≠0 := ne_of_gt (ampSq_pos (b.a t) (b.v t) C K lam E b.C_pos hE (b.friedmann t))
+  have hpr (t : ℝ) : p t=D t*r t+L t*q t := by
+    dsimp only [r]
+    field_simp [hD t]; ring
+  have hi (t : ℝ) := allEnergy_form_identities (b.a t) (b.v t) C K lam E (ne_of_gt b.C_pos) (b.friedmann t)
+  have hj (t : ℝ) := allEnergy_form_det (b.a t) (b.v t) C K lam E (ne_of_gt b.C_pos) (b.friedmann t)
+  have hal (t : ℝ) := fg9_inverse_shear_algebra (D t) (d t) (L t) (L1 t) (allEnergyQ (b.a t) C K lam E) (B t) (f t) N (b.a t) (q t) (r t) (hD t) (hi t).1 (hi t).2.1 (hj t)
+  have hq' (t : ℝ) : HasDerivAt q (f t*q t+(b.a t)^2*r t) t := by
+    have hh : HasDerivAt q (d t/(2*D t)*q t+(b.a t)^2/D t*p t) t := hq t
+    rw [hpr t, (hal t).1] at hh
+    exact hh
+  refine ⟨hq', ?_⟩
+  intro t
+  have hd : HasDerivAt D (d t) t := ampSq_deriv b.a b.v E K lam t (b.da t) (b.dv t)
+  have hl : HasDerivAt L (L1 t) t := allEnergyL_deriv b.a b.v C K lam E t (b.da t) (b.dv t)
+  have hpt : HasDerivAt p (d t/(2*D t)*p t-N*(b.a t)^2/D t*q t) t := hp t
+  have hn := hpt.sub (hl.mul (hq' t))
+  have ht := hn.div hd (hD t)
+  change HasDerivAt r (-B t*q t-f t*r t) t
+  apply ht.congr_deriv
+  change ((d t/(2*D t)*p t-N*(b.a t)^2/D t*q t-(L1 t*q t+L t*(f t*q t+(b.a t)^2*r t)))*D t-(p t-L t*q t)*d t)/(D t)^2 = _
+  rw [hpr t]
+  calc
+    _ = (d t/(2*D t)*(D t*r t+L t*q t)-N*(b.a t)^2/D t*q t-L1 t*q t-L t*(f t*q t+(b.a t)^2*r t)-d t*r t)/D t := by field_simp [hD t]; ring
+    _ = _ := (hal t).2
+
+/-- Arbitrary regular initial data for positive, zero and negative energy in a single frame. -/
+theorem fg9_regular_exists {C K lam : ℝ} (b : RadiationCycle C K lam) (E s q0 r0 : ℝ) :
+    ∃ q r : ℝ → ℝ, q s=q0 ∧ r s=r0 ∧ CycleRegular b E q r := by
+  rcases lt_trichotomy E 0 with hn | hz | hp
+  · exact negative_regular_global_exists b.a b.v C K lam E s q0 r0 b.C_pos b.lam_pos hn b.a_zero (cycle_velocity_sq_zero b) b.da b.dv b.friedmann
+  · subst E
+    exact zero_regular_global_exists b s q0 r0
+  · let D := fun t => ampSq (b.a t) (b.v t) E
+    let d := fun t => ampJet (b.a t) (b.v t) E K lam
+    let N := phaseSq C K lam E
+    let nu := Real.sqrt N
+    have hN : 0<N := phaseSq_pos C K lam E b.C_pos b.lam_pos hp
+    have hnu : 0<nu := Real.sqrt_pos.2 hN
+    have hnu2 : nu^2=N := Real.sq_sqrt hN.le
+    have hD (t : ℝ) : 0<D t := ampSq_pos (b.a t) (b.v t) C K lam E b.C_pos hp (b.friedmann t)
+    have hd (t : ℝ) : HasDerivAt D (d t) t := ampSq_deriv b.a b.v E K lam t (b.da t) (b.dv t)
+    obtain ⟨q,p,hq0,hp0,hq,hp'⟩ := regularFlow_exists D b.a d nu s q0 (D s*r0+allEnergyL (b.a s) (b.v s) C K lam E*q0) hnu hD hd (cycle_continuous b)
+    rw [hnu2] at hp'
+    refine ⟨q,fun t => (p t-allEnergyL (b.a t) (b.v t) C K lam E*q t)/D t,hq0,?_,fg9_amplitude_to_allEnergy b E hp q p hq hp'⟩
+    rw [hp0,hq0]
+    field_simp [ne_of_gt (hD s)]; ring
+
+/-- Uniqueness for every real energy; no sign or nonvanishing requirement on a. -/
+theorem fg9_regular_unique {C K lam : ℝ} (b : RadiationCycle C K lam) (E s t : ℝ)
+    (q r Q R : ℝ → ℝ) (hqr : CycleRegular b E q r) (hQR : CycleRegular b E Q R)
+    (hq : q s=Q s) (hr : r s=R s) : q t=Q t ∧ r t=R t := by
+  obtain ⟨q1,r1,h11,h12,h1⟩ := fg9_regular_exists b E s 1 0
+  obtain ⟨q2,r2,h21,h22,h2⟩ := fg9_regular_exists b E s 0 1
+  let f := fun x => allEnergyF (b.a x) (b.v x) C K E
+  let B := fun x => allEnergyB (b.a x) (b.v x) C K lam E
+  have hx := allEnergy_basis_spans b.a f B q r q1 r1 q2 r2 s t hqr.1 hqr.2 h1.1 h1.2 h2.1 h2.2
+  have hy := allEnergy_basis_spans b.a f B Q R q1 r1 q2 r2 s t hQR.1 hQR.2 h1.1 h1.2 h2.1 h2.2
+  dsimp only at hx hy
+  simp only [h11,h12,h21,h22,mul_one,mul_zero,zero_mul,sub_zero,one_mul,zero_sub] at hx hy
+  rw [hq,hr] at hx
+  exact ⟨hx.1.trans hy.1.symm,hx.2.trans hy.2.symm⟩
+
+/-- Scalar data at a regular phase uniquely fix the global regular continuation. -/
+theorem fg9_scalar_canonical_cauchy {C K lam : ℝ} (b : RadiationCycle C K lam) (E s u0 w0 : ℝ) (hs : b.a s≠0) :
+    ∃ q r : ℝ → ℝ, CycleRegular b E q r ∧ q s/b.a s=u0 ∧
+      allEnergyW (b.a s) (b.v s) (allEnergyF (b.a s) (b.v s) C K E) (q s) (r s)=w0 ∧
+      (∀ t, b.a t≠0 → HasDerivAt (fun x => q x/b.a x) (allEnergyW (b.a t) (b.v t) (allEnergyF (b.a t) (b.v t) C K E) (q t) (r t)) t ∧
+        HasDerivAt (fun x => allEnergyW (b.a x) (b.v x) (allEnergyF (b.a x) (b.v x) C K E) (q x) (r x)) (scalarV C lam E (b.a t)*(q t/b.a t)) t) ∧
+      (∀ Q R : ℝ → ℝ, CycleRegular b E Q R → Q s/b.a s=u0 →
+        allEnergyW (b.a s) (b.v s) (allEnergyF (b.a s) (b.v s) C K E) (Q s) (R s)=w0 → ∀ t, Q t=q t ∧ R t=r t) := by
+  let f := allEnergyF (b.a s) (b.v s) C K E
+  obtain ⟨q,r,hq,hr,h⟩ := fg9_regular_exists b E s (b.a s*u0) (allEnergyR (b.a s) (b.v s) f u0 w0)
+  have hu : q s/b.a s=u0 := by rw [hq]; field_simp [hs]
+  have hw : allEnergyW (b.a s) (b.v s) f (q s) (r s)=w0 := by
+    rw [hq,hr]
+    exact (allEnergy_frame_inverse (b.a s) (b.v s) f u0 w0 0 0 hs).2.1
+  refine ⟨q,r,h,hu,hw,?_,?_⟩
+  · intro t ht
+    exact allEnergy_regular_to_scalar b.a b.v q r C K lam E t (ne_of_gt b.C_pos) ht (b.friedmann t) (b.da t) (b.dv t) (h.1 t) (h.2 t)
+  · intro Q R hQR hU hW t
+    have hq' : Q s=q s := by
+      have hh := (allEnergy_frame_inverse (b.a s) (b.v s) f 0 0 (Q s) (R s) hs).2.2.1
+      rw [hU,← hq] at hh
+      exact hh.symm
+    have hr' : R s=r s := by
+      have hh : allEnergyR (b.a s) (b.v s) f (Q s/b.a s) (allEnergyW (b.a s) (b.v s) f (Q s) (R s))=R s := (allEnergy_frame_inverse (b.a s) (b.v s) f 0 0 (Q s) (R s) hs).2.2.2
+      change allEnergyW (b.a s) (b.v s) f (Q s) (R s)=w0 at hW
+      rw [hU,hW,← hr] at hh
+      exact hh.symm
+    exact fg9_regular_unique b E s t Q R q r hQR h hq' hr'
+
+/-- The zero set is periodic even though the background itself is antiperiodic. -/
+theorem fg9_square_periodic {C K lam : ℝ} (b : RadiationCycle C K lam) :
+    Function.Periodic (fun t => (b.a t)^2) b.L := by
+  intro t
+  rw [b.anti t]
+  ring
+
+theorem fg9_square_integer_period {C K lam : ℝ} (b : RadiationCycle C K lam) (s : ℝ) (n : ℤ) :
+    (b.a (s+(n:ℝ)*b.L))^2=(b.a s)^2 := by
+  have h := (fg9_square_periodic b).int_mul n
+  simpa [zsmul_eq_mul] using h s
+
+/-- The stated half-cycle is the exact separation of the real zero crossings. -/
+theorem fg9_zero_lattice {C K lam : ℝ} (b : RadiationCycle C K lam) (t : ℝ) :
+    b.a t=0 ↔ ∃ n : ℤ, t=(n:ℝ)*b.L := by
+  constructor
+  · intro ht
+    let n : ℤ := ⌊t/b.L⌋
+    let s := t-(n:ℝ)*b.L
+    have hn : (n:ℝ)≤t/b.L := Int.floor_le _
+    have hn' : t/b.L<(n:ℝ)+1 := Int.lt_floor_add_one _
+    have hs : 0≤s := by dsimp [s]; linarith [(le_div_iff₀ b.L_pos).mp hn]
+    have hs' : s<b.L := by dsimp [s]; linarith [(div_lt_iff₀ b.L_pos).mp hn']
+    have he : s+(n:ℝ)*b.L=t := by dsimp [s]; ring
+    have hsq := fg9_square_integer_period b s n
+    rw [he,ht] at hsq
+    have hz : b.a s=0 := by nlinarith [hsq]
+    have hs0 : s=0 := by
+      by_contra hne
+      exact (ne_of_gt (b.positive s ⟨lt_of_le_of_ne hs (Ne.symm hne),hs'⟩)) hz
+    exact ⟨n,by dsimp [s] at hs0; linarith⟩
+  · rintro ⟨n,rfl⟩
+    have h := fg9_square_integer_period b 0 n
+    rw [zero_add,b.a_zero] at h
+    nlinarith [h]
+
+/-- All real crossings are simple, including those with negative velocity. -/
+theorem fg9_crossing_simple {C K lam : ℝ} (b : RadiationCycle C K lam) (s : ℝ) (hs : b.a s=0) :
+    (b.v s)^2=C ∧ b.v s≠0 := by
+  have h := b.friedmann s
+  rw [hs] at h
+  norm_num at h
+  exact ⟨h,by intro hz; rw [hz] at h; norm_num at h; linarith [b.C_pos]⟩
+
+/-- Fixed-phase bound for the Bardeen potential Phi=q/a^3.  All integer periods,
+not only forward iterates, are included. -/
+theorem fg9_positive_physical_bound {C K lam : ℝ} (b : RadiationCycle C K lam) (E s : ℝ)
+    (hE : 0<E) (hs : b.a s≠0) (q r : ℝ → ℝ) (h : CycleRegular b E q r) :
+    ∃ B : ℝ, ∀ n : ℤ, (q (s+(n:ℝ)*b.L)/(b.a (s+(n:ℝ)*b.L))^3)^2≤B := by
+  let D := fun t => ampSq (b.a t) (b.v t) E
+  let p := fun t => D t*r t+allEnergyL (b.a t) (b.v t) C K lam E*q t
+  have hj (t : ℝ) := allEnergy_to_amplitude_jet b.a b.v q r C K lam E t (ne_of_gt b.C_pos) (ne_of_gt (ampSq_pos (b.a t) (b.v t) C K lam E b.C_pos hE (b.friedmann t))) (b.friedmann t) (b.da t) (b.dv t) (h.1 t) (h.2 t)
+  let J := regularEnergy (phaseSq C K lam E) (D s) (q s) (p s)
+  let B := J*(C+(E-K)^2/(4*lam))/phaseSq C K lam E
+  refine ⟨B/(b.a s)^6,?_⟩
+  intro n
+  let t := s+(n:ℝ)*b.L
+  have hB : (q t)^2≤B := (background_global_bound b.a b.v q p C K lam E s t b.C_pos b.lam_pos hE b.friedmann b.da b.dv (fun x => (hj x).1) (fun x => (hj x).2)).1
+  have hsq : (b.a t)^2=(b.a s)^2 := fg9_square_integer_period b s n
+  have h6 : (b.a t)^6=(b.a s)^6 := by calc
+    (b.a t)^6 = ((b.a t)^2)^3 := by ring
+    _ = ((b.a s)^2)^3 := by rw [hsq]
+    _ = _ := by ring
+  change (q t/(b.a t)^3)^2≤B/(b.a s)^6
+  rw [div_pow, ← pow_mul]
+  change (q t)^2/(b.a t)^6≤B/(b.a s)^6
+  rw [h6]
+  exact div_le_div_of_nonneg_right hB (by positivity)
+
+/-- The physical mode ranges in the paper imply positive scalar energy. -/
+theorem fg9_physical_energies (k n q : ℝ) (hk : 0<k) (hn : 3≤n) :
+    0<k^2/3 ∧ 0<(n^2-1)/3 ∧ 0<(q^2+1)/3 := by
+  refine ⟨by positivity,?_,by positivity⟩
+  nlinarith
+
+/-- Differential Bardeen reduction from the stated radiation perturbation equation.
+This is a variable substitution, not a derivation of the Einstein field equations. -/
+theorem fg9_bardeen_reduction (a v Phi psi : ℝ → ℝ) (C K lam E t : ℝ)
+    (ha0 : a t≠0) (hF : (v t)^2=C-K*(a t)^2-lam*(a t)^4)
+    (ha : HasDerivAt a (v t) t) (hv : HasDerivAt v (-K*a t-2*lam*(a t)^3) t)
+    (hPhi : HasDerivAt Phi (psi t) t)
+    (hpsi : HasDerivAt psi (-4*(v t/a t)*psi t-(E+2*((-K*a t-2*lam*(a t)^3)*a t-(v t)^2)/(a t)^2+2*((v t/a t)^2-K))*Phi t) t) :
+    let u := fun x => (a x)^2*Phi x
+    let w := fun x => 2*a x*v x*Phi x+(a x)^2*psi x
+    HasDerivAt u (w t) t ∧ HasDerivAt w (scalarV C lam E (a t)*u t) t := by
+  dsimp only
+  constructor
+  · exact ((ha.pow 2).mul hPhi).congr_deriv (by ring)
+  · apply ((((ha.mul hv).const_mul 2).mul hPhi).add ((ha.pow 2).mul hpsi)).congr_deriv
+    unfold scalarV
+    field_simp [ha0]
+    rw [hF]
+    ring
+
+/-- The complex residue is a genuine punctured-neighbourhood limit. -/
+theorem fg9_complex_residue (A Q : ℂ → ℂ) (s v : ℂ)
+    (ha : HasDerivAt A v s) (ha0 : A s=0) (hv : v≠0) (hq : ContinuousAt Q s) :
+    Tendsto (fun z => (z-s)*(Q z/A z)) (𝓝[≠] s) (𝓝 (Q s/v)) := by
+  have hs : Tendsto (fun z => A z/(z-s)) (𝓝[≠] s) (𝓝 v) := by
+    simpa only [slope_fun_def_field,ha0,sub_zero] using ha.tendsto_slope
+  have hq' : Tendsto Q (𝓝[≠] s) (𝓝 (Q s)) := hq.mono_left nhdsWithin_le_nhds
+  apply (hq'.div hs hv).congr'
+  filter_upwards with z
+  change Q z/(A z/(z-s))=(z-s)*(Q z/A z)
+  rw [div_div_eq_mul_div,← mul_div_assoc,mul_comm (Q z) (z-s)]
+
+end LemScalar
+
+namespace LemScalar
+open Filter Topology
+
+/-- Translate the actual real-to-complex matching proof to every simple real zero.
+The complex coordinate z is measured from the crossing s. -/
+theorem fg9_all_crossings {C K lam : ℝ} (b : RadiationCycle C K lam) (E s : ℝ) (hs : b.a s=0)
+    (q r : ℝ → ℝ) (h : CycleRegular b E q r) :
+    ∃ A Q : ℂ → ℂ, AnalyticAt ℂ A 0 ∧ AnalyticAt ℂ Q 0 ∧ MeromorphicAt (fun z => Q z/A z) 0 ∧
+      (∀ᶠ (t : ℝ) in 𝓝 (0:ℝ), A (t:ℂ)=(b.a (t+s):ℂ) ∧ Q (t:ℂ)=(q (t+s):ℂ) ∧ Q (t:ℂ)/A (t:ℂ)=((q (t+s)/b.a (t+s):ℝ):ℂ)) := by
+  let a := fun t : ℝ => b.a (t+s)
+  let v := fun t : ℝ => b.v (t+s)
+  let q' := fun t : ℝ => q (t+s)
+  let r' := fun t : ℝ => r (t+s)
+  have ha (t : ℝ) : HasDerivAt a (v t) t := by
+    simpa [a,v] using (b.da (t+s)).comp t ((hasDerivAt_id t).add_const s)
+  have hv (t : ℝ) : HasDerivAt v (-K*a t-2*lam*(a t)^3) t := by
+    simpa [a,v] using (b.dv (t+s)).comp t ((hasDerivAt_id t).add_const s)
+  have hq (t : ℝ) : HasDerivAt q' (allEnergyF (a t) (v t) C K E*q' t+(a t)^2*r' t) t := by
+    simpa [a,v,q',r'] using (h.1 (t+s)).comp t ((hasDerivAt_id t).add_const s)
+  have hr (t : ℝ) : HasDerivAt r' (-allEnergyB (a t) (v t) C K lam E*q' t-allEnergyF (a t) (v t) C K E*r' t) t := by
+    simpa [a,v,q',r'] using (h.2 (t+s)).comp t ((hasDerivAt_id t).add_const s)
+  have hF (t : ℝ) : (v t)^2=C-K*(a t)^2-lam*(a t)^4 := b.friedmann (t+s)
+  have ha0 : a 0=0 := by simpa [a] using hs
+  have hv2 : (v 0)^2=C := by simpa [v] using (fg9_crossing_simple b s hs).1
+  have hv0 : v 0≠0 := by simpa [v] using (fg9_crossing_simple b s hs).2
+  let D := fun t => ampSq (a t) (v t) E
+  let p := fun t => D t*r' t+allEnergyL (a t) (v t) C K lam E*q' t
+  have hD0 : D 0=C := by simp [D,ampSq,ha0,hv2]
+  have hD : D 0≠0 := by rw [hD0]; exact ne_of_gt b.C_pos
+  have hDc : ContinuousAt D 0 := (ampSq_deriv a v E K lam 0 (ha 0) (hv 0)).continuousAt
+  have hDn : ∀ᶠ t in 𝓝 (0:ℝ), D t≠0 := hDc.eventually_ne hD
+  have hj : ∀ᶠ t in 𝓝 (0:ℝ),
+    let D := ampSq (a t) (v t) E
+    let d := ampJet (a t) (v t) E K lam
+    HasDerivAt a (v t) t ∧ HasDerivAt v (-K*a t-2*lam*(a t)^3) t ∧
+    HasDerivAt q' (d/(2*D)*q' t+(a t)^2/D*p t) t ∧ HasDerivAt p (d/(2*D)*p t-phaseSq C K lam E*(a t)^2/D*q' t) t := by
+    filter_upwards [hDn] with t ht
+    have hh := allEnergy_to_amplitude_jet a v q' r' C K lam E t (ne_of_gt b.C_pos) ht (hF t) (ha t) (hv t) (hq t) (hr t)
+    exact ⟨ha t,hv t,hh.1,hh.2⟩
+  obtain ⟨A,V,Q,P,hA,_,hQ,_,hm,he⟩ := complex_crossing_matches_real a v q' p C K lam E ha0 hv0 hv2 hj
+  refine ⟨A,Q,hA,hQ,hm,?_⟩
+  filter_upwards [he] with t ht
+  exact ⟨ht.1,ht.2.2.1,by rw [ht.1,ht.2.2.1]; norm_cast⟩
+
+/-- A single end-to-end statement for all scalar Cauchy data and all crossings. -/
+theorem fg9_scalar_canonical_meromorphic {C K lam : ℝ} (b : RadiationCycle C K lam) (E s u0 w0 : ℝ) (hs : b.a s≠0) :
+    ∃ q r : ℝ → ℝ, CycleRegular b E q r ∧ q s/b.a s=u0 ∧
+      allEnergyW (b.a s) (b.v s) (allEnergyF (b.a s) (b.v s) C K E) (q s) (r s)=w0 ∧
+      (∀ t, b.a t≠0 → HasDerivAt (fun x => q x/b.a x) (allEnergyW (b.a t) (b.v t) (allEnergyF (b.a t) (b.v t) C K E) (q t) (r t)) t ∧
+        HasDerivAt (fun x => allEnergyW (b.a x) (b.v x) (allEnergyF (b.a x) (b.v x) C K E) (q x) (r x)) (scalarV C lam E (b.a t)*(q t/b.a t)) t) ∧
+      (∀ Q R : ℝ → ℝ, CycleRegular b E Q R → Q s/b.a s=u0 →
+        allEnergyW (b.a s) (b.v s) (allEnergyF (b.a s) (b.v s) C K E) (Q s) (R s)=w0 → ∀ t, Q t=q t ∧ R t=r t) ∧
+      (∀ t, b.a t=0 → ∃ A Q : ℂ → ℂ, AnalyticAt ℂ A 0 ∧ AnalyticAt ℂ Q 0 ∧ MeromorphicAt (fun z => Q z/A z) 0 ∧
+        (∀ᶠ (x : ℝ) in 𝓝 (0:ℝ), A (x:ℂ)=(b.a (x+t):ℂ) ∧ Q (x:ℂ)=(q (x+t):ℂ) ∧ Q (x:ℂ)/A (x:ℂ)=((q (x+t)/b.a (x+t):ℝ):ℂ))) := by
+  obtain ⟨q,r,h,hu,hw,hd,hn⟩ := fg9_scalar_canonical_cauchy b E s u0 w0 hs
+  exact ⟨q,r,h,hu,hw,hd,hn,fun t ht => fg9_all_crossings b E t ht q r h⟩
+
+/-- The monodromy action on the scalar Cauchy frame, together with its uniform
+physical bound, follows for the same global canonical solution. -/
+theorem fg9_positive_stability {C K lam : ℝ} (b : RadiationCycle C K lam) (E s : ℝ)
+    (hE : 0<E) (hs : b.a s≠0) (q r : ℝ → ℝ) (h : CycleRegular b E q r) :
+    let D := fun t => ampSq (b.a t) (b.v t) E
+    let p := fun t => D t*r t+allEnergyL (b.a t) (b.v t) C K lam E*q t
+    let nu := Real.sqrt (phaseSq C K lam E)
+    let T := cycleAngle D b.a nu 0 b.L
+    (q (s+b.L)/b.a (s+b.L)=(-q s*Real.cos T-p s/nu*Real.sin T)/b.a s) ∧
+    (scalarW (b.a (s+b.L)) (b.v (s+b.L)) C lam (D (s+b.L)) (q (s+b.L)) (p (s+b.L)) =
+      scalarW (b.a s) (b.v s) C lam (D s) (-q s*Real.cos T-p s/nu*Real.sin T) (-p s*Real.cos T+nu*q s*Real.sin T)) ∧
+    (∃ B : ℝ, ∀ n : ℤ, (q (s+(n:ℝ)*b.L)/(b.a (s+(n:ℝ)*b.L))^3)^2≤B) := by
+  dsimp only
+  let D := fun t => ampSq (b.a t) (b.v t) E
+  let p := fun t => D t*r t+allEnergyL (b.a t) (b.v t) C K lam E*q t
+  have hj (t : ℝ) := allEnergy_to_amplitude_jet b.a b.v q r C K lam E t (ne_of_gt b.C_pos) (ne_of_gt (ampSq_pos (b.a t) (b.v t) C K lam E b.C_pos hE (b.friedmann t))) (b.friedmann t) (b.da t) (b.dv t) (h.1 t) (h.2 t)
+  have hm := background_scalar_period b.a b.v q p C K lam E b.L s b.C_pos b.lam_pos hE b.friedmann b.da b.dv b.anti (fun t => (hj t).1) (fun t => (hj t).2)
+  exact ⟨hm.1,hm.2,fg9_positive_physical_bound b E s hE hs q r h⟩
+
+end LemScalar
+
+#print axioms LemScalar.fg9_inverse_shear_algebra
+#print axioms LemScalar.fg9_amplitude_to_allEnergy
+#print axioms LemScalar.fg9_regular_exists
+#print axioms LemScalar.fg9_regular_unique
+#print axioms LemScalar.fg9_scalar_canonical_cauchy
+#print axioms LemScalar.fg9_square_periodic
+#print axioms LemScalar.fg9_square_integer_period
+#print axioms LemScalar.fg9_zero_lattice
+#print axioms LemScalar.fg9_crossing_simple
+#print axioms LemScalar.fg9_positive_physical_bound
+#print axioms LemScalar.fg9_physical_energies
+#print axioms LemScalar.fg9_bardeen_reduction
+#print axioms LemScalar.fg9_complex_residue
+#print axioms LemScalar.fg9_all_crossings
+#print axioms LemScalar.fg9_scalar_canonical_meromorphic
+#print axioms LemScalar.fg9_positive_stability
