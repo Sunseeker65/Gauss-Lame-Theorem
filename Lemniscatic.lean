@@ -346,7 +346,7 @@ theorem regularEnergy_deriv (D a q p : ℝ → ℝ) (N d t : ℝ)
   unfold regularEnergy
   have hn := ((hq.pow 2).const_mul N).add (hp.pow 2)
   apply (hn.div hd hD).congr_deriv
-  simp only [Pi.add_apply, Pi.mul_apply]
+  simp only [Pi.add_apply, Pi.pow_apply]
   have he := regular_energy_identity (D t) d (a t) N (q t) (p t) hD
   apply (div_eq_iff (pow_ne_zero 2 hD)).2
   linear_combination he
@@ -451,10 +451,10 @@ theorem scalar_frame_inverse (a v C lam D u w q p : ℝ)
   constructor
   · field_simp [ha]
   constructor
-  · field_simp [ha, hD] <;> ring
+  · field_simp [ha, hD]; ring
   constructor
   · field_simp [ha]
-  · field_simp [ha, hD] <;> ring
+  · field_simp [ha, hD]; ring
 
 /-- First scalar equation under the inverse state map. -/
 theorem scalar_frame_q (a v C K lam E u w : ℝ) (ha : a ≠ 0)
@@ -468,8 +468,8 @@ theorem scalar_frame_q (a v C K lam E u w : ℝ) (ha : a ≠ 0)
   unfold ampSq ampJet
   ring
 
-/-- Second scalar equation under the inverse state map, including all coefficient jets. -/
 set_option maxHeartbeats 2000000 in
+/-- Second scalar equation under the inverse state map, including all coefficient jets. -/
 theorem scalar_frame_p (a v C K lam E u w : ℝ) (ha : a ≠ 0)
     (hD : ampSq a v E ≠ 0) (hF : v^2 = C-K*a^2-lam*a^4) :
     (((v*ampSq a v E+a*ampJet a v E K lam)*w+a*ampSq a v E*(scalarV C lam E a*u)
@@ -509,7 +509,7 @@ theorem scalar_to_regular (a v u w : ℝ → ℝ) (C K lam E t : ℝ)
   · unfold scalarP
     apply (hnum.div (ha.pow 2) (pow_ne_zero 2 ha0)).congr_deriv
     have hh := scalar_frame_p (a t) (v t) C K lam E (u t) (w t) ha0 hD hF
-    simp only [Pi.mul_apply, Pi.add_apply] at *
+    simp only [Pi.mul_apply, Pi.add_apply, Pi.pow_apply] at *
     convert hh using 1 <;> ring
 
 /-- First scalar equation under the forward state map. -/
@@ -524,8 +524,8 @@ theorem regular_frame_u (a v C K lam E q p : ℝ) (ha : a ≠ 0)
   unfold ampSq ampJet
   ring
 
-/-- Second scalar equation under the forward state map. -/
 set_option maxHeartbeats 2000000 in
+/-- Second scalar equation under the forward state map. -/
 theorem regular_frame_w (a v C K lam E q p : ℝ) (ha : a ≠ 0)
     (hD : ampSq a v E ≠ 0) (hF : v^2 = C-K*a^2-lam*a^4) :
     let D := ampSq a v E
@@ -567,8 +567,8 @@ theorem regular_to_scalar (a v q p : ℝ → ℝ) (C K lam E t : ℝ)
   · unfold scalarW
     apply (hn.div ht (mul_ne_zero (pow_ne_zero 2 ha0) hD)).congr_deriv
     have hh := regular_frame_w (a t) (v t) C K lam E (q t) (p t) ha0 hD hF
-    simp only [Pi.mul_apply, Pi.add_apply] at *
-    dsimp only at hh
+    simp only [Pi.mul_apply] at *
+
     convert hh using 1 <;> ring
 
 /-- No division at a crossing: a zero is simple and D is exactly C. -/
@@ -588,7 +588,7 @@ theorem crossing_frame_data (a v C K lam E : ℝ) (hC : 0 < C)
 theorem scalar_frame_flip (a v C lam D q p : ℝ) :
     q/(-a) = -(q/a) ∧ scalarW (-a) (-v) C lam D q p = -scalarW a v C lam D q p := by
   constructor
-  · exact div_neg q a
+  · exact div_neg q
   · unfold scalarW
     simp only [neg_sq]
     rw [show (-a)^3 = -(a^3) by ring]
@@ -650,13 +650,13 @@ theorem regular_trig_solution (D a d theta : ℝ → ℝ) (nu A B : ℝ)
   have hs0 : Real.sqrt (D t) ≠ 0 := ne_of_gt (Real.sqrt_pos.2 (hD t))
   constructor
   · apply (hr.mul ((hcos.const_mul A).add (hsin.const_mul B))).congr_deriv
-    simp only [Pi.mul_apply, Pi.add_apply, Function.comp_apply]
+    simp only [Pi.add_apply, Function.comp_apply]
     generalize hR : Real.sqrt (D t) = R at hs hs0 ⊢
     rw [← hs]
     field_simp [hs0]
     ring
   · apply ((hr.const_mul nu).mul ((hcos.const_mul B).sub (hsin.const_mul A))).congr_deriv
-    simp only [Pi.mul_apply, Pi.sub_apply, Function.comp_apply]
+    simp only [Pi.sub_apply, Function.comp_apply]
     generalize hR : Real.sqrt (D t) = R at hs hs0 ⊢
     rw [← hs]
     field_simp [hs0]
@@ -683,10 +683,12 @@ theorem regularFlow_exists (D a d : ℝ → ℝ) (nu s q0 p0 : ℝ)
     rw [ht0, Real.cos_zero, Real.sin_zero]
     dsimp only [A, B]
     field_simp [hs0, ne_of_gt hnu]
+    ring
   · dsimp only [p]
     rw [ht0, Real.cos_zero, Real.sin_zero]
     dsimp only [A, B]
     field_simp [hs0, ne_of_gt hnu]
+    ring
   · intro t
     exact (regular_trig_solution D a d theta nu A B hD hd ht t).1
   · intro t
@@ -717,11 +719,13 @@ theorem regularFlow_formula (D a d q p : ℝ → ℝ) (nu s t : ℝ)
     rw [ht0, Real.cos_zero, Real.sin_zero]
     dsimp only [A, B]
     field_simp [hs0, ne_of_gt hnu]
+    ring
   have hP : P s = p s := by
     dsimp only [P]
     rw [ht0, Real.cos_zero, Real.sin_zero]
     dsimp only [A, B]
     field_simp [hs0, ne_of_gt hnu]
+    ring
   exact regularSystem_unique D a q p Q P d (nu^2) s (sq_pos_of_ne_zero (ne_of_gt hnu)) hD hd hq hp
     (fun x => (regular_trig_solution D a d theta nu A B hD hd ht x).1)
     (fun x => (regular_trig_solution D a d theta nu A B hD hd ht x).2) hQ.symm hP.symm t
@@ -741,13 +745,13 @@ theorem cycleAngle_periodic (D a : ℝ → ℝ) (nu L s : ℝ)
   have hg (t : ℝ) : HasDerivAt (fun x => f (x+L)-f x) 0 t := by
     have hh := ((hf (t+L)).comp t ((hasDerivAt_id t).add_const L)).sub (hf t)
     apply hh.congr_deriv
-    simp only [id_eq, mul_one, hDp, hap, neg_sq, sub_self]
+    simp only [mul_one, hDp, hap, neg_sq, sub_self]
   have hconst := is_const_of_deriv_eq_zero (fun x => (hg x).differentiableAt) (fun x => (hg x).deriv) s 0
   have hsub : cycleAngle D a nu s (s+L) = f (s+L)-f s := by
     dsimp only [f, cycleAngle]
     have hc : Continuous (fun x => nu*(a x)^2/D x) :=
       (continuous_const.mul (hca.pow 2)).div hcD (fun x => ne_of_gt (hD x))
-    have hh := intervalIntegral.integral_add_adjacent_intervals (hc.intervalIntegrable 0 s) (hc.intervalIntegrable s (s+L))
+    have hh := intervalIntegral.integral_add_adjacent_intervals (hc.intervalIntegrable (μ := volume) 0 s) (hc.intervalIntegrable (μ := volume) s (s+L))
     linarith
   rw [hsub, hconst]
   simp [f, cycleAngle]
@@ -816,14 +820,14 @@ theorem scalarMonodromy_resonant (T : ℝ) (h : Real.cos T = 1 ∨ Real.cos T = 
   have hs : Real.sin T = 0 := by
     rcases h with h | h <;> nlinarith [Real.sin_sq_add_cos_sq T]
   ext i j
-  fin_cases i <;> fin_cases j <;> simp [scalarMonodromy, hs, Matrix.one_apply]
+  fin_cases i <;> fin_cases j <;> simp [scalarMonodromy, hs]
 
 /-- An additional invariant: normalized monodromy is exactly orthogonal. -/
 theorem scalarMonodromy_orthogonal (T : ℝ) :
     (scalarMonodromy T).transpose * scalarMonodromy T = 1 := by
   ext i j
   fin_cases i <;> fin_cases j <;>
-    simp [scalarMonodromy, Matrix.mul_apply, Fin.sum_univ_two, Matrix.one_apply] <;>
+    simp [scalarMonodromy, Matrix.mul_apply, Fin.sum_univ_two] <;>
     nlinarith [Real.sin_sq_add_cos_sq T]
 
 end LemScalar
@@ -983,7 +987,7 @@ theorem scalarFrame_inverse (a v C lam D nu : ℝ) (ha : a ≠ 0) (hD : D ≠ 0)
     scalarFrameInv a v C lam D nu * scalarFrame a v C lam D nu = 1 ∧
     scalarFrame a v C lam D nu * scalarFrameInv a v C lam D nu = 1 := by
   constructor <;> ext i j <;> fin_cases i <;> fin_cases j <;>
-    simp [scalarFrame, scalarFrameInv, Matrix.mul_apply, Fin.sum_univ_two, Matrix.one_apply] <;>
+    simp [scalarFrame, scalarFrameInv, Matrix.mul_apply, Fin.sum_univ_two] <;>
     field_simp [ha,hD,hn] <;> ring
 
 /-- Monodromy expressed in the original scalar Cauchy frame. -/
