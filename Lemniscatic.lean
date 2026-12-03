@@ -6353,14 +6353,16 @@ theorem h4_jet_div {f g : ℂ → ℝ} {z : ℂ} {fx fy gx gy : ℝ}
   have hi : H4Jet (fun w => (g w)⁻¹) z (-gx/(g z)^2) (-gy/(g z)^2) := by
     have h := ((hasDerivAt_inv hn).hasFDerivAt).comp z hG
     refine ⟨_,h,?_,?_⟩
-    · simp [ContinuousLinearMap.comp_apply,hGx,div_eq_mul_inv,smul_eq_mul] <;> ring
-    · simp [ContinuousLinearMap.comp_apply,hGy,div_eq_mul_inv,smul_eq_mul] <;> ring
+    · simp [ContinuousLinearMap.comp_apply,hGx,div_eq_mul_inv,smul_eq_mul]
+    · simp [ContinuousLinearMap.comp_apply,hGy,div_eq_mul_inv,smul_eq_mul]
   have h := h4_jet_mul hf hi
   change H4Jet (fun w => f w * (g w)⁻¹) z _ _ at h
   have ex : fx * (g z)⁻¹ + f z * (-gx/(g z)^2) = (fx*g z-f z*gx)/(g z)^2 := by
-    field_simp [hn] <;> ring
+    field_simp [hn]
+    ring
   have ey : fy * (g z)⁻¹ + f z * (-gy/(g z)^2) = (fy*g z-f z*gy)/(g z)^2 := by
-    field_simp [hn] <;> ring
+    field_simp [hn]
+    ring
   rw [ex,ey] at h
   simpa only [div_eq_mul_inv] using h
 
