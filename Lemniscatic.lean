@@ -7208,10 +7208,9 @@ theorem h14_meromorphic_identity (f g : ℂ → ℂ)
     exact hh (sub_eq_zero.mpr (hr t ⟨ht0,hte⟩))
   intro z
   have hz : meromorphicOrderAt F z = ⊤ := by
-    first
-    | exact MeromorphicOn.meromorphicOrderAt_eq_top_of_isPreconnected hF
-        isPreconnected_univ (Set.mem_univ (0:ℂ)) (Set.mem_univ z) hzero
-    | exact?
+    by_contra hn
+    exact (MeromorphicOn.meromorphicOrderAt_ne_top_of_isPreconnected hF
+      isPreconnected_univ (Set.mem_univ z) (Set.mem_univ (0:ℂ)) hn) hzero
   filter_upwards [meromorphicOrderAt_eq_top_iff.1 hz] with w hw
   exact sub_eq_zero.mp hw
 
@@ -7271,7 +7270,7 @@ theorem h14_half_shift_real {C K lam : ℝ} (b : RadiationCycle C K lam)
   have hDn : D≠0 := ne_of_gt hDp
   have hJp : 0<K+2*lam*b.M := by nlinarith [mul_pos b.lam_pos b.M_pos]
   have hJ : K+2*lam*b.M≠0 := ne_of_gt hJp
-  have hr : z.re=t+b.L/2 := by simp [z,h14Delta,Complex.add_re,Complex.mul_re] <;> ring
+  have hr : z.re=t+b.L/2 := by simp [z,h14Delta,Complex.add_re,Complex.mul_re]
   have hi : z.im=d.L/2 := by simp [z,h14Delta,Complex.add_im,Complex.mul_im]
   have hp : b.a z.re=B*b.v t/D := by rw [hr,((h4_cycle_quarter_shift b).1 t).1]; rfl
   have hv : b.v z.re= -B*(K+2*lam*b.M)*b.a t/D := by rw [hr,((h4_cycle_quarter_shift b).1 t).2]; rfl
