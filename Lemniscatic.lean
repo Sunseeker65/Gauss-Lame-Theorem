@@ -90,8 +90,7 @@ theorem hubble_weierstrass (C K lam : ℝ) (a : ℝ → ℝ) (v t : ℝ) (ha : a
     have hinv := h2.inv (pow_ne_zero 2 ha)
     have htot := ((hinv.const_mul C).sub (h2.const_mul lam)).sub_const (K / 3)
     refine htot.congr_deriv ?_
-    field_simp
-    ring
+    field_simp <;> ring
   · rw [mul_pow, hF]
     simp only [g2, g3]
     field_simp
@@ -225,3 +224,104 @@ end LemScalar
 #print axioms LemScalar.lame_cn
 #print axioms LemScalar.lame_dn
 #print axioms LemScalar.cn_friedmann
+
+namespace LemScalar
+
+/-! ## Package B: constructive amplitude and regular first-order system
+The scalar variable is q = a*u. The auxiliary variable p is normalized so that
+q' = (D'/2D) q + (a²/D) p, p' = (D'/2D) p - (N a²/D) q.
+Here D = v² + E a² and N = E ((E-K)² + 4 C lam).
+No analytic continuation or global existence is assumed in the algebraic lemmas.
+-/
+
+noncomputable def ampSq (a v E : ℝ) : ℝ := v^2 + E*a^2
+noncomputable def phaseSq (C K lam E : ℝ) : ℝ := E*((E-K)^2+4*C*lam)
+noncomputable def ampJet (a v E K lam : ℝ) : ℝ :=
+  2*a*v*(E-K-2*lam*a^2)
+noncomputable def ampJet2 (a v E K lam : ℝ) : ℝ :=
+  2*(v^2+a*(-K*a-2*lam*a^3))*(E-K-2*lam*a^2)-8*lam*a^2*v^2
+
+/-- Strict positivity, including at a zero or a turnaround. -/
+theorem ampSq_pos (a v C K lam E : ℝ) (hC : 0 < C) (hE : 0 < E)
+    (hF : v^2 = C-K*a^2-lam*a^4) : 0 < ampSq a v E := by
+  unfold ampSq
+  by_cases ha : a = 0
+  · subst a
+    have hv : v^2 = C := by simpa using hF
+    simp only [zero_pow (by decide : 2 ≠ 0), mul_zero, add_zero]
+    rw [hv]
+    exact hC
+  · have h : 0 < a^2 := sq_pos_of_ne_zero ha
+    nlinarith [mul_pos hE h, sq_nonneg v]
+
+/-- The squared phase speed constant is strictly positive. -/
+theorem phaseSq_pos (C K lam E : ℝ) (hC : 0 < C) (hl : 0 < lam)
+    (hE : 0 < E) : 0 < phaseSq C K lam E := by
+  unfold phaseSq
+  apply mul_pos hE
+  nlinarith [sq_nonneg (E-K), mul_pos hC hl]
+
+/-- The first amplitude jet follows from the background ODE. -/
+theorem ampSq_deriv (a v : ℝ → ℝ) (E K lam t : ℝ)
+    (ha : HasDerivAt a (v t) t)
+    (hv : HasDerivAt v (-K*a t-2*lam*a t^3) t) :
+    HasDerivAt (fun s => ampSq (a s) (v s) E)
+      (ampJet (a t) (v t) E K lam) t := by
+  unfold ampSq ampJet
+  exact ((hv.pow 2).add ((ha.pow 2).const_mul E)).congr_deriv (by ring)
+
+/-- The second amplitude jet follows by the product rule. -/
+theorem ampJet_deriv (a v : ℝ → ℝ) (E K lam t : ℝ)
+    (ha : HasDerivAt a (v t) t)
+    (hv : HasDerivAt v (-K*a t-2*lam*a t^3) t) :
+    HasDerivAt (fun s => ampJet (a s) (v s) E K lam)
+      (ampJet2 (a t) (v t) E K lam) t := by
+  unfold ampJet ampJet2
+  have hc : HasDerivAt (fun s => E-K-2*lam*a s^2)
+      (- (2*lam*(2*a t*v t))) t := by
+    exact ((hasDerivAt_const t (E-K)).sub ((ha.pow 2).const_mul (2*lam))).congr_deriv (by ring)
+  have hb := ((ha.const_mul (2:ℝ)).mul hv).mul hc
+  exact hb.congr_deriv (by ring)
+
+/-- The denominator-free amplitude identity.  This is the key cancellation in
+    the constructive proof and holds at the zeros as well. -/
+theorem amplitude_identity (a v C K lam E : ℝ)
+    (hF : v^2 = C-K*a^2-lam*a^4) :
+    a*(2*ampSq a v E*ampJet2 a v E K lam - (ampJet a v E K lam)^2
+      +4*(E-K+2*lam*a^2)*(ampSq a v E)^2-4*phaseSq C K lam E*a^4)
+      -4*v*ampSq a v E*ampJet a v E K lam = 0 := by
+  unfold ampSq ampJet ampJet2 phaseSq
+  linear_combination (16*E*a^5*lam)*hF
+
+/-- The coefficient of q in the transformed scalar ODE. -/
+theorem rescaled_potential (a v C K lam E : ℝ) (ha : a ≠ 0)
+    (hF : v^2 = C-K*a^2-lam*a^4) :
+    2*v^2/a^2-(-K*a-2*lam*a^3)/a-(2*C/a^2-2*lam*a^2)+E
+      = E-K+2*lam*a^2 := by
+  rw [hF]
+  field_simp
+  ring
+
+/-- Pointwise algebra for the conserved energy of the regular first-order system. -/
+theorem regular_energy_identity (D d a N q p : ℝ) (hD : D ≠ 0) :
+    (2*N*q*(d/(2*D)*q+a^2/D*p)+2*p*(d/(2*D)*p-N*a^2/D*q))*D
+      -(N*q^2+p^2)*d = 0 := by
+  field_simp
+  ring
+
+/-- A positive quadratic invariant bounds the rescaled scalar variable. -/
+theorem regular_energy_bound (D N q p J : ℝ) (hN : 0 < N)
+    (hJ : N*q^2+p^2 = J*D) : q^2 ≤ J*D/N := by
+  apply (le_div_iff₀ hN).2
+  nlinarith [sq_nonneg p]
+
+end LemScalar
+
+#print axioms LemScalar.ampSq_pos
+#print axioms LemScalar.phaseSq_pos
+#print axioms LemScalar.ampSq_deriv
+#print axioms LemScalar.ampJet_deriv
+#print axioms LemScalar.amplitude_identity
+#print axioms LemScalar.rescaled_potential
+#print axioms LemScalar.regular_energy_identity
+#print axioms LemScalar.regular_energy_bound
