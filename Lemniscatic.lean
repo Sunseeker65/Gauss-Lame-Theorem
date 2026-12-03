@@ -1649,7 +1649,10 @@ theorem zeroScalar_wronskian (a v C K lam M : ℝ) (ha : a≠0)
   have hv : v^2 = (M-a^2)*(K+lam*(M+a^2)) := by rw [hF,hC]; ring
   unfold zeroScalarG
   rw [div_pow, hv, hC]
-  field_simp [ha,hS,hB]
+  have hS' : M * lam * 2 + K ≠ 0 := by
+    rw [show M * lam * 2 + K = K + 2 * lam * M by ring]
+    exact hS
+  field_simp [ha,hS,hB,hS']
   ring
 
 /-- The second derivative identity is valid even at v=0 (a!=0). -/
@@ -1917,7 +1920,7 @@ theorem allEnergyInvariant_at_zero (v C K lam E q r : ℝ) (hC : C≠0) (hv : v^
   rw [hv]
   simp
   field_simp [hC]
-  simp
+  exact Or.inl (Or.inl (add_comm _ _))
 
 /-- Negative E has a strictly negative scalar spectral determinant. -/
 theorem scalar_negative_discriminant (C K lam E : ℝ) (hC : 0<C) (hl : 0<lam) (hE : E<0) :
@@ -2043,7 +2046,6 @@ theorem bloch_parameter_exists (C K lam h : ℝ) (hC : 0<C) (hl : 0<lam) :
   refine ⟨(K+h^2+d)/(2*lam),div_pos hd (by positivity),?_⟩
   have heq : lam*((K+h^2+d)/(2*lam))=(K+h^2+d)/2 := by
     field_simp [ne_of_gt hl]
-    ring
   rw [heq]
   calc
     C = (d^2-(K+h^2)^2)/(4*lam) := by rw [hd2]; field_simp [ne_of_gt hl]; ring
@@ -2191,9 +2193,9 @@ theorem scalarBloch_equations (a v C K lam h S : ℝ) (hC : C≠0) (hS : 0<S)
     let q := v+h*a
     let r := scalarBlochRFactor a v C K lam h S
     let f := allEnergyF a v C K (-h^2)
-    let b := allEnergyB a v C K lam (-h^2)
-    -K*a-2*lam*a^3+h*v+scalarBlochRate a h S*q=f*q+a^2*r ∧
-    scalarBlochRJet a v C K lam h S+scalarBlochRate a h S*r= -b*q-f*r := by
+    let b := allEnergyB a v C K lam (-h^2);
+    (-K*a-2*lam*a^3+h*v+scalarBlochRate a h S*q=f*q+a^2*r) ∧
+    (scalarBlochRJet a v C K lam h S+scalarBlochRate a h S*r= -b*q-f*r) := by
   dsimp only
   have hden : a^2+S≠0 := ne_of_gt (by positivity)
   have hf0 : v^2-C+K*a^2+lam*a^4=0 := by linarith
@@ -2286,7 +2288,9 @@ theorem scalarBloch_period (a v : ℝ → ℝ) (h S L t : ℝ) (hS : 0<S)
       h*(2*blochPrimitive a S L-L)+h*(2*blochPrimitive a S t-t) := by ring
   rw [he,Real.exp_add]
   rw [show -v t+h*(-a t)=-(v t+h*a t) by ring]
-  simp [mul_assoc,mul_div_assoc]
+  have hneg (x y : ℝ) : (-x) / (-y) = x / y := by simp
+  rw [mul_neg, hneg]
+  ring
 
 noncomputable def tensorBlochRate (a v h S : ℝ) : ℝ := (h*a^2-a*v)/(a^2+S)
 noncomputable def tensorBlochRateJet (a v K lam h S : ℝ) : ℝ :=
@@ -2313,7 +2317,7 @@ theorem tensorBlochWFactor_deriv (a v : ℝ → ℝ) (K lam h S t : ℝ) (hS : 0
   have hm : HasDerivAt (fun x => tensorBlochRate (a x) (v x) h S)
       (tensorBlochRateJet (a t) (v t) K lam h S) t := hn.div hd hden
   unfold tensorBlochWFactor tensorBlochWJet
-  exact ((hacc.add (hv.const_mul h)).add (hm.mul hq)).congr_deriv (by ring)
+  exact ((hacc.add (hv.const_mul h)).add (hm.mul hq)).congr_deriv (by simp only [Pi.add_apply]; ring)
 
 set_option maxHeartbeats 4000000 in
 /-- Exact tensor differential identity; certificate uses only the two background equations. -/
@@ -2356,7 +2360,6 @@ theorem tensorBlochScale_deriv (a v : ℝ → ℝ) (h S t : ℝ) (hS : 0<S)
   generalize hR : Real.sqrt ((a t)^2+S)=R at hr0 hr2 ⊢
   rw [← hr2]
   field_simp [hr0]
-  ring
 
 /-- Actual tensor Bloch solution, valid even at the zeros of D_T. -/
 theorem tensorBloch_jet (a v : ℝ → ℝ) (C K lam h S t : ℝ) (hS : 0<S)
@@ -2369,7 +2372,7 @@ theorem tensorBloch_jet (a v : ℝ → ℝ) (C K lam h S t : ℝ) (hS : 0<S)
   have hw := tensorBlochWFactor_deriv a v K lam h S t hS ha hv
   constructor
   · unfold tensorBlochY tensorBlochW tensorBlochWFactor
-    exact (hs.mul hq).congr_deriv (by ring)
+    exact (hs.mul hq).congr_deriv (by simp only [Pi.add_apply]; ring)
   · unfold tensorBlochY tensorBlochW
     apply (hs.mul hw).congr_deriv
     have hh := tensorBloch_equation (a t) (v t) C K lam h S hS hF hr
@@ -2384,7 +2387,10 @@ theorem tensorBloch_period (a v : ℝ → ℝ) (h S L t : ℝ) (hS : 0<S)
   have hca : Continuous a := continuous_iff_continuousAt.2 (fun x => (ha x).continuousAt)
   have hvp := background_velocity_flip a v L t ha hap
   unfold tensorBlochY tensorBlochScale
-  rw [hvp,hap t,blochPrimitive_period a S L t hS hca hap,neg_sq,mul_add,Real.exp_add]
+  rw [hvp,hap t,blochPrimitive_period a S L t hS hca hap,neg_sq]
+  have he : h*(blochPrimitive a S t+blochPrimitive a S L) =
+      h*blochPrimitive a S t+h*blochPrimitive a S L := by ring
+  rw [he, Real.exp_add]
   ring
 
 /-- Actual eigenmode at the lower tensor edge and its independent secular partner. -/
@@ -2444,22 +2450,26 @@ open MeasureTheory Filter Topology
 
 /-- A differentiable real clock with a uniformly positive derivative admits a
     continuous, differentiable inverse on the entire real line. -/
-theorem clock_global_inverse (F g : ℝ → ℝ) (m : ℝ) (hm : 0<m)
-    (hF : ∀ x, HasDerivAt F (g x) x) (hg : ∀ x, m≤g x) (h0 : F 0=0) :
+theorem clock_global_inverse (F g : ℝ → ℝ) (lowerBound : ℝ) (hm : 0 < lowerBound)
+    (hF : ∀ x, HasDerivAt F (g x) x) (hg : ∀ x, lowerBound ≤ g x) (h0 : F 0=0) :
     ∃ θ : ℝ → ℝ, (∀ t, F (θ t)=t) ∧ (∀ x, θ (F x)=x) ∧ StrictMono θ ∧
       (∀ t, HasDerivAt θ ((g (θ t))⁻¹) t) := by
   have hmono : StrictMono F := strictMono_of_deriv_pos (fun x => by rw [(hF x).deriv]; exact lt_of_lt_of_le hm (hg x))
-  have hlin : Monotone (fun x => F x-m*x) := by
-    have hd (x : ℝ) : HasDerivAt (fun t => F t-m*t) (g x-m) x :=
-      ((hF x).sub ((hasDerivAt_id x).const_mul m)).congr_deriv (by ring)
+  have hlin : Monotone (fun x => F x-lowerBound*x) := by
+    have hd (x : ℝ) : HasDerivAt (fun t => F t-lowerBound*t) (g x-lowerBound) x :=
+      ((hF x).sub ((hasDerivAt_id x).const_mul lowerBound)).congr_deriv (by ring)
     exact monotone_of_deriv_nonneg (fun x => (hd x).differentiableAt)
       (fun x => by rw [(hd x).deriv]; exact sub_nonneg.mpr (hg x))
   have hcont : Continuous F := continuous_iff_continuousAt.2 (fun x => (hF x).continuousAt)
   have hsurj : Function.Surjective F := by
     intro y
-    let R := |y|/m+1
+    let R := |y|/lowerBound+1
     have hR : 0<R := by dsimp [R]; positivity
-    have hRm : m*R=|y|+m := by dsimp [R]; field_simp [ne_of_gt hm]; ring
+    have hRm : lowerBound*R=|y|+lowerBound := by
+      dsimp [R]
+      calc
+        lowerBound * (|y| / lowerBound + 1) = (|y| / lowerBound) * lowerBound + lowerBound := by ring
+        _ = |y| + lowerBound := by rw [div_mul_cancel₀ _ (ne_of_gt hm)]
     have hhi := hlin (show (0:ℝ)≤R from hR.le)
     have hlo := hlin (show -R≤(0:ℝ) by linarith)
     dsimp only at hhi hlo
@@ -2517,7 +2527,7 @@ theorem background_periodic_exists (C K lam : ℝ) (hC : 0<C) (hl : 0<lam) :
   have hb (x : ℝ) : 0<b x := Real.sqrt_pos.2 (hrad x)
   have hb2 (x : ℝ) : (b x)^2=K+lam*M*(1+(Real.sin x)^2) := Real.sq_sqrt (hrad x).le
   have hcB : Continuous b := by
-    dsimp [b,phaseSpeed]
+    change Continuous (fun x : ℝ => Real.sqrt (K+lam*M*(1+(Real.sin x)^2)))
     fun_prop
   have hc : Continuous (fun x => (b x)⁻¹) := hcB.inv₀ (fun x => ne_of_gt (hb x))
   have hF (x : ℝ) : HasDerivAt F ((b x)⁻¹) x :=
@@ -2683,7 +2693,8 @@ theorem tensor_upper_edge_pair (a v : ℝ → ℝ) (C K lam S t : ℝ)
         _ = -(a t)*(S+2*(a t)^2)/(S+(a t)^2)^2*((v t)^2-C+K*(a t)^2+lam*(a t)^4)+
           (a t)^5/(S*(S+(a t)^2)^2)*(C-S*(lam*S-K)) := by
             dsimp [m,g,V]
-            unfold tensorBlochRate tensorBlochRateJet tensorBlochWFactor tensorV blochKernel
+            unfold tensorBlochRateJet tensorBlochWFactor tensorV blochKernel
+            unfold tensorBlochRate
             field_simp [hd,hd',ne_of_gt hS]
             ring
         _ = 0 := by rw [hf0,hr0]; ring
