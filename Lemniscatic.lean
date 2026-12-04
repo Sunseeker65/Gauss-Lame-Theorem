@@ -512,7 +512,7 @@ theorem scalar_to_regular (a v u w : ℝ → ℝ) (C K lam E t : ℝ)
     have hh := scalar_frame_p (a t) (v t) C K lam E (u t) (w t) ha0 hD hF
     simp only [Pi.mul_apply, Pi.add_apply, Pi.pow_apply] at *
     unfold scalarP at hh
-    first | exact hh | (convert hh using 1 <;> ring)
+    exact hh
 
 /-- First scalar equation under the forward state map. -/
 theorem regular_frame_u (a v C K lam E q p : ℝ) (ha : a ≠ 0)
@@ -1528,9 +1528,7 @@ theorem crossing_cubic_primitive_limit (a g X : ℝ → ℝ) (t v : ℝ)
     rw [div_pow, div_mul_eq_mul_div, div_div, mul_comm ((x-t)^2) 3]
   have hf : ∀ᶠ x in 𝓝[≠] t, HasDerivAt X ((a x)^2*g x) x := Eventually.of_forall hX
   have hd (x : ℝ) : HasDerivAt (fun z : ℝ => (z-t)^3) (3*(x-t)^2) x := by
-    convert ((hasDerivAt_id x).sub_const t).pow 3 using 1
-    try simp only [id_eq]
-    ring
+    convert ((hasDerivAt_id x).sub_const t).pow 3 using 1 <;> first | rfl | ring
   have hd' : ∀ᶠ x in 𝓝[≠] t, HasDerivAt (fun z : ℝ => (z-t)^3) (3*(x-t)^2) x :=
     Eventually.of_forall hd
   have hne : ∀ᶠ x in 𝓝[≠] t, 3*(x-t)^2 ≠ 0 := by

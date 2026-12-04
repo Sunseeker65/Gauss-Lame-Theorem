@@ -5,7 +5,7 @@ defaultTargets = ["Lemniscatic"]
 [[require]]
 name = "mathlib"
 scope = "leanprover-community"
-rev = "9fb10993c11c9e7abfa291e86fb499b6e1f4da82"
+rev = "v4.36.0"
 
 [[lean_lib]]
 name = "Lemniscatic"

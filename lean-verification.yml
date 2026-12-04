@@ -12,9 +12,10 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          REV=9fb10993c11c9e7abfa291e86fb499b6e1f4da82
+          REV=v4.36.0
           curl --fail --silent --show-error --location --retry 3 "https://raw.githubusercontent.com/leanprover-community/mathlib4/$REV/lean-toolchain" -o lean-toolchain.upstream
           grep -Eq '^leanprover/lean4:[^[:space:]]+$' lean-toolchain.upstream
+          test "$(cat lean-toolchain.upstream)" = "leanprover/lean4:v4.36.0"
           mv lean-toolchain.upstream lean-toolchain
           printf 'Mathlib revision: %s\nLean toolchain: ' "$REV"
           cat lean-toolchain
@@ -24,6 +25,7 @@ jobs:
           echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
           export PATH="$HOME/.elan/bin:$PATH"
           lake update
+          lean --version
       - uses: leanprover/lean-action@v1
         with:
           auto-config: false
