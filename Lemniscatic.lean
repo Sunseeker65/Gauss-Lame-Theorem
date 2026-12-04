@@ -6,31 +6,38 @@ public import Mathlib.Analysis.SpecialFunctions.Elliptic.Weierstrass
 @[expose] public section
 
 /-!
-# The Lemniscatic Universe — Lean certificate, phase 1: the scalar sector as Lamé l = 1
+# The Gauss–Lamé Theorem — consolidated Lean certificate
 
-Companion to S. U. Breu, *The Lemniscatic Universe* (working paper, December 2026),
-Section 6, "Proof of scalar stability", and appendix script Q.
+Companion to S. U. Breu, *The Gauss–Lamé Theorem*, working paper v2,
+4 December 2026. Lean and Mathlib v4.36.0.
 
-Background: radiation with cosmological constant `Λ = -3 lam` and curvature `K` in conformal
-time, `a'^2 = C - K a^2 - lam a^4`. This module certifies the algebraic and
-differential-equation steps of the reduction of the scalar sector to the Lamé equation with
-`l = 1`:
+Background: radiation, Λ = -3 lam, C > 0, lam > 0, real curvature K,
+and signed conformal-time scale factor satisfying a'^2 = C - K a² - lam a⁴.
+The reduced scalar and tensor perturbation equations are the physical inputs.
 
-* `hubble_weierstrass`: along every solution, `P = H^2 + 2K/3 = C/a^2 - lam a^2 - K/3`
-  satisfies the Weierstrass equation `P'^2 = 4P^3 - g2 P - g3` with the stated invariants.
-* `bardeen_potential`: the potential of `u = a^2 Φ` is `2P + 2K/3` (Lamé, `l = 1`).
-* `cubic_factor_complex`: the roots of `4e^3 - g2 e - g3` are `2K/3` and `-K/3 ± 2i√(C lam)`,
-  so the band edges `E = 2K/3 - e` are `0` and `K ∓ 2i√(C lam)`.
-* `mukhanov_flat`: the Mukhanov potential of the flat case is `8a^2/(1 - a^4)`.
-* `gauss_root`, `gauss_g2`, `weierstrass_scaling`: the flat scalar curve (`g2 = -16`) is the
-  lemniscatic tensor curve (`g2 = 4`) rescaled by `μ = (1 + i)/2`, multiplication in `ℤ[i]`.
-* `lame_sn`, `lame_cn`, `lame_dn`, `cn_friedmann`: for any functions satisfying the Jacobi
-  system, `sn, cn, dn` solve the Lamé equation at `h = 1 + m, 1, m`, and `A·cn` solves the
-  closed Friedmann equation (tensor band edges).
+Certificate scope:
+* Constructive periodic background, regular all-energy scalar Cauchy system,
+  canonical crossing at real zeros and positive-energy amplitude–phase stability.
+* Exact Floquet monodromy, repeated-multiplier resonances, negative-energy
+  exception criterion and zero-energy drift classification.
+* Tensor stability gap and secular band-edge growth, including flat and
+  closed physical-mode boundedness criteria.
+* Stationary KdV identities, Lax commutation, algebraic spectral isogeny,
+  exact phase transfer and the flat Gaussian analytic isogeny.
+* Global meromorphic background, classical Mathlib Weierstrass identification,
+  actual period lattices and lattice invariants.
+* Independent classical zeta and sigma definitions and local identities,
+  locally uniform convergence, entire sigma and zeta' = -wp off the lattice.
 
-Not covered: the analytic Weierstrass ℘ of Mathlib is not identified with `P` (only the ODE is
-certified), Hermite's solution and the Floquet stability argument, and the physical
-derivation of the perturbation equations.
+The archived dependency audit at commit
+75a1eebc857da0398fee78b992f39f9870100b8f accepted all 405 theorem reports,
+using only propext, Classical.choice and Quot.sound. The executable source is unchanged in this documentation revision.
+
+Scope limits: no end-to-end derivation of the perturbation equations from
+Einstein's equations, nonlinear stability, physical metric regularity at zero,
+full complex-energy Picard theorem, or complete classical sigma–zeta–Hermite
+comparison. The latter includes sigma nonvanishing off the lattice, its
+logarithmic derivative, global primitive identification and quasiperiodicity.
 -/
 
 namespace LemScalar
@@ -337,7 +344,8 @@ namespace LemScalar
 
 /-! ## Package C: global conservation and uniqueness of the regular system.
 The independent coefficient D is positive along the complete trajectory.
-These results do not yet identify the regular system with the singular scalar ODE.
+The identification with the singular scalar ODE is established in Package D
+and the later all-energy and canonical-crossing results.
 -/
 
 noncomputable def regularEnergy (N D q p : ℝ) : ℝ := (N*q^2+p^2)/D
@@ -8216,8 +8224,9 @@ namespace LemScalar
 open Complex Filter Topology
 
 /-! H25: classical zeta and sigma, independent series/product definitions.
-The local identities below do not assert convergence or differentiation of
-an infinite sum/product. These analytic obligations are tracked separately. -/
+The local identities below are complemented by H26, which establishes
+locally uniform convergence, entire sigma and the classical zeta derivative.
+The complete infinite-product logarithmic derivative remains outside this scope. -/
 
 noncomputable def h25ZetaTerm (w z : ℂ) : ℂ :=
   1/(z-w)+1/w+z/w^2

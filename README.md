@@ -1,18 +1,15 @@
-# The Lemniscatic Universe — Lean certificate, phase 1
+# The Gauss–Lamé Theorem
 
-Companion to Stephan U. Breu, *The Lemniscatic Universe* (working paper, December 2026), Section 6, "Proof of scalar stability", and appendix script Q.
+Stephan U. Breu · Research preprint, version 2 · 4 December 2026
 
-`Lemniscatic.lean` states 19 theorems over ℝ and ℂ that certify the algebraic and differential-equation steps of the reduction of the scalar sector to the Lamé equation with l = 1:
+Exact Lamé Reduction, Constructive Floquet Stability and Spectral Isogeny in a Radiation Universe with Negative Cosmological Constant.
 
-- the Hubble identity and the Weierstrass form of H² + 2K/3 along every solution of a′² = C − Ka² − λa⁴ (`hubble_identity`, `weierstrass_form`, `hubble_weierstrass`),
-- the Bardeen potential 2C/a² − 2λa² = 2℘ + 2K/3 (`bardeen_potential`),
-- the factorisation of the Weierstrass cubic and the band edges 0 and K ∓ 2i√(Cλ) (`cubic_factor`, `edge_factor`, `cubic_factor_complex`, `band_edges`),
-- the flat Mukhanov potential 8a²/(1 − a⁴) (`hp_flat`, `mukhanov_flat`),
-- the Gaussian isogeny: ((1 + i)/2)⁴ = −1/4, μ⁻⁴·4 = −16, and homogeneity of the Weierstrass equation (`gauss_root`, `gauss_g2`, `weierstrass_scaling`, `g2_flat`, `g3_flat`),
-- the tensor band-edge eigenfunctions sn, cn, dn of the Lamé equation for any Jacobi system, and the cn background of the closed universe (`lame_sn`, `lame_cn`, `lame_dn`, `cn_friedmann`).
+## Publication
 
-Not covered: the identification of the certified ODE with Mathlib's Weierstrass ℘, Hermite's solution and the Floquet stability argument, and the physical derivation of the perturbation equations.
+[Paper (PDF)](docs/Gauss-Lame-Theorem-v2.pdf) · [LaTeX source](docs/Gauss-Lame-Theorem-v2.tex)
 
-Every identity was checked with SymPy before formalisation. The source contains no admitted proofs and no user-declared axioms. The workflow builds with `--wfail` and accepts only the standard axioms propext, Classical.choice and Quot.sound for all 19 theorems.
+## Formal verification
 
-Run locally: `lake update`, `lake exe cache get`, `lake build --wfail`, then `lake env lean Lemniscatic.lean` for the axiom reports.
+`Lemniscatic.lean` contains 405 audited theorem declarations. The verification record for commit `75a1eebc857da0398fee78b992f39f9870100b8f` accepts all 405 theorem dependency reports, with dependencies restricted to `propext`, `Classical.choice` and `Quot.sound`. The archived report is available in [docs](docs/lemniscatic-verification-75a1eeb.log). The present source includes documentation updates; the verification workflow checks the current commit independently.
+
+Lean and Mathlib are pinned to v4.36.0. To reproduce the verification, run `lake update`, `lake build --wfail` and `lake env lean Lemniscatic.lean`. GitHub Actions checks the theorem count, report coverage and axiom dependencies.
