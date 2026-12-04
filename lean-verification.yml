@@ -32,24 +32,11 @@ jobs:
           build: true
           build-args: '--wfail'
           use-mathlib-cache: true
-      - name: Check classical Weierstrass library interface
-        shell: bash
-        run: |
-          cat > /tmp/WeierstrassProbe.lean <<'LEAN'
-          import Mathlib.Analysis.SpecialFunctions.Elliptic.Weierstrass
-          #check PeriodPair.weierstrassP
-          #check PeriodPair.hasSum_weierstrassP
-          #check PeriodPair.weierstrassP_add_coe
-          #check PeriodPair.analyticOnNhd_weierstrassP
-          #check PeriodPair.meromorphic_weierstrassP
-          #check PeriodPair.order_weierstrassP
-          LEAN
-          lake env lean /tmp/WeierstrassProbe.lean
       - name: Check theorem dependencies
         shell: bash
         run: |
           set -o pipefail
-          export EXPECTED_THEOREMS=345
+          export EXPECTED_THEOREMS=405
           export FHT_LOG="lemniscatic-verification-${GITHUB_SHA:0:7}.log"
           printf 'Commit: %s\nExpected theorem reports: %s\n' "$GITHUB_SHA" "$EXPECTED_THEOREMS" > "$FHT_LOG"
           lake env lean Lemniscatic.lean 2>&1 | tee -a "$FHT_LOG"

@@ -7373,3 +7373,1198 @@ end LemScalar
 #print axioms LemScalar.h14_half_shift_real
 #print axioms LemScalar.h14_half_shift_global
 #print axioms LemScalar.h14_gaussian_trace
+
+namespace LemScalar
+open Complex Filter Topology
+
+/-- The actual rectangular period pair, with independence proved from positivity. -/
+noncomputable def h24Periods {C K lam : ℝ} (b : RadiationCycle C K lam)
+    (d : RadiationCycle C (-K) lam) : PeriodPair where
+  ω₁ := (b.L : ℂ)
+  ω₂ := I*(d.L : ℂ)
+  indep := by
+    apply LinearIndependent.pair_iff.mpr
+    intro s t h
+    have hr := congrArg Complex.re h
+    have hi := congrArg Complex.im h
+    have hr' : s*b.L=0 := by simpa [Complex.add_re,Complex.smul_re,Complex.mul_re,smul_eq_mul] using hr
+    have hi' : t*d.L=0 := by simpa [Complex.add_im,Complex.smul_im,Complex.mul_im,smul_eq_mul] using hi
+    exact ⟨(mul_eq_zero.mp hr').resolve_right (ne_of_gt b.L_pos),
+      (mul_eq_zero.mp hi').resolve_right (ne_of_gt d.L_pos)⟩
+
+theorem h24_lattice {C K lam : ℝ} (b : RadiationCycle C K lam)
+    (d : RadiationCycle C (-K) lam) (z : ℂ) :
+    z ∈ (h24Periods b d).lattice ↔
+      ∃ m n : ℤ, z.re=(m:ℝ)*b.L ∧ z.im=(n:ℝ)*d.L := by
+  rw [PeriodPair.mem_lattice]
+  constructor
+  · rintro ⟨m,n,h⟩
+    refine ⟨m,n,?_,?_⟩
+    · simpa [h24Periods,Complex.add_re,Complex.mul_re,Complex.mul_im] using (congrArg Complex.re h).symm
+    · simpa [h24Periods,Complex.add_im,Complex.mul_re,Complex.mul_im] using (congrArg Complex.im h).symm
+  · rintro ⟨m,n,hr,hi⟩
+    refine ⟨m,n,?_⟩
+    apply Complex.ext
+    · simpa [h24Periods,Complex.add_re,Complex.mul_re,Complex.mul_im] using hr.symm
+    · simpa [h24Periods,Complex.add_im,Complex.mul_re,Complex.mul_im] using hi.symm
+
+theorem h24_W_analytic_off_lattice {C K lam : ℝ} (b : RadiationCycle C K lam)
+    (d : RadiationCycle C (-K) lam) (z : ℂ) (hz : z ∉ (h24Periods b d).lattice) :
+    AnalyticAt ℂ (h10W b d) z := by
+  by_cases hd : h4D b d z=0
+  · exact h13_W_analytic_at_background_pole b d z hd
+  · have ha : h4A b d z ≠ 0 := fun h => hz ((h24_lattice b d z).2 ((h4_zero_grid b d z hd).1 h))
+    unfold h10W
+    exact (analyticAt_const.div ((h4_A_analytic b d z hd).pow 2) (pow_ne_zero 2 ha)).sub analyticAt_const
+
+/-- Complex differentiation on the real axis agrees with the actual real jet. -/
+theorem h24_real_complex_deriv (F : ℂ → ℂ) (f : ℝ → ℝ) (t u : ℝ)
+    (hF : DifferentiableAt ℂ F (t:ℂ)) (hf : HasDerivAt f u t)
+    (h : ∀ x : ℝ, F (x:ℂ)=(f x:ℂ)) : deriv F (t:ℂ)=(u:ℂ) := by
+  have he : (fun x : ℝ => F (x:ℂ)) = fun x : ℝ => (f x:ℂ) := funext h
+  have hd := hF.hasDerivAt.comp_ofReal
+  change HasDerivAt (fun x : ℝ => F (x:ℂ)) (deriv F (t:ℂ)) t at hd
+  rw [he] at hd
+  exact hd.unique hf.ofReal_comp
+
+theorem h24_A_analytic_real {C K lam : ℝ} (b : RadiationCycle C K lam)
+    (d : RadiationCycle C (-K) lam) (t : ℝ) : AnalyticAt ℂ (h4A b d) (t:ℂ) := by
+  apply h4_A_analytic
+  simpa [h4D,d.a_zero] using ne_of_gt b.C_pos
+
+theorem h24_A_real_jets {C K lam : ℝ} (b : RadiationCycle C K lam)
+    (d : RadiationCycle C (-K) lam) (t : ℝ) :
+    deriv (h4A b d) (t:ℂ)=(b.v t:ℂ) ∧
+    deriv (deriv (h4A b d)) (t:ℂ)=((-K*b.a t-2*lam*(b.a t)^3:ℝ):ℂ) := by
+  have h1 (x : ℝ) : deriv (h4A b d) (x:ℂ)=(b.v x:ℂ) :=
+    h24_real_complex_deriv _ _ x _ (h24_A_analytic_real b d x).differentiableAt (b.da x) (h4_real_restriction b d)
+  exact ⟨h1 t,h24_real_complex_deriv _ _ t _ (h24_A_analytic_real b d t).deriv.differentiableAt (b.dv t) h1⟩
+
+theorem h24_A_origin_jets {C K lam : ℝ} (b : RadiationCycle C K lam)
+    (d : RadiationCycle C (-K) lam) :
+    deriv (deriv (h4A b d)) 0=0 ∧
+    deriv (deriv (deriv (h4A b d))) 0= -(K:ℂ)*(Real.sqrt C:ℂ) := by
+  have h1 : deriv (deriv (h4A b d)) 0=0 := by
+    simpa [b.a_zero] using (h24_A_real_jets b d 0).2
+  have h2 : HasDerivAt (fun t : ℝ => -K*b.a t-2*lam*(b.a t)^3) (-K*Real.sqrt C) 0 := by
+    have h := ((b.da 0).const_mul (-K)).sub (((b.da 0).pow 3).const_mul (2*lam))
+    change HasDerivAt (fun t : ℝ => -K*b.a t-2*lam*(b.a t)^3) _ 0 at h
+    simpa [b.a_zero,b.v_zero] using h
+  have h := h24_real_complex_deriv (deriv (deriv (h4A b d))) _ 0 _
+    (h24_A_analytic_real b d 0).deriv.deriv.differentiableAt h2 (fun t => (h24_A_real_jets b d t).2)
+  exact ⟨h1,by simpa using h⟩
+
+/-- Exact relation between the second derivative of z B and the first of B. -/
+theorem h24_factor_second (F B : ℂ → ℂ) (hB : AnalyticAt ℂ B 0)
+    (hFB : ∀ z, F z=z*B z) : deriv (deriv F) 0=2*deriv B 0 := by
+  have he : deriv F =ᶠ[𝓝 (0:ℂ)] (fun z => B z+z*deriv B z) := by
+    filter_upwards [(Complex.analyticAt_iff_eventually_differentiableAt).1 hB] with z hz
+    have h := (hasDerivAt_id z).mul hz.hasDerivAt
+    have hfun : (fun w : ℂ => w*B w)=F := (funext hFB).symm
+    change HasDerivAt (fun w : ℂ => w*B w) _ z at h
+    rw [hfun] at h
+    simpa using h.deriv
+  have hd := hB.differentiableAt.hasDerivAt.add ((hasDerivAt_id (0:ℂ)).mul hB.deriv.differentiableAt.hasDerivAt)
+  have hh := hd.congr_of_eventuallyEq he
+  simpa [two_mul] using hh.deriv
+
+/-- The actual complex background has its normalized cubic Taylor jet. -/
+theorem h24_A_cubic_factor {C K lam : ℝ} (b : RadiationCycle C K lam)
+    (d : RadiationCycle C (-K) lam) :
+    ∃ G : ℂ → ℂ, AnalyticAt ℂ G 0 ∧ G 0= -(K:ℂ)*(Real.sqrt C:ℂ)/6 ∧
+      ∀ z, h4A b d z=(Real.sqrt C:ℂ)*z+z^3*G z := by
+  let A := h4A b d
+  let c : ℂ := Real.sqrt C
+  let F := fun z : ℂ => deriv A z-c
+  have hA : AnalyticAt ℂ A 0 := by simpa using h24_A_analytic_real b d 0
+  have hA0 : A 0=0 := by simpa [A,b.a_zero] using h4_real_restriction b d 0
+  have hA1 : deriv A 0=c := (h10_origin_derivative b d).deriv
+  have hF : AnalyticAt ℂ F 0 := hA.deriv.sub analyticAt_const
+  have hF0 : F 0=0 := by simp [F,hA1]
+  have hFd : deriv F 0=0 := by
+    have h := hA.deriv.differentiableAt.hasDerivAt.sub_const c
+    change HasDerivAt F _ 0 at h
+    exact h.deriv.trans (h24_A_origin_jets b d).1
+  have hFd2 : deriv (deriv F) 0= -(K:ℂ)*c := by
+    have he : deriv F =ᶠ[𝓝 (0:ℂ)] deriv (deriv A) := by
+      filter_upwards [(Complex.analyticAt_iff_eventually_differentiableAt).1 hA.deriv] with z hz
+      have h := hz.hasDerivAt.sub_const c
+      change HasDerivAt F _ z at h
+      exact h.deriv
+    have hh := hA.deriv.deriv.differentiableAt.hasDerivAt.congr_of_eventuallyEq he
+    exact hh.deriv.trans (h24_A_origin_jets b d).2
+  obtain ⟨B,hB,hB0,hFB⟩ := h1_analytic_factor F hF hF0
+  obtain ⟨g,hg,hg0,hBg⟩ := h1_analytic_factor B hB (hB0.trans hFd)
+  have hgval : g 0= -(K:ℂ)*c/2 := by
+    have h := h24_factor_second F B hB hFB
+    rw [hFd2,← hg0] at h
+    linear_combination -h/2
+  let Q := fun z : ℂ => A z-c*z
+  have hQ : AnalyticAt ℂ Q 0 := hA.sub (analyticAt_const.mul analyticAt_id)
+  have hQ0 : Q 0=0 := by simp [Q,hA0]
+  have hQd : ∀ᶠ z in 𝓝 (0:ℂ), HasDerivAt Q ((0:ℂ)*Q z+z^2*g z) z := by
+    filter_upwards [(Complex.analyticAt_iff_eventually_differentiableAt).1 hA] with z hz
+    have h := hz.hasDerivAt.sub ((hasDerivAt_id z).const_mul c)
+    change HasDerivAt Q _ z at h
+    apply h.congr_deriv
+    change deriv A z-c = _
+    change F z = _
+    rw [hFB z,hBg z]
+    ring
+  obtain ⟨G,hG,hG0,hQG⟩ := h1_regular_cubic Q (fun _ => 0) g hQ analyticAt_const hg hQ0 hQd
+  refine ⟨G,hG,?_,?_⟩
+  · rw [hG0,hgval]; ring
+  · intro z
+    have h := hQG z
+    change A z-c*z=z^3*G z at h
+    linear_combination h
+
+/-- Both the pole and the finite Laurent coefficient are normalized, not merely
+    the leading coefficient. The remainder is an actual holomorphic germ. -/
+theorem h24_W_regular_part {C K lam : ℝ} (b : RadiationCycle C K lam)
+    (d : RadiationCycle C (-K) lam) :
+    ∃ R : ℂ → ℂ, AnalyticAt ℂ R 0 ∧ R 0=0 ∧
+      (fun z => h10W b d z-1/z^2) =ᶠ[𝓝[≠] (0:ℂ)] R := by
+  obtain ⟨G,hG,hG0,hA⟩ := h24_A_cubic_factor b d
+  let c : ℂ := Real.sqrt C
+  let B := fun z : ℂ => c+z^2*G z
+  let R := fun z : ℂ => -G z*(2*c+z^2*G z)/(B z)^2-(K:ℂ)/3
+  have hc : c≠0 := by
+    change (Real.sqrt C:ℂ) ≠ 0
+    exact_mod_cast ne_of_gt (Real.sqrt_pos.2 b.C_pos)
+  have hc2 : c^2=(C:ℂ) := by
+    change (Real.sqrt C:ℂ)^2=(C:ℂ)
+    exact_mod_cast Real.sq_sqrt b.C_pos.le
+  have hB : AnalyticAt ℂ B 0 := analyticAt_const.add ((analyticAt_id.pow 2).mul hG)
+  have hB0 : B 0=c := by simp [B]
+  have hBn : B 0≠0 := hB0.trans_ne hc
+  have hR : AnalyticAt ℂ R 0 := ((hG.neg.mul (analyticAt_const.add ((analyticAt_id.pow 2).mul hG))).div (hB.pow 2) (pow_ne_zero 2 hBn)).sub analyticAt_const
+  refine ⟨R,hR,?_,?_⟩
+  · change -G 0*(2*c+0^2*G 0)/(B 0)^2-(K:ℂ)/3=0
+    rw [hB0,hG0]
+    simp only [zero_pow (by decide : (2:ℕ)≠0),zero_mul,add_zero]
+    field_simp [hc]
+    ring
+  · filter_upwards [self_mem_nhdsWithin, (hB.continuousAt.eventually_ne hBn).filter_mono nhdsWithin_le_nhds] with z hz hb
+    have hn : z≠0 := by simpa using hz
+    have he : h4A b d z=z*B z := by rw [hA z]; dsimp [B,c]; ring
+    unfold h10W
+    rw [he,mul_pow,← hc2]
+    change c^2/(z^2*B z^2)-(K:ℂ)/3-1/z^2=R z
+    dsimp [R]
+    field_simp [hn,hb]
+    dsimp [B]
+    ring
+
+/-- Independent Mathlib lattice sum has exactly the same regular normalization. -/
+theorem h24_classical_regular_part (L : PeriodPair) :
+    AnalyticAt ℂ (L.weierstrassPExcept 0) 0 ∧ L.weierstrassPExcept 0 0=0 ∧
+    ∀ z, L.weierstrassP z-1/z^2=L.weierstrassPExcept 0 z := by
+  refine ⟨L.analyticAt_weierstrassPExcept 0,L.weierstrassPExcept_zero 0,?_⟩
+  intro z
+  have h := L.weierstrassPExcept_add (0 : L.lattice) z
+  change L.weierstrassPExcept 0 z+(1/(z-0)^2-1/(0:ℂ)^2)=L.weierstrassP z at h
+  simp only [sub_zero,zero_pow (by decide : (2:ℕ)≠0),div_zero] at h
+  linear_combination -h
+
+/-- The difference is patched ONLY at lattice points, where its analytic limit is zero. -/
+noncomputable def h24Difference {C K lam : ℝ} (b : RadiationCycle C K lam)
+    (d : RadiationCycle C (-K) lam) (z : ℂ) : ℂ := by
+  classical
+  exact if z ∈ (h24Periods b d).lattice then 0 else h10W b d z-(h24Periods b d).weierstrassP z
+
+theorem h24_difference_period {C K lam : ℝ} (b : RadiationCycle C K lam)
+    (d : RadiationCycle C (-K) lam) (l : ℂ) (hl : l ∈ (h24Periods b d).lattice) :
+    Function.Periodic (h24Difference b d) l := by
+  classical
+  let L := h24Periods b d
+  have hW : Function.Periodic (h10W b d) l := (h13_W_exact_periods b d l).2 ((h24_lattice b d l).1 hl)
+  have hP := L.periodic_weierstrassP (⟨l,hl⟩ : L.lattice)
+  intro z
+  have hm : z+l ∈ L.lattice ↔ z ∈ L.lattice := ⟨fun h => by simpa using L.lattice.sub_mem h hl,fun h => L.lattice.add_mem h hl⟩
+  unfold h24Difference
+  change (if z+l ∈ L.lattice then 0 else _) = (if z ∈ L.lattice then 0 else _)
+  rw [hm,hW z,show L.weierstrassP (z+l)=L.weierstrassP z from hP z]
+
+theorem h24_difference_analytic_zero {C K lam : ℝ} (b : RadiationCycle C K lam)
+    (d : RadiationCycle C (-K) lam) : AnalyticAt ℂ (h24Difference b d) 0 := by
+  classical
+  let L := h24Periods b d
+  obtain ⟨R,hR,hR0,he⟩ := h24_W_regular_part b d
+  have hp := h24_classical_regular_part L
+  let F := fun z => R z-L.weierstrassPExcept 0 z
+  have hF : AnalyticAt ℂ F 0 := hR.sub hp.1
+  have hF0 : F 0=0 := by simp [F,hR0,hp.2.1]
+  have hloc : ∀ᶠ z in 𝓝 (0:ℂ), z ∈ L.lattice → z=0 := by
+    have hn := L.compl_lattice_sdiff_singleton_mem_nhds (0:ℂ)
+    filter_upwards [hn] with z hz hmem
+    by_contra hne
+    exact hz ⟨hmem,by simpa using hne⟩
+  have hpun : ∀ᶠ z in 𝓝[≠] (0:ℂ), h24Difference b d z=F z := by
+    filter_upwards [he,hloc.filter_mono nhdsWithin_le_nhds,self_mem_nhdsWithin] with z hz hl hn
+    have hne : z≠0 := by simpa using hn
+    have hm : z ∉ L.lattice := fun h => hne (hl h)
+    unfold h24Difference
+    rw [if_neg hm]
+    dsimp [F]
+    have hpz := hp.2.2 z
+    change h10W b d z-1/z^2=R z at hz
+    linear_combination hz-hpz
+  have hall : h24Difference b d =ᶠ[𝓝 (0:ℂ)] F := by
+    rw [eventually_nhdsWithin_iff] at hpun
+    filter_upwards [hpun] with z hz
+    by_cases h : z=0
+    · subst z
+      change h24Difference b d 0=F 0
+      rw [hF0]
+      unfold h24Difference
+      exact if_pos L.lattice.zero_mem
+    · exact hz (by simpa using h)
+  exact hF.congr hall.symm
+
+theorem h24_difference_entire {C K lam : ℝ} (b : RadiationCycle C K lam)
+    (d : RadiationCycle C (-K) lam) : Differentiable ℂ (h24Difference b d) := by
+  classical
+  let L := h24Periods b d
+  intro z
+  by_cases hz : z ∈ L.lattice
+  · have h := (h24_difference_analytic_zero b d).differentiableAt.hasDerivAt.comp z ((hasDerivAt_id z).sub_const z)
+    have he : (fun w : ℂ => h24Difference b d (w-z))=h24Difference b d := by
+      funext w
+      have hh := h24_difference_period b d z hz (w-z)
+      simpa using hh.symm
+    have h' : DifferentiableAt ℂ (fun w : ℂ => h24Difference b d (w-z)) z := by
+      have h0 : z-z=0 := sub_self z
+      have hfun : DifferentiableAt ℂ (h24Difference b d) (z-z) := by rw [h0]; exact (h24_difference_analytic_zero b d).differentiableAt
+      exact hfun.comp z ((hasDerivAt_id z).sub_const z).differentiableAt
+    rw [he] at h'
+    exact h'
+  · have hopen : ∀ᶠ w in 𝓝 z, w ∉ L.lattice := L.isClosed_lattice.isOpen_compl.mem_nhds hz
+    have he : h24Difference b d =ᶠ[𝓝 z] (fun w => h10W b d w-L.weierstrassP w) := by
+      filter_upwards [hopen] with w hw
+      exact if_neg hw
+    have ha := (h24_W_analytic_off_lattice b d z hz).sub (L.analyticOnNhd_weierstrassP z hz)
+    exact (ha.congr he.symm).differentiableAt
+
+/-- Fundamental rectangle reduction by explicit integer floors, followed by Liouville. -/
+theorem h24_difference_zero {C K lam : ℝ} (b : RadiationCycle C K lam)
+    (d : RadiationCycle C (-K) lam) (z : ℂ) : h24Difference b d z=0 := by
+  classical
+  let L := h24Periods b d
+  let F := h24Difference b d
+  have hd : Differentiable ℂ F := h24_difference_entire b d
+  have hb : Bornology.IsBounded (Set.range F) := by
+    have hcompact := (isCompact_closedBall (0:ℂ) (b.L+d.L)).image hd.continuous
+    apply hcompact.isBounded.subset
+    rintro y ⟨w,rfl⟩
+    let m : ℤ := ⌊w.re/b.L⌋
+    let n : ℤ := ⌊w.im/d.L⌋
+    let l : ℂ := (m:ℂ)*(b.L:ℂ)+(n:ℂ)*(I*(d.L:ℂ))
+    have hl : l ∈ L.lattice := PeriodPair.mem_lattice.mpr ⟨m,n,rfl⟩
+    have hr : (w-l).re=w.re-(m:ℝ)*b.L := by simp [l,Complex.sub_re,Complex.add_re,Complex.mul_re,Complex.mul_im]
+    have hi : (w-l).im=w.im-(n:ℝ)*d.L := by simp [l,Complex.sub_im,Complex.add_im,Complex.mul_re,Complex.mul_im]
+    have hm0 : (m:ℝ)*b.L ≤ w.re := (le_div_iff₀ b.L_pos).mp (Int.floor_le _)
+    have hm1 : w.re < ((m:ℝ)+1)*b.L := (div_lt_iff₀ b.L_pos).mp (Int.lt_floor_add_one _)
+    have hn0 : (n:ℝ)*d.L ≤ w.im := (le_div_iff₀ d.L_pos).mp (Int.floor_le _)
+    have hn1 : w.im < ((n:ℝ)+1)*d.L := (div_lt_iff₀ d.L_pos).mp (Int.lt_floor_add_one _)
+    have hr0 : 0≤(w-l).re := by rw [hr]; linarith
+    have hi0 : 0≤(w-l).im := by rw [hi]; linarith
+    have hball : w-l ∈ Metric.closedBall (0:ℂ) (b.L+d.L) := by
+      rw [Metric.mem_closedBall,dist_zero_right]
+      calc
+        ‖w-l‖ ≤ |(w-l).re|+|(w-l).im| := Complex.norm_le_abs_re_add_abs_im _
+        _ ≤ b.L+d.L := by rw [abs_of_nonneg hr0,abs_of_nonneg hi0,hr,hi]; nlinarith
+    refine ⟨w-l,hball,?_⟩
+    have h := h24_difference_period b d l hl (w-l)
+    simpa using h.symm
+  have h := hd.apply_eq_apply_of_bounded hb z 0
+  exact h.trans (by
+    change h24Difference b d 0=0
+    unfold h24Difference
+    exact if_pos ((h24Periods b d).lattice.zero_mem))
+
+/-- The candidate equals the independently defined classical lattice series at
+    every regular point. No equality of totalized pole values is asserted. -/
+theorem h24_weierstrass_identification {C K lam : ℝ} (b : RadiationCycle C K lam)
+    (d : RadiationCycle C (-K) lam) (z : ℂ) (hz : z ∉ (h24Periods b d).lattice) :
+    h10W b d z=(h24Periods b d).weierstrassP z := by
+  classical
+  have h := h24_difference_zero b d z
+  unfold h24Difference at h
+  rw [if_neg hz] at h
+  exact sub_eq_zero.mp h
+
+/-- Global identity in meromorphic germs, including the lattice points. -/
+theorem h24_weierstrass_global {C K lam : ℝ} (b : RadiationCycle C K lam)
+    (d : RadiationCycle C (-K) lam) : ∀ z : ℂ,
+    h10W b d =ᶠ[𝓝[≠] z] (h24Periods b d).weierstrassP := by
+  refine h14_meromorphic_identity _ _ (h13_W_meromorphic b d) (h24Periods b d).meromorphic_weierstrassP b.L b.L_pos ?_
+  intro t ht
+  apply h24_weierstrass_identification
+  intro hm
+  obtain ⟨m,_,hr,_⟩ := (h24_lattice b d (t:ℂ)).1 hm
+  have ha : b.a t=0 := (fg9_zero_lattice b t).2 ⟨m,by simpa using hr⟩
+  exact (ne_of_gt (b.positive t ht)) ha
+
+/-- Classical Gaussian isogeny, now stated in the independent Mathlib function. -/
+theorem h24_classical_gaussian {C lam : ℝ} (b : RadiationCycle C 0 lam)
+    (d : RadiationCycle C (-(0:ℝ)) lam) : ∀ z : ℂ,
+    (fun w => (h24Periods b d).weierstrassP w+(h24Periods b d).weierstrassP (w+h14Delta b d)) =ᶠ[𝓝[≠] z]
+      (fun w => (-2*I)*(h24Periods b d).weierstrassP ((1-I)*w)) := by
+  let L := h24Periods b d
+  intro z
+  have h1 := h24_weierstrass_global b d z
+  have h2 := h24_weierstrass_global b d (z+h14Delta b d)
+  have h3 := h24_weierstrass_global b d ((1-I)*z)
+  have ht : Tendsto (fun w : ℂ => w+h14Delta b d) (𝓝[≠] z) (𝓝[≠] (z+h14Delta b d)) := by
+    apply tendsto_nhdsWithin_iff.mpr
+    refine ⟨(continuous_id.add continuous_const).continuousAt.mono_left nhdsWithin_le_nhds,?_⟩
+    filter_upwards [self_mem_nhdsWithin] with w hw
+    simpa using hw
+  have hr : Tendsto (fun w : ℂ => (1-I)*w) (𝓝[≠] z) (𝓝[≠] ((1-I)*z)) := by
+    apply tendsto_nhdsWithin_iff.mpr
+    refine ⟨(continuous_const.mul continuous_id).continuousAt.mono_left nhdsWithin_le_nhds,?_⟩
+    filter_upwards [self_mem_nhdsWithin] with w hw
+    have hn : w≠z := by simpa using hw
+    have hc : (1-I:ℂ)≠0 := by intro h; have hh := congrArg Complex.re h; simp [Complex.sub_re] at hh
+    exact fun h => hn (mul_left_cancel₀ hc h)
+  filter_upwards [h1,ht.eventually h2,hr.eventually h3,h14_gaussian_trace b d z] with w h1w h2w h3w hg
+  change h10W b d (w+h14Delta b d)=L.weierstrassP (w+h14Delta b d) at h2w
+  change h10W b d ((1-I)*w)=L.weierstrassP ((1-I)*w) at h3w
+  change h10W b d w=L.weierstrassP w at h1w
+  change L.weierstrassP w+L.weierstrassP (w+h14Delta b d)=(-2*I)*L.weierstrassP ((1-I)*w)
+  rw [← h1w,← h2w,← h3w]
+  exact hg
+
+end LemScalar
+
+#print axioms LemScalar.h24_lattice
+#print axioms LemScalar.h24_W_analytic_off_lattice
+#print axioms LemScalar.h24_real_complex_deriv
+#print axioms LemScalar.h24_A_analytic_real
+#print axioms LemScalar.h24_A_real_jets
+#print axioms LemScalar.h24_A_origin_jets
+#print axioms LemScalar.h24_factor_second
+#print axioms LemScalar.h24_A_cubic_factor
+#print axioms LemScalar.h24_W_regular_part
+#print axioms LemScalar.h24_classical_regular_part
+#print axioms LemScalar.h24_difference_period
+#print axioms LemScalar.h24_difference_analytic_zero
+#print axioms LemScalar.h24_difference_entire
+#print axioms LemScalar.h24_difference_zero
+#print axioms LemScalar.h24_weierstrass_identification
+#print axioms LemScalar.h24_weierstrass_global
+#print axioms LemScalar.h24_classical_gaussian
+
+namespace LemScalar
+open Complex Filter Topology
+
+/-- Explicit convergence to the cosmologically constructed function, not a
+    definitional rebranding of that function. -/
+theorem h24_lattice_series {C K lam : ℝ} (b : RadiationCycle C K lam)
+    (d : RadiationCycle C (-K) lam) (z : ℂ) (hz : z ∉ (h24Periods b d).lattice) :
+    HasSum (fun (l : (h24Periods b d).lattice) => 1/(z-(l:ℂ))^2-1/(l:ℂ)^2) (h10W b d z) := by
+  rw [h24_weierstrass_identification b d z hz]
+  exact (h24Periods b d).hasSum_weierstrassP z
+
+/-- Tensor potential in terms of the independently defined lattice series. -/
+theorem h24_classical_tensor {C K lam : ℝ} (b : RadiationCycle C K lam)
+    (d : RadiationCycle C (-K) lam) : ∀ z : ℂ,
+    (fun w => (h24Periods b d).weierstrassP (w+h14Delta b d)) =ᶠ[𝓝[≠] z]
+    (fun w => -(lam:ℂ)*(h4A b d w)^2-(K:ℂ)/3) := by
+  intro z
+  have ht : Tendsto (fun w : ℂ => w+h14Delta b d) (𝓝[≠] z) (𝓝[≠] (z+h14Delta b d)) := by
+    apply tendsto_nhdsWithin_iff.mpr
+    refine ⟨(continuous_id.add continuous_const).continuousAt.mono_left nhdsWithin_le_nhds,?_⟩
+    filter_upwards [self_mem_nhdsWithin] with w hw
+    simpa using hw
+  filter_upwards [ht.eventually (h24_weierstrass_global b d (z+h14Delta b d)),h14_half_shift_global b d z] with w hw hs
+  exact hw.symm.trans hs
+
+/-- The general curvature elliptic trace, using genuine lattice functions. -/
+theorem h24_classical_scalar_trace {C K lam : ℝ} (b : RadiationCycle C K lam)
+    (d : RadiationCycle C (-K) lam) : ∀ z : ℂ,
+    (fun w => (h24Periods b d).weierstrassP w+(h24Periods b d).weierstrassP (w+h14Delta b d)+(K:ℂ)/3) =ᶠ[𝓝[≠] z]
+    (fun w => (C:ℂ)/(h4A b d w)^2-(lam:ℂ)*(h4A b d w)^2-(K:ℂ)/3) := by
+  intro z
+  filter_upwards [h24_weierstrass_global b d z,h24_classical_tensor b d z] with w hw ht
+  change h10W b d w=(h24Periods b d).weierstrassP w at hw
+  change (h24Periods b d).weierstrassP (w+h14Delta b d)=-(lam:ℂ)*(h4A b d w)^2-(K:ℂ)/3 at ht
+  change (h24Periods b d).weierstrassP w+(h24Periods b d).weierstrassP (w+h14Delta b d)+(K:ℂ)/3 = _
+  rw [← hw,ht]
+  unfold h10W
+  ring
+
+end LemScalar
+
+#print axioms LemScalar.h24_lattice_series
+#print axioms LemScalar.h24_classical_tensor
+#print axioms LemScalar.h24_classical_scalar_trace
+
+namespace LemScalar
+open Complex Filter Topology
+
+/-- The diagonal half-period has its actual real and imaginary coordinates. -/
+theorem h24_delta_coordinates {C K lam : ℝ} (b : RadiationCycle C K lam)
+    (d : RadiationCycle C (-K) lam) :
+    (h14Delta b d).re=b.L/2 ∧ (h14Delta b d).im=d.L/2 := by
+  constructor
+  · simp [h14Delta,Complex.add_re,Complex.mul_re]
+  · simp [h14Delta,Complex.add_im,Complex.mul_im]
+
+/-- The scalar lattice is the index-two enlargement of the rectangular lattice. -/
+noncomputable def h24ScalarPeriods {C K lam : ℝ} (b : RadiationCycle C K lam)
+    (d : RadiationCycle C (-K) lam) : PeriodPair where
+  ω₁ := (b.L:ℂ)
+  ω₂ := h14Delta b d
+  indep := by
+    apply LinearIndependent.pair_iff.mpr
+    intro s t h
+    have hr := congrArg Complex.re h
+    have hi := congrArg Complex.im h
+    have hr' : s*b.L+t*(b.L/2)=0 := by simpa [Complex.add_re,Complex.smul_re,smul_eq_mul,(h24_delta_coordinates b d).1] using hr
+    have hi' : t*(d.L/2)=0 := by simpa [Complex.add_im,Complex.smul_im,smul_eq_mul,(h24_delta_coordinates b d).2] using hi
+    have ht : t=0 := (mul_eq_zero.mp hi').resolve_right (ne_of_gt (half_pos d.L_pos))
+    rw [ht,zero_mul,add_zero] at hr'
+    exact ⟨(mul_eq_zero.mp hr').resolve_right (ne_of_gt b.L_pos),ht⟩
+
+theorem h24_half_im_not_lattice {C K lam : ℝ} (b : RadiationCycle C K lam)
+    (d : RadiationCycle C (-K) lam) (z : ℂ) (hz : z.im=d.L/2) :
+    z ∉ (h24Periods b d).lattice := by
+  intro h
+  obtain ⟨_,n,_,hn⟩ := (h24_lattice b d z).1 h
+  rw [hz] at hn
+  have hm : (n:ℝ)*d.L=(1/2:ℝ)*d.L := by linarith
+  have hn' : (n:ℝ)=1/2 := mul_right_cancel₀ (ne_of_gt d.L_pos) hm
+  have hi : (2:ℤ)*n=1 := by exact_mod_cast (show (2:ℝ)*(n:ℝ)=1 by linarith)
+  omega
+
+theorem h24_delta_not_lattice {C K lam : ℝ} (b : RadiationCycle C K lam)
+    (d : RadiationCycle C (-K) lam) : h14Delta b d ∉ (h24Periods b d).lattice :=
+  h24_half_im_not_lattice b d _ (h24_delta_coordinates b d).2
+
+theorem h24_two_delta_lattice {C K lam : ℝ} (b : RadiationCycle C K lam)
+    (d : RadiationCycle C (-K) lam) : 2*h14Delta b d ∈ (h24Periods b d).lattice := by
+  apply PeriodPair.mem_lattice.mpr
+  refine ⟨1,1,?_⟩
+  change (1:ℂ)*(b.L:ℂ)+1*(I*(d.L:ℂ))=2*h14Delta b d
+  unfold h14Delta
+  ring
+
+/-- Every point of the scalar lattice belongs to exactly one of the original
+    lattice and its translate by the diagonal half-period. -/
+theorem h24_scalar_lattice_cosets {C K lam : ℝ} (b : RadiationCycle C K lam)
+    (d : RadiationCycle C (-K) lam) (z : ℂ) :
+    z ∈ (h24ScalarPeriods b d).lattice ↔
+      z ∈ (h24Periods b d).lattice ∨ z-h14Delta b d ∈ (h24Periods b d).lattice := by
+  let δ := h14Delta b d
+  constructor
+  · intro h
+    obtain ⟨m,n,hmn⟩ := PeriodPair.mem_lattice.mp h
+    change (m:ℂ)*(b.L:ℂ)+(n:ℂ)*δ=z at hmn
+    let k : ℤ := n/2
+    have hp : n=2*k ∨ n=2*k+1 := by dsimp [k]; omega
+    rcases hp with he | ho
+    · left
+      apply PeriodPair.mem_lattice.mpr
+      refine ⟨m+k,k,?_⟩
+      change ((m+k:ℤ):ℂ)*(b.L:ℂ)+(k:ℂ)*(I*(d.L:ℂ))=z
+      rw [← hmn,he]
+      push_cast
+      dsimp [δ,h14Delta]
+      ring
+    · right
+      apply PeriodPair.mem_lattice.mpr
+      refine ⟨m+k,k,?_⟩
+      change ((m+k:ℤ):ℂ)*(b.L:ℂ)+(k:ℂ)*(I*(d.L:ℂ))=z-δ
+      rw [← hmn,ho]
+      push_cast
+      dsimp [δ,h14Delta]
+      ring
+  · rintro (h|h)
+    · obtain ⟨m,n,hmn⟩ := PeriodPair.mem_lattice.mp h
+      change (m:ℂ)*(b.L:ℂ)+(n:ℂ)*(I*(d.L:ℂ))=z at hmn
+      apply PeriodPair.mem_lattice.mpr
+      refine ⟨m-n,2*n,?_⟩
+      change ((m-n:ℤ):ℂ)*(b.L:ℂ)+((2*n:ℤ):ℂ)*δ=z
+      rw [← hmn]
+      push_cast
+      dsimp [δ,h14Delta]
+      ring
+    · obtain ⟨m,n,hmn⟩ := PeriodPair.mem_lattice.mp h
+      change (m:ℂ)*(b.L:ℂ)+(n:ℂ)*(I*(d.L:ℂ))=z-δ at hmn
+      apply PeriodPair.mem_lattice.mpr
+      refine ⟨m-n,2*n+1,?_⟩
+      change ((m-n:ℤ):ℂ)*(b.L:ℂ)+((2*n+1:ℤ):ℂ)*δ=z
+      push_cast
+      dsimp [δ,h14Delta] at hmn ⊢
+      linear_combination hmn
+
+/-- Direct splitting of the convergent classical lattice series over the two
+    cosets. This is independent of the candidate-function trace identity. -/
+theorem h24_classical_lattice_trace {C K lam : ℝ} (b : RadiationCycle C K lam)
+    (d : RadiationCycle C (-K) lam) (z : ℂ) :
+    (h24ScalarPeriods b d).weierstrassP z=
+      (h24Periods b d).weierstrassP z+(h24Periods b d).weierstrassP (z+h14Delta b d)-
+        (h24Periods b d).weierstrassP (h14Delta b d) := by
+  classical
+  let L := h24Periods b d
+  let J := h24ScalarPeriods b d
+  let δ := h14Delta b d
+  let e : L.lattice ⊕ L.lattice → J.lattice := fun s => match s with
+    | Sum.inl l => ⟨(l:ℂ),(h24_scalar_lattice_cosets b d (l:ℂ)).2 (Or.inl l.property)⟩
+    | Sum.inr l => ⟨δ+(l:ℂ),(h24_scalar_lattice_cosets b d _).2 (Or.inr (by simpa using l.property))⟩
+  have hinj : Function.Injective e := by
+    intro x y h
+    rcases x with x|x
+    · rcases y with y|y
+      · have hh := congrArg (fun v : J.lattice => (v:ℂ)) h
+        change (x:ℂ)=(y:ℂ) at hh
+        exact congrArg Sum.inl (Subtype.ext hh)
+      · exfalso
+        have hh := congrArg (fun v : J.lattice => (v:ℂ)) h
+        change (x:ℂ)=δ+(y:ℂ) at hh
+        have he : (x:ℂ)-(y:ℂ)=δ := by rw [hh]; ring
+        apply h24_delta_not_lattice b d
+        rw [← he]
+        exact L.lattice.sub_mem x.property y.property
+    · rcases y with y|y
+      · exfalso
+        have hh := congrArg (fun v : J.lattice => (v:ℂ)) h
+        change δ+(x:ℂ)=(y:ℂ) at hh
+        have he : (y:ℂ)-(x:ℂ)=δ := by rw [← hh]; ring
+        apply h24_delta_not_lattice b d
+        rw [← he]
+        exact L.lattice.sub_mem y.property x.property
+      · have hh := congrArg (fun v : J.lattice => (v:ℂ)) h
+        change δ+(x:ℂ)=δ+(y:ℂ) at hh
+        exact congrArg Sum.inr (Subtype.ext (add_left_cancel hh))
+  have hsurj : Function.Surjective e := by
+    intro w
+    rcases (h24_scalar_lattice_cosets b d (w:ℂ)).1 w.property with hw|hw
+    · exact ⟨Sum.inl ⟨(w:ℂ),hw⟩,Subtype.ext rfl⟩
+    · refine ⟨Sum.inr ⟨(w:ℂ)-δ,hw⟩,Subtype.ext ?_⟩
+      change δ+((w:ℂ)-δ)=(w:ℂ)
+      ring
+  let E : L.lattice ⊕ L.lattice ≃ J.lattice := Equiv.ofBijective e ⟨hinj,hsurj⟩
+  let f := fun l : J.lattice => 1/(z-(l:ℂ))^2-1/(l:ℂ)^2
+  have h1 : HasSum ((f ∘ E) ∘ Sum.inl) (L.weierstrassP z) := by
+    change HasSum (fun l : L.lattice => 1/(z-(l:ℂ))^2-1/(l:ℂ)^2) _
+    exact L.hasSum_weierstrassP z
+  have h2 : HasSum ((f ∘ E) ∘ Sum.inr) (L.weierstrassP (z-δ)-L.weierstrassP (-δ)) := by
+    have h := (L.hasSum_weierstrassP (z-δ)).sub (L.hasSum_weierstrassP (-δ))
+    change HasSum (fun l : L.lattice => 1/(z-(δ+(l:ℂ)))^2-1/(δ+(l:ℂ))^2) _
+    convert h using 1
+    funext l
+    change 1/(z-(δ+(l:ℂ)))^2-1/(δ+(l:ℂ))^2=
+      (1/(z-δ-(l:ℂ))^2-1/(l:ℂ)^2)-(1/(-δ-(l:ℂ))^2-1/(l:ℂ)^2)
+    rw [show z-(δ+(l:ℂ))=z-δ-(l:ℂ) by ring,show (-δ-(l:ℂ))^2=(δ+(l:ℂ))^2 by ring]
+    ring
+  have hs := E.hasSum_iff.mp (h1.sum h2)
+  have hsum := (J.hasSum_weierstrassP z).unique hs
+  have hp : L.weierstrassP (z+δ)=L.weierstrassP (z-δ) := by
+    have h := L.periodic_weierstrassP (⟨2*δ,h24_two_delta_lattice b d⟩ : L.lattice) (z-δ)
+    change L.weierstrassP (z-δ+2*δ)=L.weierstrassP (z-δ) at h
+    rwa [show z-δ+2*δ=z+δ by ring] at h
+  change J.weierstrassP z=L.weierstrassP z+L.weierstrassP (z+δ)-L.weierstrassP δ
+  rw [hsum, hp, L.weierstrassP_neg δ]
+  ring
+
+/-- The normalization constant in the trace is the actual classical half-period value. -/
+theorem h24_classical_delta_value {C K lam : ℝ} (b : RadiationCycle C K lam)
+    (d : RadiationCycle C (-K) lam) :
+    (h24Periods b d).weierstrassP (h14Delta b d)= -(K:ℂ)/3 := by
+  rw [← h24_weierstrass_identification b d _ (h24_delta_not_lattice b d)]
+  simpa [b.a_zero] using h14_half_shift_real b d 0
+
+/-- Complete analytic identification of the scalar Lamé potential with the
+    classical Weierstrass function on its own index-two lattice. -/
+theorem h24_scalar_weierstrass_global {C K lam : ℝ} (b : RadiationCycle C K lam)
+    (d : RadiationCycle C (-K) lam) : ∀ z : ℂ,
+    (h24ScalarPeriods b d).weierstrassP =ᶠ[𝓝[≠] z]
+      (fun w => (C:ℂ)/(h4A b d w)^2-(lam:ℂ)*(h4A b d w)^2-(K:ℂ)/3) := by
+  intro z
+  filter_upwards [h24_classical_scalar_trace b d z] with w hw
+  change (h24ScalarPeriods b d).weierstrassP w = (C:ℂ)/(h4A b d w)^2-(lam:ℂ)*(h4A b d w)^2-(K:ℂ)/3
+  rw [h24_classical_lattice_trace b d w,h24_classical_delta_value b d]
+  change (h24Periods b d).weierstrassP w+(h24Periods b d).weierstrassP (w+h14Delta b d)+(K:ℂ)/3 = _ at hw
+  linear_combination hw
+
+end LemScalar
+
+#print axioms LemScalar.h24_delta_coordinates
+#print axioms LemScalar.h24_half_im_not_lattice
+#print axioms LemScalar.h24_delta_not_lattice
+#print axioms LemScalar.h24_two_delta_lattice
+#print axioms LemScalar.h24_scalar_lattice_cosets
+#print axioms LemScalar.h24_classical_lattice_trace
+#print axioms LemScalar.h24_classical_delta_value
+#print axioms LemScalar.h24_scalar_weierstrass_global
+
+namespace LemScalar
+open Complex Filter Topology
+
+/-- The real physical interval is disjoint from both lattices, and its
+    half-period translate is disjoint from the rectangular lattice. -/
+theorem h24_real_off_lattices {C K lam : ℝ} (b : RadiationCycle C K lam)
+    (d : RadiationCycle C (-K) lam) (t : ℝ) (ht : t ∈ Set.Ioo 0 b.L) :
+    (t:ℂ) ∉ (h24Periods b d).lattice ∧
+    (t:ℂ) ∉ (h24ScalarPeriods b d).lattice ∧
+    (t:ℂ)+h14Delta b d ∉ (h24Periods b d).lattice := by
+  have hn : (t:ℂ) ∉ (h24Periods b d).lattice := by
+    intro hm
+    obtain ⟨m,_,hr,_⟩ := (h24_lattice b d (t:ℂ)).1 hm
+    have ha := (fg9_zero_lattice b t).2 ⟨m,by simpa using hr⟩
+    exact (ne_of_gt (b.positive t ht)) ha
+  refine ⟨hn,?_,?_⟩
+  · intro hm
+    rcases (h24_scalar_lattice_cosets b d (t:ℂ)).1 hm with hm|hm
+    · exact hn hm
+    · have hh := (h24Periods b d).lattice.neg_mem hm
+      exact h24_half_im_not_lattice b d (-( (t:ℂ)-h14Delta b d))
+        (by simp [Complex.neg_im,Complex.sub_im,(h24_delta_coordinates b d).2]) hh
+  · exact h24_half_im_not_lattice b d _ (by simp [Complex.add_im,(h24_delta_coordinates b d).2])
+
+/-- Exact values of the two independent lattice functions on the real interval. -/
+theorem h24_real_lattice_values {C K lam : ℝ} (b : RadiationCycle C K lam)
+    (d : RadiationCycle C (-K) lam) (t : ℝ) (ht : t ∈ Set.Ioo 0 b.L) :
+    (h24Periods b d).weierstrassP (t:ℂ)=((C/(b.a t)^2-K/3:ℝ):ℂ) ∧
+    (h24ScalarPeriods b d).weierstrassP (t:ℂ)=((C/(b.a t)^2-lam*(b.a t)^2-K/3:ℝ):ℂ) := by
+  have hn := h24_real_off_lattices b d t ht
+  have h1 := (h24_weierstrass_identification b d (t:ℂ) hn.1).symm
+  have h2 := (h24_weierstrass_identification b d ((t:ℂ)+h14Delta b d) hn.2.2).symm
+  have hW : (h24Periods b d).weierstrassP (t:ℂ)=(C:ℂ)/(b.a t:ℂ)^2-(K:ℂ)/3 := by
+    rw [h1,h10W,h4_real_restriction b d t]
+  constructor
+  · push_cast
+    exact hW
+  · rw [h24_classical_lattice_trace b d (t:ℂ),h24_classical_delta_value b d,hW,h2,h14_half_shift_real b d t]
+    push_cast
+    ring
+
+/-- Real restriction derivative with a local, rather than global, agreement. -/
+theorem h24_real_complex_deriv_local (F : ℂ → ℂ) (f : ℝ → ℝ) (t u : ℝ)
+    (hF : DifferentiableAt ℂ F (t:ℂ)) (hf : HasDerivAt f u t)
+    (h : (fun x : ℝ => F (x:ℂ)) =ᶠ[𝓝 t] (fun x : ℝ => (f x:ℂ))) :
+    deriv F (t:ℂ)=(u:ℂ) := by
+  have hh := hF.hasDerivAt.comp_ofReal
+  change HasDerivAt (fun x : ℝ => F (x:ℂ)) (deriv F (t:ℂ)) t at hh
+  exact (hh.congr_of_eventuallyEq h.symm).unique hf.ofReal_comp
+
+/-- Actual scalar lattice cubic coefficients agree with the cosmological cubic
+    at each regular physical point. -/
+theorem h24_scalar_cubic_comparison {C K lam : ℝ} (b : RadiationCycle C K lam)
+    (d : RadiationCycle C (-K) lam) (t : ℝ) (ht : t ∈ Set.Ioo 0 b.L) :
+    (h24ScalarPeriods b d).g₂*(h24ScalarPeriods b d).weierstrassP (t:ℂ)+(h24ScalarPeriods b d).g₃ =
+      (g2 C K lam:ℂ)*(h24ScalarPeriods b d).weierstrassP (t:ℂ)+(g3 C K lam:ℂ) := by
+  let J := h24ScalarPeriods b d
+  let f := fun x : ℝ => C*((b.a x)^2)⁻¹-lam*(b.a x)^2-K/3
+  let u := (-2*C/(b.a t)^3-2*lam*b.a t)*b.v t
+  have hn := (h24_real_off_lattices b d t ht).2.1
+  have ha : b.a t≠0 := ne_of_gt (b.positive t ht)
+  have h := hubble_weierstrass C K lam b.a (b.v t) t ha (b.da t) (b.friedmann t)
+  have hf : HasDerivAt f u t := h.1
+  have he : (fun x : ℝ => J.weierstrassP (x:ℂ)) =ᶠ[𝓝 t] (fun x : ℝ => (f x:ℂ)) := by
+    filter_upwards [Ioo_mem_nhds ht.1 ht.2] with x hx
+    simpa [f,div_eq_mul_inv] using (h24_real_lattice_values b d x hx).2
+  have hp : J.weierstrassP (t:ℂ)=(f t:ℂ) := Filter.Eventually.self_of_nhds he
+  have hd := h24_real_complex_deriv_local J.weierstrassP f t u
+    (J.analyticOnNhd_weierstrassP (t:ℂ) hn).differentiableAt hf he
+  rw [J.deriv_weierstrassP] at hd
+  have h1 := J.derivWeierstrassP_sq (t:ℂ) hn
+  have h2 : (u:ℂ)^2=4*(f t:ℂ)^3-(g2 C K lam:ℂ)*(f t:ℂ)-(g3 C K lam:ℂ) := by
+    exact_mod_cast h.2
+  rw [← hd,← hp] at h2
+  change J.g₂*J.weierstrassP (t:ℂ)+J.g₃= _
+  linear_combination h1-h2
+
+/-- Rectangular lattice cubic, derived from the real Friedmann first integral. -/
+theorem h24_tensor_cubic_algebra (C K lam a v : ℝ) (ha : a≠0)
+    (hv : v^2=C-K*a^2-lam*a^4) :
+    ((-2*C/a^3)*v)^2 = 4*(C/a^2-K/3)^3-(4*K^2/3+4*C*lam)*(C/a^2-K/3)
+      -(8*K^3/27+4*C*lam*K/3) := by
+  rw [mul_pow,hv]
+  field_simp [ha]
+  ring
+
+theorem h24_tensor_cubic_comparison {C K lam : ℝ} (b : RadiationCycle C K lam)
+    (d : RadiationCycle C (-K) lam) (t : ℝ) (ht : t ∈ Set.Ioo 0 b.L) :
+    (h24Periods b d).g₂*(h24Periods b d).weierstrassP (t:ℂ)+(h24Periods b d).g₃ =
+      ((4*K^2/3+4*C*lam:ℝ):ℂ)*(h24Periods b d).weierstrassP (t:ℂ)+((8*K^3/27+4*C*lam*K/3:ℝ):ℂ) := by
+  let J := h24Periods b d
+  let f := fun x : ℝ => C/(b.a x)^2-K/3
+  let u := (-2*C/(b.a t)^3)*b.v t
+  have hn := (h24_real_off_lattices b d t ht).1
+  have ha : b.a t≠0 := ne_of_gt (b.positive t ht)
+  have hf : HasDerivAt f u t := by
+    have h2 : HasDerivAt (fun x : ℝ => (b.a x)^2) (2*b.a t*b.v t) t := by
+      have hh := (b.da t).pow 2
+      change HasDerivAt (fun x : ℝ => (b.a x)^2) _ t at hh
+      simpa only [Nat.cast_ofNat,Nat.reduceSub,pow_one] using hh
+    have hh := ((hasDerivAt_const t C).div h2 (pow_ne_zero 2 ha)).sub_const (K/3)
+    change HasDerivAt f _ t at hh
+    apply hh.congr_deriv
+    dsimp [u]
+    field_simp [ha]
+    ring
+  have he : (fun x : ℝ => J.weierstrassP (x:ℂ)) =ᶠ[𝓝 t] (fun x : ℝ => (f x:ℂ)) := by
+    filter_upwards [Ioo_mem_nhds ht.1 ht.2] with x hx
+    exact (h24_real_lattice_values b d x hx).1
+  have hp : J.weierstrassP (t:ℂ)=(f t:ℂ) := Filter.Eventually.self_of_nhds he
+  have hd := h24_real_complex_deriv_local J.weierstrassP f t u
+    (J.analyticOnNhd_weierstrassP (t:ℂ) hn).differentiableAt hf he
+  rw [J.deriv_weierstrassP] at hd
+  have h1 := J.derivWeierstrassP_sq (t:ℂ) hn
+  have h2 : (u:ℂ)^2=4*(f t:ℂ)^3-((4*K^2/3+4*C*lam:ℝ):ℂ)*(f t:ℂ)-((8*K^3/27+4*C*lam*K/3:ℝ):ℂ) := by
+    exact_mod_cast h24_tensor_cubic_algebra C K lam (b.a t) (b.v t) ha (b.friedmann t)
+  rw [← hd,← hp] at h2
+  change J.g₂*J.weierstrassP (t:ℂ)+J.g₃= _
+  linear_combination h1-h2
+
+/-- Two distinct values determine the two affine coefficients uniquely. -/
+theorem h24_cubic_coefficients_unique (x y a b A B : ℂ) (hne : x≠y)
+    (h1 : a*x+b=A*x+B) (h2 : a*y+b=A*y+B) : a=A ∧ b=B := by
+  have h : (a-A)*(x-y)=0 := by linear_combination h1-h2
+  have ha : a=A := sub_eq_zero.mp ((mul_eq_zero.mp h).resolve_right (sub_ne_zero.mpr hne))
+  exact ⟨ha,by rw [ha] at h1; exact add_left_cancel h1⟩
+
+/-- Both actual lattice functions take distinct values at the quarter and
+    eighth cycle. This excludes an accidental match of just one cubic value. -/
+theorem h24_distinct_lattice_values {C K lam : ℝ} (b : RadiationCycle C K lam)
+    (d : RadiationCycle C (-K) lam) :
+    (h24Periods b d).weierstrassP ((b.L/2:ℝ):ℂ) ≠ (h24Periods b d).weierstrassP ((b.L/4:ℝ):ℂ) ∧
+    (h24ScalarPeriods b d).weierstrassP ((b.L/2:ℝ):ℂ) ≠ (h24ScalarPeriods b d).weierstrassP ((b.L/4:ℝ):ℂ) := by
+  have ht : b.L/2 ∈ Set.Ioo 0 b.L := ⟨by linarith [b.L_pos],by linarith [b.L_pos]⟩
+  have hs : b.L/4 ∈ Set.Ioo 0 b.L := ⟨by linarith [b.L_pos],by linarith [b.L_pos]⟩
+  have hv : b.v (b.L/2)=0 := (h4_cycle_quarter_shift b).2.1
+  have hv' : b.v (b.L/4)≠0 := by
+    intro h
+    obtain ⟨n,hn⟩ := (h4_turning_lattice b (b.L/4)).1 h
+    have he : (n:ℝ)*b.L=(-1/4:ℝ)*b.L := by linarith
+    have he' : (n:ℝ)= -1/4 := mul_right_cancel₀ (ne_of_gt b.L_pos) he
+    have hi : (4:ℤ)*n= -1 := by exact_mod_cast (show (4:ℝ)*(n:ℝ)= -1 by linarith)
+    omega
+  have ha : b.a (b.L/2)≠0 := ne_of_gt (b.positive _ ht)
+  have ha' : b.a (b.L/4)≠0 := ne_of_gt (b.positive _ hs)
+  have hM : (b.a (b.L/2))^2=b.M := (h4_turning_condition b _).2.1 hv
+  have hM' : (b.a (b.L/4))^2≠b.M := fun h => hv' ((h4_turning_condition b _).2.2 h)
+  have h1 := h24_real_lattice_values b d _ ht
+  have h2 := h24_real_lattice_values b d _ hs
+  constructor
+  · intro he
+    rw [h1.1,h2.1] at he
+    have hr : C/(b.a (b.L/2))^2-K/3=C/(b.a (b.L/4))^2-K/3 := by exact_mod_cast he
+    have hh : C/(b.a (b.L/2))^2=C/(b.a (b.L/4))^2 := by linarith
+    have hh' : (b.a (b.L/4))^2=(b.a (b.L/2))^2 := by
+      apply mul_left_cancel₀ (ne_of_gt b.C_pos)
+      exact (div_eq_div_iff (pow_ne_zero 2 ha) (pow_ne_zero 2 ha')).1 hh
+    exact hM' (hh'.trans hM)
+  · intro he
+    rw [h1.2,h2.2] at he
+    have hr : C/(b.a (b.L/2))^2-lam*(b.a (b.L/2))^2-K/3=
+        C/(b.a (b.L/4))^2-lam*(b.a (b.L/4))^2-K/3 := by exact_mod_cast he
+    have hp (t : ℝ) (hn : b.a t≠0) : C/(b.a t)^2-lam*(b.a t)^2-K/3=(b.v t)^2/(b.a t)^2+2*K/3 := by
+      rw [b.friedmann t]
+      field_simp [hn]
+      ring
+    rw [hp _ ha,hp _ ha',hv] at hr
+    have hz : (b.v (b.L/4))^2/(b.a (b.L/4))^2=0 := by
+      simp only [zero_pow (by decide : (2:ℕ)≠0),zero_div,zero_add] at hr
+      linarith
+    exact (div_ne_zero (pow_ne_zero 2 hv') (pow_ne_zero 2 ha')) hz
+
+/-- The independently defined Eisenstein-series invariants of BOTH actual
+    period lattices are the constants obtained from the cosmological equations. -/
+theorem h24_actual_lattice_invariants {C K lam : ℝ} (b : RadiationCycle C K lam)
+    (d : RadiationCycle C (-K) lam) :
+    (h24Periods b d).g₂=((4*K^2/3+4*C*lam:ℝ):ℂ) ∧
+    (h24Periods b d).g₃=((8*K^3/27+4*C*lam*K/3:ℝ):ℂ) ∧
+    (h24ScalarPeriods b d).g₂=(g2 C K lam:ℂ) ∧
+    (h24ScalarPeriods b d).g₃=(g3 C K lam:ℂ) := by
+  have ht : b.L/2 ∈ Set.Ioo 0 b.L := ⟨by linarith [b.L_pos],by linarith [b.L_pos]⟩
+  have hs : b.L/4 ∈ Set.Ioo 0 b.L := ⟨by linarith [b.L_pos],by linarith [b.L_pos]⟩
+  have he := h24_distinct_lattice_values b d
+  have hT := h24_cubic_coefficients_unique _ _ _ _ _ _ he.1
+    (h24_tensor_cubic_comparison b d _ ht) (h24_tensor_cubic_comparison b d _ hs)
+  have hS := h24_cubic_coefficients_unique _ _ _ _ _ _ he.2
+    (h24_scalar_cubic_comparison b d _ ht) (h24_scalar_cubic_comparison b d _ hs)
+  exact ⟨hT.1,hT.2,hS.1,hS.2⟩
+
+end LemScalar
+
+#print axioms LemScalar.h24_real_off_lattices
+#print axioms LemScalar.h24_real_lattice_values
+#print axioms LemScalar.h24_real_complex_deriv_local
+#print axioms LemScalar.h24_scalar_cubic_comparison
+#print axioms LemScalar.h24_tensor_cubic_algebra
+#print axioms LemScalar.h24_tensor_cubic_comparison
+#print axioms LemScalar.h24_cubic_coefficients_unique
+#print axioms LemScalar.h24_distinct_lattice_values
+#print axioms LemScalar.h24_actual_lattice_invariants
+
+namespace LemScalar
+open Complex Filter Topology
+
+/-! H25: classical zeta and sigma, independent series/product definitions.
+The local identities below do not assert convergence or differentiation of
+an infinite sum/product. These analytic obligations are tracked separately. -/
+
+noncomputable def h25ZetaTerm (w z : ℂ) : ℂ :=
+  1/(z-w)+1/w+z/w^2
+
+noncomputable def h25Zeta (J : PeriodPair) (z : ℂ) : ℂ :=
+  ∑' w : J.lattice, h25ZetaTerm (w:ℂ) z
+
+noncomputable def h25SigmaFactor (w z : ℂ) : ℂ :=
+  (1-z/w)*Complex.exp (z/w+z^2/(2*w^2))
+
+noncomputable def h25Sigma (J : PeriodPair) (z : ℂ) : ℂ :=
+  z * ∏' w : J.lattice, h25SigmaFactor (w:ℂ) z
+
+/-- Cancellation of the first two inverse powers of a nonzero lattice point. -/
+theorem h25_zeta_term_rational (w z : ℂ) (hw : w ≠ 0) (hz : z ≠ w) :
+    h25ZetaTerm w z = z^2/(w^2*(z-w)) := by
+  unfold h25ZetaTerm
+  field_simp [hw,sub_ne_zero.mpr hz] <;> ring
+
+/-- The zero lattice point contributes exactly the principal zeta term. -/
+theorem h25_zeta_zero_term (z : ℂ) : h25ZetaTerm 0 z = 1/z := by
+  simp [h25ZetaTerm]
+
+/-- The zero lattice point has neutral sigma factor. -/
+theorem h25_sigma_zero_factor (z : ℂ) : h25SigmaFactor 0 z = 1 := by
+  simp [h25SigmaFactor]
+
+/-- Each sigma factor is normalized at the origin. -/
+theorem h25_sigma_factor_origin (w : ℂ) : h25SigmaFactor w 0 = 1 := by
+  simp [h25SigmaFactor]
+
+/-- Exactly the nonzero lattice point gives the zero of its factor. -/
+theorem h25_sigma_factor_zero_iff (w z : ℂ) (hw : w ≠ 0) :
+    h25SigmaFactor w z = 0 ↔ z = w := by
+  unfold h25SigmaFactor
+  rw [mul_eq_zero]
+  have he := Complex.exp_ne_zero (z/w+z^2/(2*w^2))
+  constructor
+  · intro h
+    have hh : 1-z/w=0 := h.resolve_right he
+    have hh' : z/w=1 := by linear_combination -hh
+    simpa only [one_mul] using (div_eq_iff hw).mp hh'
+  · intro h
+    left
+    rw [h,div_self hw,sub_self]
+
+/-- The zeta summand differentiates to minus the corresponding wp summand. -/
+theorem h25_zeta_term_deriv (w z : ℂ) (hz : z ≠ w) :
+    HasDerivAt (h25ZetaTerm w) (-(1/(z-w)^2-1/w^2)) z := by
+  have h := (hasDerivAt_id z).sub_const w
+  have hi := (hasDerivAt_const z (1:ℂ)).div h (sub_ne_zero.mpr hz)
+  have hj := (hasDerivAt_id z).div_const (w^2)
+  have hk := (hi.add_const (1/w)).add hj
+  change HasDerivAt (h25ZetaTerm w) _ z at hk
+  apply hk.congr_deriv
+  ring
+
+/-- The logarithmic derivative of each nonzero sigma factor is the zeta summand.
+Written without division by the factor, hence also suitable for finite products. -/
+theorem h25_sigma_factor_deriv (w z : ℂ) (hw : w ≠ 0) (hz : z ≠ w) :
+    HasDerivAt (h25SigmaFactor w) (h25SigmaFactor w z*h25ZetaTerm w z) z := by
+  have hlin := (hasDerivAt_id z).div_const w
+  have hq := ((hasDerivAt_id z).pow 2).div_const (2*w^2)
+  have hexp := (Complex.hasDerivAt_exp (z/w+z^2/(2*w^2))).comp z (hlin.add hq)
+  have hfac := ((hasDerivAt_const z (1:ℂ)).sub hlin).mul hexp
+  change HasDerivAt (h25SigmaFactor w) _ z at hfac
+  apply hfac.congr_deriv
+  unfold h25SigmaFactor h25ZetaTerm
+  field_simp [hw,sub_ne_zero.mpr hz] <;> ring
+
+/-- Finite canonical products already obey the exact logarithmic derivative
+identity; the infinite limit is a separate locally-uniform convergence task. -/
+theorem h25_finite_sigma_deriv (s : Finset ℂ) (z : ℂ)
+    (hs : ∀ w ∈ s, w ≠ 0 ∧ z ≠ w) :
+    HasDerivAt (fun x => ∏ w ∈ s, h25SigmaFactor w x)
+      ((∏ w ∈ s, h25SigmaFactor w z)*(∑ w ∈ s, h25ZetaTerm w z)) z := by
+  classical
+  induction s using Finset.induction_on with
+  | empty => simpa using (hasDerivAt_const z (1:ℂ))
+  | @insert w s hw ih =>
+    have hws := hs w (Finset.mem_insert_self w s)
+    have hss : ∀ v ∈ s, v ≠ 0 ∧ z ≠ v := fun v hv => hs v (Finset.mem_insert_of_mem hv)
+    have hp := (h25_sigma_factor_deriv w z hws.1 hws.2).mul (ih hss)
+    simp only [Finset.prod_insert hw,Finset.sum_insert hw]
+    apply hp.congr_deriv
+    ring
+
+/-- On the physical regular interval the constructive primitive differentiates
+    to the independently defined scalar lattice wp (using H24). -/
+theorem h25_real_zeta_classical_deriv {C K lam : ℝ} (b : RadiationCycle C K lam)
+    (d : RadiationCycle C (-K) lam) (t : ℝ) (ht : t ∈ Set.Ioo 0 b.L) :
+    HasDerivAt (fun x : ℝ => (h1RealZeta b x:ℂ))
+      (-(h24ScalarPeriods b d).weierstrassP (t:ℂ)) t := by
+  rw [(h24_real_lattice_values b d t ht).2]
+  simpa only [Complex.ofReal_neg] using
+    (h1_zeta_derivative b t (ne_of_gt (b.positive t ht))).ofReal_comp
+
+/-- Explicit analytic bridge obligation: once termwise differentiation is
+    established, both primitives have equal derivatives on the physical interval.
+    This is NOT an unconditional identification with the classical zeta series. -/
+theorem h25_zeta_bridge_deriv {C K lam : ℝ} (b : RadiationCycle C K lam)
+    (d : RadiationCycle C (-K) lam) (t : ℝ) (ht : t ∈ Set.Ioo 0 b.L)
+    (h : HasDerivAt (h25Zeta (h24ScalarPeriods b d))
+      (-(h24ScalarPeriods b d).weierstrassP (t:ℂ)) (t:ℂ)) :
+    HasDerivAt (fun x : ℝ => h25Zeta (h24ScalarPeriods b d) (x:ℂ) - (h1RealZeta b x:ℂ)) 0 t := by
+  have hh := h.comp_ofReal
+  have hd := hh.sub (h25_real_zeta_classical_deriv b d t ht)
+  simpa only [sub_self] using hd
+
+end LemScalar
+
+#print axioms LemScalar.h25_zeta_term_rational
+#print axioms LemScalar.h25_zeta_zero_term
+#print axioms LemScalar.h25_sigma_zero_factor
+#print axioms LemScalar.h25_sigma_factor_origin
+#print axioms LemScalar.h25_sigma_factor_zero_iff
+#print axioms LemScalar.h25_zeta_term_deriv
+#print axioms LemScalar.h25_sigma_factor_deriv
+#print axioms LemScalar.h25_finite_sigma_deriv
+#print axioms LemScalar.h25_real_zeta_classical_deriv
+#print axioms LemScalar.h25_zeta_bridge_deriv
+
+namespace LemScalar
+open Complex Filter Topology
+
+/-! H26: analytic convergence of the classical lattice definitions. -/
+
+/-- The rank-two lattice has a summable inverse cubic norm. -/
+theorem h26_lattice_majorant (J : PeriodPair) :
+    Summable (fun w : J.lattice => ‖(w:ℂ)‖ ^ (-3:ℤ)) := by
+  apply ZLattice.summable_norm_zpow
+  rw [J.finrank_lattice]
+  norm_num
+
+/-- Uniform estimate for distant zeta summands. -/
+theorem h26_zeta_bound (r : ℝ) (hr : 0 < r) (z w : ℂ)
+    (hz : ‖z‖ < r) (hw : 2*r ≤ ‖w‖) :
+    ‖h25ZetaTerm w z‖ ≤ (2*r^2)*‖w‖ ^ (-3:ℤ) := by
+  have hwp : 0 < ‖w‖ := by linarith
+  have hwn : w ≠ 0 := norm_pos_iff.mp hwp
+  have htri : ‖w‖ ≤ ‖z-w‖ + ‖z‖ := by
+    calc
+      ‖w‖ = ‖z-(z-w)‖ := by congr 1; ring
+      _ ≤ ‖z‖ + ‖z-w‖ := norm_sub_le _ _
+      _ = _ := add_comm _ _
+  have hd : ‖w‖/2 ≤ ‖z-w‖ := by linarith
+  have hdp : 0 < ‖z-w‖ := by linarith
+  rw [h25_zeta_term_rational w z hwn (sub_ne_zero.mp (norm_pos_iff.mp hdp)),
+    norm_div, norm_mul, norm_pow, norm_pow]
+  rw [show (-3:ℤ) = -(3:ℤ) by decide, zpow_neg, zpow_natCast]
+  rw [← div_eq_mul_inv]
+  apply (div_le_div_iff₀ (mul_pos (pow_pos hwp _) hdp) (pow_pos hwp _)).2
+  have hz2 : ‖z‖^2 ≤ r^2 := by nlinarith [norm_nonneg z]
+  have h1 : ‖z‖^2*‖w‖^3 ≤ r^2*‖w‖^3 :=
+    mul_le_mul_of_nonneg_right hz2 (pow_nonneg hwp.le _)
+  have h2 : r^2*‖w‖ ≤ 2*r^2*‖z-w‖ := by
+    nlinarith [mul_le_mul_of_nonneg_left hd (sq_nonneg r)]
+  have h3 := mul_le_mul_of_nonneg_right h2 (sq_nonneg ‖w‖)
+  nlinarith
+
+/-- The classical zeta sum converges locally uniformly (in Lean's totalized
+pointwise convention; holomorphicity is asserted only off the lattice). -/
+theorem h26_zeta_convergence (J : PeriodPair) :
+    HasSumLocallyUniformly (fun w : J.lattice => h25ZetaTerm (w:ℂ)) (h25Zeta J) := by
+  unfold h25Zeta
+  apply J.hasSumLocallyUniformly_aux _ (fun r w => (2*r^2)*‖(w:ℂ)‖ ^ (-3:ℤ))
+  · intro r _
+    exact (h26_lattice_majorant J).mul_left _
+  · intro r hr
+    filter_upwards [eventually_ge_atTop (2*r)] with R hR z hz w hw
+    exact h26_zeta_bound r hr z (w:ℂ) hz (hw ▸ hR)
+
+/-- Pointwise summability is a consequence, not an additional hypothesis. -/
+theorem h26_zeta_summable (J : PeriodPair) (z : ℂ) :
+    Summable (fun w : J.lattice => h25ZetaTerm (w:ℂ) z) :=
+  ((h26_zeta_convergence J).hasSum (x := z)).summable
+
+/-- The canonical factor has a cubic zero after subtracting one. -/
+theorem h26_sigma_cubic_factor :
+    ∃ G : ℂ → ℂ, AnalyticAt ℂ G 0 ∧
+      ∀ u : ℂ, (1-u)*Complex.exp (u+u^2/2)-1 = u^3*G u := by
+  let Q : ℂ → ℂ := fun u => (1-u)*Complex.exp (u+u^2/2)-1
+  let g : ℂ → ℂ := fun u => -Complex.exp (u+u^2/2)
+  have hQ : AnalyticAt ℂ Q 0 := by
+    unfold Q
+    fun_prop
+  have hg : AnalyticAt ℂ g 0 := by
+    unfold g
+    fun_prop
+  have hzero : Q 0 = 0 := by simp [Q]
+  have hder : ∀ u : ℂ, HasDerivAt Q (0*u + u^2*g u) u := by
+    intro u
+    have ha := (hasDerivAt_const u (1:ℂ)).sub (hasDerivAt_id u)
+    have hb := (hasDerivAt_id u).add (((hasDerivAt_id u).pow 2).div_const (2:ℂ))
+    have hc := (Complex.hasDerivAt_exp (u+u^2/2)).comp u hb
+    have hd := (ha.mul hc).sub_const 1
+    apply hd.congr_deriv
+    simp only [g, id_eq]
+    ring
+  have he : ∀ᶠ u in 𝓝 (0:ℂ), HasDerivAt Q ((0:ℂ)*Q u+u^2*g u) u :=
+    Filter.Eventually.of_forall (fun u => by simpa only [zero_mul,zero_add] using hder u)
+  obtain ⟨G,hG,_,hEq⟩ := h1_regular_cubic Q (fun _ => 0) g hQ analyticAt_const hg hzero he
+  exact ⟨G,hG,hEq⟩
+
+/-- A local cubic bound on the canonical sigma factor. -/
+theorem h26_sigma_local_bound :
+    ∃ δ M : ℝ, 0 < δ ∧ 0 < M ∧ ∀ u : ℂ, ‖u‖ < δ →
+      ‖(1-u)*Complex.exp (u+u^2/2)-1‖ ≤ M*‖u‖^3 := by
+  obtain ⟨G,hG,hEq⟩ := h26_sigma_cubic_factor
+  have hc := hG.continuousAt
+  have he : ∀ᶠ u in 𝓝 (0:ℂ), ‖G u‖ < ‖G 0‖+1 :=
+    hc.norm.eventually (gt_mem_nhds (by linarith : ‖G 0‖ < ‖G 0‖+1))
+  obtain ⟨δ,hδ,hball⟩ := Metric.mem_nhds_iff.mp he
+  refine ⟨δ,‖G 0‖+1,hδ,by positivity,?_⟩
+  intro u hu
+  have hGu := hball (show u ∈ Metric.ball 0 δ by simpa [Metric.mem_ball,dist_zero_right] using hu)
+  rw [hEq u,norm_mul,norm_pow,mul_comm (‖G 0‖+1)]
+  exact mul_le_mul_of_nonneg_left hGu.le (pow_nonneg (norm_nonneg u) _)
+
+/-- Distant sigma factors have a uniform summable cubic majorant on each disk. -/
+theorem h26_sigma_tail_bound (r : ℝ) (hr : 0 < r) :
+    ∃ A B : ℝ, 0 < A ∧ 0 < B ∧ ∀ z w : ℂ, ‖z‖ < r → B ≤ ‖w‖ →
+      ‖h25SigmaFactor w z-1‖ ≤ A*‖w‖ ^ (-3:ℤ) := by
+  obtain ⟨δ,M,hδ,hM,hbound⟩ := h26_sigma_local_bound
+  refine ⟨M*r^3,r/δ+1,by positivity,by positivity,?_⟩
+  intro z w hz hw
+  have hp : 0 < ‖w‖ := lt_of_lt_of_le (by positivity : 0 < r/δ+1) hw
+  have hwd : r < δ*‖w‖ := by
+    have hh := mul_le_mul_of_nonneg_left hw hδ.le
+    have hd : δ*(r/δ+1)=r+δ := by field_simp; ring
+    rw [hd] at hh
+    linarith
+  have hu : ‖z/w‖ < δ := by
+    rw [norm_div]
+    exact (div_lt_iff₀ hp).2 (by linarith)
+  have hEq : h25SigmaFactor w z = (1-z/w)*Complex.exp (z/w+(z/w)^2/2) := by
+    unfold h25SigmaFactor
+    congr 2
+    ring
+  rw [hEq]
+  calc
+    _ ≤ M*‖z/w‖^3 := hbound (z/w) hu
+    _ ≤ M*r^3*‖w‖^(-3:ℤ) := by
+      rw [norm_div,div_pow,show (-3:ℤ)= -(3:ℤ) by decide,zpow_neg,zpow_natCast]
+      have hz3 : ‖z‖^3 ≤ r^3 := by gcongr
+      rw [div_eq_mul_inv,← mul_assoc]
+      gcongr
+
+/-- All canonical factors, including the neutral factor at the zero lattice
+point, are entire. -/
+theorem h26_sigma_factor_differentiable (w : ℂ) :
+    Differentiable ℂ (h25SigmaFactor w) := by
+  unfold h25SigmaFactor
+  fun_prop
+
+/-- Only finitely many lattice indices lie in any fixed bounded disk. -/
+theorem h26_lattice_eventually_large (J : PeriodPair) (B : ℝ) :
+    ∀ᶠ w : J.lattice in Filter.cofinite, B ≤ ‖(w:ℂ)‖ := by
+  rw [Filter.eventually_cofinite]
+  apply Set.Finite.subset ((isCompact_closedBall (0:J.lattice) B).finite_of_discrete)
+  intro w hw
+  have h : ‖(w:ℂ)‖ < B := lt_of_not_ge hw
+  exact Metric.mem_closedBall.mpr (by simpa [dist_zero_right] using h.le)
+
+/-- The classical sigma product converges locally uniformly on every open disk,
+including disks containing its zeros. No logarithm or nonvanishing assumption
+is used in this convergence statement. -/
+theorem h26_sigma_product_convergence (J : PeriodPair) (r : ℝ) (hr : 0 < r) :
+    HasProdLocallyUniformlyOn (fun w : J.lattice => h25SigmaFactor (w:ℂ))
+      (fun z => ∏' w : J.lattice, h25SigmaFactor (w:ℂ) z) (Metric.ball 0 r) := by
+  obtain ⟨A,B,_,_,hbound⟩ := h26_sigma_tail_bound r hr
+  have hsum : Summable (fun w : J.lattice => A*‖(w:ℂ)‖ ^ (-3:ℤ)) :=
+    (h26_lattice_majorant J).mul_left _
+  have he : ∀ᶠ w : J.lattice in Filter.cofinite, ∀ z ∈ Metric.ball (0:ℂ) r,
+      ‖h25SigmaFactor (w:ℂ) z-1‖ ≤ A*‖(w:ℂ)‖ ^ (-3:ℤ) := by
+    filter_upwards [h26_lattice_eventually_large J B] with w hw z hz
+    exact hbound z (w:ℂ) (by simpa [Metric.mem_ball,dist_zero_right] using hz) hw
+  have hc : ∀ w : J.lattice, ContinuousOn (fun z => h25SigmaFactor (w:ℂ) z-1)
+      (Metric.ball (0:ℂ) r) := fun w =>
+    ((h26_sigma_factor_differentiable (w:ℂ)).continuous.sub continuous_const).continuousOn
+  have hh := Summable.hasProdLocallyUniformlyOn_one_add Metric.isOpen_ball hsum he hc
+  simpa only [add_comm (1:ℂ), sub_add_cancel] using hh
+
+/-- The product is holomorphic on every disk by the locally uniform limit theorem. -/
+theorem h26_sigma_entire (J : PeriodPair) : Differentiable ℂ (h25Sigma J) := by
+  intro z
+  let r := ‖z‖+1
+  have hr : 0 < r := by dsimp [r]; positivity
+  have hz : z ∈ Metric.ball (0:ℂ) r := by simp [Metric.mem_ball,dist_zero_right,r]
+  have hlim := (hasProdLocallyUniformlyOn_iff_tendstoLocallyUniformlyOn.mp
+    (h26_sigma_product_convergence J r hr))
+  have hf : ∀ᶠ s : Finset J.lattice in atTop,
+      DifferentiableOn ℂ (fun x => ∏ w ∈ s, h25SigmaFactor (w:ℂ) x) (Metric.ball 0 r) := by
+    apply Filter.Eventually.of_forall
+    intro s
+    exact (Differentiable.finset_prod s (fun w _ => h26_sigma_factor_differentiable (w:ℂ))).differentiableOn
+  have hd := hlim.differentiableOn hf Metric.isOpen_ball
+  exact (differentiableAt_id.mul ((hd z hz).differentiableAt (Metric.isOpen_ball.mem_nhds hz)))
+
+/-- The zeta series is holomorphic away from its lattice. -/
+theorem h26_zeta_differentiable (J : PeriodPair) :
+    DifferentiableOn ℂ (h25Zeta J) (↑J.lattice : Set ℂ)ᶜ := by
+  have hlim := hasSumLocallyUniformlyOn_iff_tendstoLocallyUniformlyOn.mp
+    ((h26_zeta_convergence J).hasSumLocallyUniformlyOn (s := (↑J.lattice : Set ℂ)ᶜ))
+  have hf : ∀ᶠ s : Finset J.lattice in atTop,
+      DifferentiableOn ℂ (fun x => ∑ w ∈ s, h25ZetaTerm (w:ℂ) x) (↑J.lattice : Set ℂ)ᶜ := by
+    apply Filter.Eventually.of_forall
+    intro s
+    apply DifferentiableOn.finset_sum
+    intro w _ z hz
+    exact (h25_zeta_term_deriv (w:ℂ) z (fun h => hz (h ▸ w.property))).differentiableAt.differentiableWithinAt
+  exact hlim.differentiableOn hf J.isClosed_lattice.isOpen_compl
+
+end LemScalar
+
+#print axioms LemScalar.h26_lattice_majorant
+#print axioms LemScalar.h26_zeta_bound
+#print axioms LemScalar.h26_zeta_convergence
+#print axioms LemScalar.h26_zeta_summable
+#print axioms LemScalar.h26_sigma_cubic_factor
+#print axioms LemScalar.h26_sigma_local_bound
+#print axioms LemScalar.h26_sigma_tail_bound
+#print axioms LemScalar.h26_sigma_factor_differentiable
+#print axioms LemScalar.h26_lattice_eventually_large
+#print axioms LemScalar.h26_sigma_product_convergence
+#print axioms LemScalar.h26_sigma_entire
+#print axioms LemScalar.h26_zeta_differentiable
+
+namespace LemScalar
+open Complex Filter Topology
+
+/-- Termwise differentiation of the convergent zeta series gives the classical wp. -/
+theorem h26_zeta_deriv (J : PeriodPair) (z : ℂ) (hz : z ∉ J.lattice) :
+    HasDerivAt (h25Zeta J) (-J.weierstrassP z) z := by
+  classical
+  let U : Set ℂ := (↑J.lattice : Set ℂ)ᶜ
+  have hU : IsOpen U := J.isClosed_lattice.isOpen_compl
+  have hzU : z ∈ U := hz
+  let F := fun (s : Finset J.lattice) (x : ℂ) => ∑ w ∈ s, h25ZetaTerm (w:ℂ) x
+  have hF (s : Finset J.lattice) (x : ℂ) (hx : x ∈ U) :
+      HasDerivAt (F s) (∑ w ∈ s, -(1/(x-(w:ℂ))^2-1/(w:ℂ)^2)) x := by
+    apply HasDerivAt.fun_sum
+    intro w _
+    exact h25_zeta_term_deriv (w:ℂ) x (fun h => hx (h ▸ w.property))
+  have hlim : TendstoLocallyUniformlyOn F (h25Zeta J) atTop U :=
+    hasSumLocallyUniformlyOn_iff_tendstoLocallyUniformlyOn.mp
+      ((h26_zeta_convergence J).hasSumLocallyUniformlyOn (s := U))
+  have hd : ∀ᶠ s in (atTop : Filter (Finset J.lattice)), DifferentiableOn ℂ (F s) U :=
+    Filter.Eventually.of_forall (fun s x hx => (hF s x hx).differentiableAt.differentiableWithinAt)
+  have hlimD := (hlim.deriv hd hU).tendsto_at hzU
+  have hp := (J.hasSum_weierstrassP z).neg
+  have hp' : Tendsto (fun s : Finset J.lattice => deriv (F s) z) atTop (𝓝 (-J.weierstrassP z)) := by
+    have hh : Tendsto (fun s : Finset J.lattice => ∑ w ∈ s, -(1/(z-(w:ℂ))^2-1/(w:ℂ)^2)) atTop (𝓝 (-J.weierstrassP z)) := hp
+    exact hh.congr' (Filter.Eventually.of_forall (fun s => (hF s z hzU).deriv.symm))
+  have hEq : deriv (h25Zeta J) z = -J.weierstrassP z := tendsto_nhds_unique hlimD hp'
+  have hda := (h26_zeta_differentiable J z hz).differentiableAt (hU.mem_nhds hzU)
+  exact hEq ▸ hda.hasDerivAt
+
+end LemScalar
+#print axioms LemScalar.h26_zeta_deriv
