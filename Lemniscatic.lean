@@ -7635,7 +7635,11 @@ theorem h24_difference_entire {C K lam : ℝ} (b : RadiationCycle C K lam)
     have h' : DifferentiableAt ℂ (fun w : ℂ => h24Difference b d (w-z)) z := by
       have h0 : z-z=0 := sub_self z
       have hfun : DifferentiableAt ℂ (h24Difference b d) (z-z) := by rw [h0]; exact (h24_difference_analytic_zero b d).differentiableAt
-      exact hfun.comp z ((hasDerivAt_id z).sub_const z).differentiableAt
+      have hg : DifferentiableAt ℂ (fun w : ℂ => w-z) z :=
+        ((hasDerivAt_id z).sub_const z).differentiableAt
+      have hc : DifferentiableAt ℂ (h24Difference b d ∘ (fun w : ℂ => w-z)) z :=
+        hfun.comp z hg
+      exact hc
     rw [he] at h'
     exact h'
   · have hopen : ∀ᶠ w in 𝓝 z, w ∉ L.lattice := L.isClosed_lattice.isOpen_compl.mem_nhds hz
@@ -7956,8 +7960,6 @@ theorem h24_classical_lattice_trace {C K lam : ℝ} (b : RadiationCycle C K lam)
     change HasSum (fun l : L.lattice => 1/(z-(δ+(l:ℂ)))^2-1/(δ+(l:ℂ))^2) _
     convert h using 1
     funext l
-    change 1/(z-(δ+(l:ℂ)))^2-1/(δ+(l:ℂ))^2=
-      (1/(z-δ-(l:ℂ))^2-1/(l:ℂ)^2)-(1/(-δ-(l:ℂ))^2-1/(l:ℂ)^2)
     rw [show z-(δ+(l:ℂ))=z-δ-(l:ℂ) by ring,show (-δ-(l:ℂ))^2=(δ+(l:ℂ))^2 by ring]
     ring
   have hs := E.hasSum_iff.mp (h1.sum h2)
@@ -8080,7 +8082,7 @@ theorem h24_scalar_cubic_comparison {C K lam : ℝ} (b : RadiationCycle C K lam)
     exact_mod_cast h.2
   rw [← hd,← hp] at h2
   change J.g₂*J.weierstrassP (t:ℂ)+J.g₃= _
-  first | linear_combination h1-h2 | linear_combination h2-h1
+  linear_combination h1-h2
 
 /-- Rectangular lattice cubic, derived from the real Friedmann first integral. -/
 theorem h24_tensor_cubic_algebra (C K lam a v : ℝ) (ha : a≠0)
@@ -8126,7 +8128,7 @@ theorem h24_tensor_cubic_comparison {C K lam : ℝ} (b : RadiationCycle C K lam)
     exact_mod_cast h24_tensor_cubic_algebra C K lam (b.a t) (b.v t) ha (b.friedmann t)
   rw [← hd,← hp] at h2
   change J.g₂*J.weierstrassP (t:ℂ)+J.g₃= _
-  first | linear_combination h1-h2 | linear_combination h2-h1
+  linear_combination h1-h2
 
 /-- Two distinct values determine the two affine coefficients uniquely. -/
 theorem h24_cubic_coefficients_unique (x y a b A B : ℂ) (hne : x≠y)
@@ -8233,7 +8235,7 @@ theorem h25_zeta_term_rational (w z : ℂ) (hw : w ≠ 0) (hz : z ≠ w) :
     h25ZetaTerm w z = z^2/(w^2*(z-w)) := by
   unfold h25ZetaTerm
   field_simp [hw,sub_ne_zero.mpr hz]
-  all_goals ring
+  ring
 
 /-- The zero lattice point contributes exactly the principal zeta term. -/
 theorem h25_zeta_zero_term (z : ℂ) : h25ZetaTerm 0 z = 1/z := by
@@ -8286,7 +8288,8 @@ theorem h25_sigma_factor_deriv (w z : ℂ) (hw : w ≠ 0) (hz : z ≠ w) :
   apply hfac.congr_deriv
   unfold h25SigmaFactor h25ZetaTerm
   simp only [Function.comp_apply, Pi.add_apply, Pi.sub_apply, Pi.pow_apply, id_eq]
-  field_simp [hw,sub_ne_zero.mpr hz] <;> ring
+  field_simp [hw,sub_ne_zero.mpr hz]
+  ring
 
 /-- Finite canonical products already obey the exact logarithmic derivative
 identity; the infinite limit is a separate locally-uniform convergence task. -/
@@ -8368,7 +8371,7 @@ theorem h26_zeta_bound (r : ℝ) (hr : 0 < r) (z w : ℂ)
   have hdp : 0 < ‖z-w‖ := by linarith
   rw [h25_zeta_term_rational w z hwn (sub_ne_zero.mp (norm_pos_iff.mp hdp)),
     norm_div, norm_mul, norm_pow, norm_pow]
-  simp only [zpow_neg, zpow_natCast]
+  simp only [zpow_neg]
   rw [← div_eq_mul_inv]
   apply (div_le_div_iff₀ (mul_pos (pow_pos hwp _) hdp) (pow_pos hwp _)).2
   have hz2 : ‖z‖^2 ≤ r^2 := by nlinarith [norm_nonneg z]
@@ -8462,10 +8465,11 @@ theorem h26_sigma_tail_bound (r : ℝ) (hr : 0 < r) :
   calc
     _ ≤ M*‖z/w‖^3 := hbound (z/w) hu
     _ ≤ M*r^3*‖w‖^(-3:ℤ) := by
-      simp only [norm_div,div_pow,zpow_neg,zpow_natCast]
+      simp only [norm_div,div_pow,zpow_neg]
       have hz3 : ‖z‖^3 ≤ r^3 := by gcongr
       rw [div_eq_mul_inv,← mul_assoc]
-      gcongr
+      exact mul_le_mul_of_nonneg_right (mul_le_mul_of_nonneg_left hz3 hM.le)
+        (inv_nonneg.mpr (pow_nonneg (norm_nonneg w) _))
 
 /-- All canonical factors, including the neutral factor at the zero lattice
 point, are entire. -/
@@ -8516,7 +8520,7 @@ theorem h26_sigma_entire (J : PeriodPair) : Differentiable ℂ (h25Sigma J) := b
     intro s
     classical
     induction s using Finset.induction_on with
-    | empty => simpa using (differentiableOn_const (c := (1:ℂ)))
+    | empty => simp
     | @insert w s hw ih =>
       simp only [Finset.prod_insert hw]
       exact (h26_sigma_factor_differentiable (w:ℂ)).differentiableOn.mul ih
@@ -8534,7 +8538,7 @@ theorem h26_zeta_differentiable (J : PeriodPair) :
     intro s
     classical
     induction s using Finset.induction_on with
-    | empty => simpa using (differentiableOn_const (c := (0:ℂ)))
+    | empty => simp
     | @insert w s hw ih =>
       simp only [Finset.sum_insert hw]
       apply DifferentiableOn.add _ ih
