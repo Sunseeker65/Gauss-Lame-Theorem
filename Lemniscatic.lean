@@ -7638,7 +7638,8 @@ theorem h24_difference_entire {C K lam : ℝ} (b : RadiationCycle C K lam)
       have hg : DifferentiableAt ℂ (fun w : ℂ => w-z) z :=
         ((hasDerivAt_id z).sub_const z).differentiableAt
       have hc : DifferentiableAt ℂ (h24Difference b d ∘ (fun w : ℂ => w-z)) z :=
-        hfun.comp z hg
+        DifferentiableAt.comp (f := fun w : ℂ => w - z)
+          (g := h24Difference b d) z hfun hg
       exact hc
     rw [he] at h'
     exact h'
@@ -8451,7 +8452,7 @@ theorem h26_sigma_tail_bound (r : ℝ) (hr : 0 < r) :
   have hp : 0 < ‖w‖ := lt_of_lt_of_le (by positivity : 0 < r/δ+1) hw
   have hwd : r < δ*‖w‖ := by
     have hh := mul_le_mul_of_nonneg_left hw hδ.le
-    have hd : δ*(r/δ+1)=r+δ := by field_simp <;> ring
+    have hd : δ*(r/δ+1)=r+δ := by field_simp
     rw [hd] at hh
     linarith
   have hu : ‖z/w‖ < δ := by
