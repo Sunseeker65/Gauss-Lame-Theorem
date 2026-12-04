@@ -12,6 +12,6 @@ Exact Lamé Reduction, Constructive Floquet Stability and Spectral Isogeny in a 
 
 `Lemniscatic.lean` contains 405 audited theorem declarations. The final verification of commit [`915fdf609c17f40cf078331633fdf2a21fb94dcf`](https://github.com/Sunseeker65/Gauss-Lame-Theorem/commit/915fdf609c17f40cf078331633fdf2a21fb94dcf) accepts all 405 theorem dependency reports, with dependencies restricted to `propext`, `Classical.choice` and `Quot.sound`.
 
-[Final verification report](docs/lemniscatic-verification-915fdf6.log) · [Earlier verification report](docs/lemniscatic-verification-75a1eeb.log).
+[Final verification report](docs/lemniscatic-verification-915fdf6.log)
 
 Lean and Mathlib are pinned to v4.36.0. To reproduce the verification, run `lake update`, `lake build --wfail` and `lake env lean Lemniscatic.lean`. GitHub Actions checks the theorem count, report coverage and axiom dependencies.
