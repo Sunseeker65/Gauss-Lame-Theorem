@@ -41,9 +41,9 @@ jobs:
               assert actual <= allowed, (name, actual - allowed)
               checked.add(name)
           checked.update(re.findall(r"'(LemScalar\.\w+)' does not depend on any axioms", log))
-          assert len(expected) == 249 and checked == expected, (len(expected), len(checked), expected - checked, checked - expected)
+          assert len(expected) == 345 and checked == expected, (len(expected), len(checked), expected - checked, checked - expected)
           with Path(os.environ['FHT_LOG']).open('a') as out:
-              out.write('\nAll 249 theorem dependency reports accepted.\n')
+              out.write('\nAll 345 theorem dependency reports accepted.\n')
           print('All 249 theorem dependency reports accepted.')
           PY
       - name: Archive Lean log
