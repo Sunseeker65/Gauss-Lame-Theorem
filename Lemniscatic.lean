@@ -7507,12 +7507,11 @@ theorem h24_A_cubic_factor {C K lam : ℝ} (b : RadiationCycle C K lam)
     have h := hz.hasDerivAt.sub ((hasDerivAt_id z).const_mul c)
     change HasDerivAt Q _ z at h
     apply h.congr_deriv
-    change _ = _
     have hfg : deriv A z-c = z^2*g z := by
       change F z = _
       rw [hFB z,hBg z]
-    simp only [zero_mul,zero_add]
-    first | exact hfg | exact hfg.symm
+      ring
+    simpa only [zero_mul,zero_add,mul_one] using hfg
   obtain ⟨G,hG,hG0,hQG⟩ := h1_regular_cubic Q (fun _ => 0) g hQ analyticAt_const hg hQ0 hQd
   refine ⟨G,hG,?_,?_⟩
   · rw [hG0,hgval]; ring
@@ -7607,7 +7606,7 @@ theorem h24_difference_analytic_zero {C K lam : ℝ} (b : RadiationCycle C K lam
     have hne : z≠0 := by simpa using hn
     have hm : z ∉ L.lattice := fun h => hne (hl h)
     unfold h24Difference
-    rw [if_neg hm]
+    rw [ite_eq_right hm]
     dsimp [F]
     have hpz := hp.2.2 z
     change h10W b d z-1/z^2=R z at hz
@@ -7617,10 +7616,9 @@ theorem h24_difference_analytic_zero {C K lam : ℝ} (b : RadiationCycle C K lam
     filter_upwards [hpun] with z hz
     by_cases h : z=0
     · subst z
-      change h24Difference b d 0=F 0
       rw [hF0]
       unfold h24Difference
-      exact if_pos L.lattice.zero_mem
+      exact ite_eq_left L.lattice.zero_mem
     · exact hz (by simpa using h)
   exact hF.congr hall.symm
 
@@ -7643,7 +7641,7 @@ theorem h24_difference_entire {C K lam : ℝ} (b : RadiationCycle C K lam)
   · have hopen : ∀ᶠ w in 𝓝 z, w ∉ L.lattice := L.isClosed_lattice.isOpen_compl.mem_nhds hz
     have he : h24Difference b d =ᶠ[𝓝 z] (fun w => h10W b d w-L.weierstrassP w) := by
       filter_upwards [hopen] with w hw
-      exact if_neg hw
+      exact ite_eq_right hw
     have ha := (h24_W_analytic_off_lattice b d z hz).sub (L.analyticOnNhd_weierstrassP z hz)
     exact (ha.congr he.symm).differentiableAt
 
@@ -7682,7 +7680,7 @@ theorem h24_difference_zero {C K lam : ℝ} (b : RadiationCycle C K lam)
   exact h.trans (by
     change h24Difference b d 0=0
     unfold h24Difference
-    exact if_pos ((h24Periods b d).lattice.zero_mem))
+    exact ite_eq_left ((h24Periods b d).lattice.zero_mem))
 
 /-- The candidate equals the independently defined classical lattice series at
     every regular point. No equality of totalized pole values is asserted. -/
@@ -7692,7 +7690,7 @@ theorem h24_weierstrass_identification {C K lam : ℝ} (b : RadiationCycle C K l
   classical
   have h := h24_difference_zero b d z
   unfold h24Difference at h
-  rw [if_neg hz] at h
+  rw [ite_eq_right hz] at h
   exact sub_eq_zero.mp h
 
 /-- Global identity in meromorphic germs, including the lattice points. -/
@@ -7791,7 +7789,6 @@ theorem h24_classical_scalar_trace {C K lam : ℝ} (b : RadiationCycle C K lam)
   filter_upwards [h24_weierstrass_global b d z,h24_classical_tensor b d z] with w hw ht
   change h10W b d w=(h24Periods b d).weierstrassP w at hw
   change (h24Periods b d).weierstrassP (w+h14Delta b d)=-(lam:ℂ)*(h4A b d w)^2-(K:ℂ)/3 at ht
-  change (h24Periods b d).weierstrassP w+(h24Periods b d).weierstrassP (w+h14Delta b d)+(K:ℂ)/3 = _
   rw [← hw,ht]
   unfold h10W
   ring
@@ -7848,7 +7845,7 @@ theorem h24_two_delta_lattice {C K lam : ℝ} (b : RadiationCycle C K lam)
     (d : RadiationCycle C (-K) lam) : 2*h14Delta b d ∈ (h24Periods b d).lattice := by
   apply PeriodPair.mem_lattice.mpr
   refine ⟨1,1,?_⟩
-  change (1:ℂ)*(b.L:ℂ)+1*(I*(d.L:ℂ))=2*h14Delta b d
+  simp only [Int.cast_one, one_mul, h24Periods]
   unfold h14Delta
   ring
 
@@ -7914,7 +7911,7 @@ theorem h24_classical_lattice_trace {C K lam : ℝ} (b : RadiationCycle C K lam)
   let δ := h14Delta b d
   let e : L.lattice ⊕ L.lattice → J.lattice := fun s => match s with
     | Sum.inl l => ⟨(l:ℂ),(h24_scalar_lattice_cosets b d (l:ℂ)).2 (Or.inl l.property)⟩
-    | Sum.inr l => ⟨δ+(l:ℂ),(h24_scalar_lattice_cosets b d _).2 (Or.inr (by simpa using l.property))⟩
+    | Sum.inr l => ⟨δ+(l:ℂ),(h24_scalar_lattice_cosets b d _).2 (Or.inr (by change δ + (l:ℂ) - δ ∈ L.lattice; rw [show δ + (l:ℂ) - δ = (l:ℂ) by ring]; exact l.property))⟩
   have hinj : Function.Injective e := by
     intro x y h
     rcases x with x|x
@@ -7927,6 +7924,7 @@ theorem h24_classical_lattice_trace {C K lam : ℝ} (b : RadiationCycle C K lam)
         change (x:ℂ)=δ+(y:ℂ) at hh
         have he : (x:ℂ)-(y:ℂ)=δ := by rw [hh]; ring
         apply h24_delta_not_lattice b d
+        change δ ∈ L.lattice
         rw [← he]
         exact L.lattice.sub_mem x.property y.property
     · rcases y with y|y
@@ -7935,6 +7933,7 @@ theorem h24_classical_lattice_trace {C K lam : ℝ} (b : RadiationCycle C K lam)
         change δ+(x:ℂ)=(y:ℂ) at hh
         have he : (y:ℂ)-(x:ℂ)=δ := by rw [← hh]; ring
         apply h24_delta_not_lattice b d
+        change δ ∈ L.lattice
         rw [← he]
         exact L.lattice.sub_mem y.property x.property
       · have hh := congrArg (fun v : J.lattice => (v:ℂ)) h
@@ -7969,13 +7968,16 @@ theorem h24_classical_lattice_trace {C K lam : ℝ} (b : RadiationCycle C K lam)
     rwa [show z-δ+2*δ=z+δ by ring] at h
   change J.weierstrassP z=L.weierstrassP z+L.weierstrassP (z+δ)-L.weierstrassP δ
   rw [hsum, hp, L.weierstrassP_neg δ]
+  ring
 
 /-- The normalization constant in the trace is the actual classical half-period value. -/
 theorem h24_classical_delta_value {C K lam : ℝ} (b : RadiationCycle C K lam)
     (d : RadiationCycle C (-K) lam) :
     (h24Periods b d).weierstrassP (h14Delta b d)= -(K:ℂ)/3 := by
   rw [← h24_weierstrass_identification b d _ (h24_delta_not_lattice b d)]
-  simpa [b.a_zero] using h14_half_shift_real b d 0
+  have h := h14_half_shift_real b d 0
+  simp [b.a_zero] at h
+  linear_combination h
 
 /-- Complete analytic identification of the scalar Lamé potential with the
     classical Weierstrass function on its own index-two lattice. -/
@@ -7985,7 +7987,6 @@ theorem h24_scalar_weierstrass_global {C K lam : ℝ} (b : RadiationCycle C K la
       (fun w => (C:ℂ)/(h4A b d w)^2-(lam:ℂ)*(h4A b d w)^2-(K:ℂ)/3) := by
   intro z
   filter_upwards [h24_classical_scalar_trace b d z] with w hw
-  change (h24ScalarPeriods b d).weierstrassP w = (C:ℂ)/(h4A b d w)^2-(lam:ℂ)*(h4A b d w)^2-(K:ℂ)/3
   rw [h24_classical_lattice_trace b d w,h24_classical_delta_value b d]
   change (h24Periods b d).weierstrassP w+(h24Periods b d).weierstrassP (w+h14Delta b d)+(K:ℂ)/3 = _ at hw
   linear_combination hw
@@ -8022,7 +8023,7 @@ theorem h24_real_off_lattices {C K lam : ℝ} (b : RadiationCycle C K lam)
     · exact hn hm
     · have hh := (h24Periods b d).lattice.neg_mem hm
       exact h24_half_im_not_lattice b d (-( (t:ℂ)-h14Delta b d))
-        (by simp [Complex.neg_im,Complex.sub_im,(h24_delta_coordinates b d).2]) hh
+        (by simp [Complex.sub_im,(h24_delta_coordinates b d).2]) hh
   · exact h24_half_im_not_lattice b d _ (by simp [Complex.add_im,(h24_delta_coordinates b d).2])
 
 /-- Exact values of the two independent lattice functions on the real interval. -/
@@ -8067,12 +8068,15 @@ theorem h24_scalar_cubic_comparison {C K lam : ℝ} (b : RadiationCycle C K lam)
   have he : (fun x : ℝ => J.weierstrassP (x:ℂ)) =ᶠ[𝓝 t] (fun x : ℝ => (f x:ℂ)) := by
     filter_upwards [Ioo_mem_nhds ht.1 ht.2] with x hx
     simpa [f,div_eq_mul_inv] using (h24_real_lattice_values b d x hx).2
-  have hp : J.weierstrassP (t:ℂ)=(f t:ℂ) := Filter.Eventually.self_of_nhds he
+  have hp : J.weierstrassP (t:ℂ)=(f t:ℂ) := by
+    have hh : ∀ᶠ x : ℝ in 𝓝 t, J.weierstrassP (x:ℂ) = (f x:ℂ) := he
+    exact hh.self_of_nhds
   have hd := h24_real_complex_deriv_local J.weierstrassP f t u
     (J.analyticOnNhd_weierstrassP (t:ℂ) hn).differentiableAt hf he
   rw [J.deriv_weierstrassP] at hd
   have h1 := J.derivWeierstrassP_sq (t:ℂ) hn
   have h2 : (u:ℂ)^2=4*(f t:ℂ)^3-(g2 C K lam:ℂ)*(f t:ℂ)-(g3 C K lam:ℂ) := by
+    dsimp [u,f]
     exact_mod_cast h.2
   rw [← hd,← hp] at h2
   change J.g₂*J.weierstrassP (t:ℂ)+J.g₃= _
@@ -8110,12 +8114,15 @@ theorem h24_tensor_cubic_comparison {C K lam : ℝ} (b : RadiationCycle C K lam)
   have he : (fun x : ℝ => J.weierstrassP (x:ℂ)) =ᶠ[𝓝 t] (fun x : ℝ => (f x:ℂ)) := by
     filter_upwards [Ioo_mem_nhds ht.1 ht.2] with x hx
     exact (h24_real_lattice_values b d x hx).1
-  have hp : J.weierstrassP (t:ℂ)=(f t:ℂ) := Filter.Eventually.self_of_nhds he
+  have hp : J.weierstrassP (t:ℂ)=(f t:ℂ) := by
+    have hh : ∀ᶠ x : ℝ in 𝓝 t, J.weierstrassP (x:ℂ) = (f x:ℂ) := he
+    exact hh.self_of_nhds
   have hd := h24_real_complex_deriv_local J.weierstrassP f t u
     (J.analyticOnNhd_weierstrassP (t:ℂ) hn).differentiableAt hf he
   rw [J.deriv_weierstrassP] at hd
   have h1 := J.derivWeierstrassP_sq (t:ℂ) hn
   have h2 : (u:ℂ)^2=4*(f t:ℂ)^3-((4*K^2/3+4*C*lam:ℝ):ℂ)*(f t:ℂ)-((8*K^3/27+4*C*lam*K/3:ℝ):ℂ) := by
+    dsimp [u,f]
     exact_mod_cast h24_tensor_cubic_algebra C K lam (b.a t) (b.v t) ha (b.friedmann t)
   rw [← hd,← hp] at h2
   change J.g₂*J.weierstrassP (t:ℂ)+J.g₃= _
@@ -8225,7 +8232,8 @@ noncomputable def h25Sigma (J : PeriodPair) (z : ℂ) : ℂ :=
 theorem h25_zeta_term_rational (w z : ℂ) (hw : w ≠ 0) (hz : z ≠ w) :
     h25ZetaTerm w z = z^2/(w^2*(z-w)) := by
   unfold h25ZetaTerm
-  field_simp [hw,sub_ne_zero.mpr hz] <;> ring
+  field_simp [hw,sub_ne_zero.mpr hz]
+  all_goals ring
 
 /-- The zero lattice point contributes exactly the principal zeta term. -/
 theorem h25_zeta_zero_term (z : ℂ) : h25ZetaTerm 0 z = 1/z := by
@@ -8263,6 +8271,7 @@ theorem h25_zeta_term_deriv (w z : ℂ) (hz : z ≠ w) :
   have hk := (hi.add_const (1/w)).add hj
   change HasDerivAt (h25ZetaTerm w) _ z at hk
   apply hk.congr_deriv
+  simp only [id_eq]
   ring
 
 /-- The logarithmic derivative of each nonzero sigma factor is the zeta summand.
@@ -8276,6 +8285,7 @@ theorem h25_sigma_factor_deriv (w z : ℂ) (hw : w ≠ 0) (hz : z ≠ w) :
   change HasDerivAt (h25SigmaFactor w) _ z at hfac
   apply hfac.congr_deriv
   unfold h25SigmaFactor h25ZetaTerm
+  simp only [Function.comp_apply, Pi.add_apply, Pi.sub_apply, Pi.pow_apply, id_eq]
   field_simp [hw,sub_ne_zero.mpr hz] <;> ring
 
 /-- Finite canonical products already obey the exact logarithmic derivative
@@ -8315,7 +8325,8 @@ theorem h25_zeta_bridge_deriv {C K lam : ℝ} (b : RadiationCycle C K lam)
     HasDerivAt (fun x : ℝ => h25Zeta (h24ScalarPeriods b d) (x:ℂ) - (h1RealZeta b x:ℂ)) 0 t := by
   have hh := h.comp_ofReal
   have hd := hh.sub (h25_real_zeta_classical_deriv b d t ht)
-  simpa only [sub_self] using hd
+  change HasDerivAt (fun x : ℝ => h25Zeta (h24ScalarPeriods b d) (x:ℂ) - (h1RealZeta b x:ℂ)) _ t at hd
+  exact hd.congr_deriv (by ring)
 
 end LemScalar
 
@@ -8357,7 +8368,7 @@ theorem h26_zeta_bound (r : ℝ) (hr : 0 < r) (z w : ℂ)
   have hdp : 0 < ‖z-w‖ := by linarith
   rw [h25_zeta_term_rational w z hwn (sub_ne_zero.mp (norm_pos_iff.mp hdp)),
     norm_div, norm_mul, norm_pow, norm_pow]
-  rw [zpow_neg, zpow_natCast]
+  simp only [zpow_neg, zpow_natCast]
   rw [← div_eq_mul_inv]
   apply (div_le_div_iff₀ (mul_pos (pow_pos hwp _) hdp) (pow_pos hwp _)).2
   have hz2 : ‖z‖^2 ≤ r^2 := by nlinarith [norm_nonneg z]
@@ -8405,7 +8416,7 @@ theorem h26_sigma_cubic_factor :
     have hc := (Complex.hasDerivAt_exp (u+u^2/2)).comp u hb
     have hd := (ha.mul hc).sub_const 1
     apply hd.congr_deriv
-    simp only [g, id_eq]
+    simp only [g, Function.comp_apply, Pi.add_apply, Pi.sub_apply, Pi.pow_apply, id_eq]
     ring
   have he : ∀ᶠ u in 𝓝 (0:ℂ), HasDerivAt Q ((0:ℂ)*Q u+u^2*g u) u :=
     Filter.Eventually.of_forall (fun u => by simpa only [zero_mul,zero_add] using hder u)
@@ -8437,7 +8448,7 @@ theorem h26_sigma_tail_bound (r : ℝ) (hr : 0 < r) :
   have hp : 0 < ‖w‖ := lt_of_lt_of_le (by positivity : 0 < r/δ+1) hw
   have hwd : r < δ*‖w‖ := by
     have hh := mul_le_mul_of_nonneg_left hw hδ.le
-    have hd : δ*(r/δ+1)=r+δ := by field_simp; ring
+    have hd : δ*(r/δ+1)=r+δ := by field_simp <;> ring
     rw [hd] at hh
     linarith
   have hu : ‖z/w‖ < δ := by
@@ -8451,7 +8462,7 @@ theorem h26_sigma_tail_bound (r : ℝ) (hr : 0 < r) :
   calc
     _ ≤ M*‖z/w‖^3 := hbound (z/w) hu
     _ ≤ M*r^3*‖w‖^(-3:ℤ) := by
-      rw [norm_div,div_pow,zpow_neg,zpow_natCast]
+      simp only [norm_div,div_pow,zpow_neg,zpow_natCast]
       have hz3 : ‖z‖^3 ≤ r^3 := by gcongr
       rw [div_eq_mul_inv,← mul_assoc]
       gcongr
@@ -8503,7 +8514,12 @@ theorem h26_sigma_entire (J : PeriodPair) : Differentiable ℂ (h25Sigma J) := b
       DifferentiableOn ℂ (fun x => ∏ w ∈ s, h25SigmaFactor (w:ℂ) x) (Metric.ball 0 r) := by
     apply Filter.Eventually.of_forall
     intro s
-    exact (Differentiable.finset_prod s (fun w _ => h26_sigma_factor_differentiable (w:ℂ))).differentiableOn
+    classical
+    induction s using Finset.induction_on with
+    | empty => simpa using (differentiableOn_const (c := (1:ℂ)))
+    | @insert w s hw ih =>
+      simp only [Finset.prod_insert hw]
+      exact (h26_sigma_factor_differentiable (w:ℂ)).differentiableOn.mul ih
   have hd := hlim.differentiableOn hf Metric.isOpen_ball
   exact (differentiableAt_id.mul ((hd z hz).differentiableAt (Metric.isOpen_ball.mem_nhds hz)))
 
@@ -8516,14 +8532,19 @@ theorem h26_zeta_differentiable (J : PeriodPair) :
       DifferentiableOn ℂ (fun x => ∑ w ∈ s, h25ZetaTerm (w:ℂ) x) (↑J.lattice : Set ℂ)ᶜ := by
     apply Filter.Eventually.of_forall
     intro s
-    apply DifferentiableOn.finset_sum
-    intro w _ z hz
-    have hn : z ≠ (w:ℂ) := by
-      intro h
-      apply hz
-      rw [h]
-      exact w.property
-    exact (h25_zeta_term_deriv (w:ℂ) z hn).differentiableAt.differentiableWithinAt
+    classical
+    induction s using Finset.induction_on with
+    | empty => simpa using (differentiableOn_const (c := (0:ℂ)))
+    | @insert w s hw ih =>
+      simp only [Finset.sum_insert hw]
+      apply DifferentiableOn.add _ ih
+      intro z hz
+      have hn : z ≠ (w:ℂ) := by
+        intro h
+        apply hz
+        rw [h]
+        exact w.property
+      exact (h25_zeta_term_deriv (w:ℂ) z hn).differentiableAt.differentiableWithinAt
   exact hlim.differentiableOn hf J.isClosed_lattice.isOpen_compl
 
 end LemScalar
@@ -8570,7 +8591,8 @@ theorem h26_zeta_deriv (J : PeriodPair) (z : ℂ) (hz : z ∉ J.lattice) :
   have hp := (J.hasSum_weierstrassP z).neg
   have hp' : Tendsto (fun s : Finset J.lattice => deriv (F s) z) atTop (𝓝 (-J.weierstrassP z)) := by
     have hh : Tendsto (fun s : Finset J.lattice => ∑ w ∈ s, -(1/(z-(w:ℂ))^2-1/(w:ℂ)^2)) atTop (𝓝 (-J.weierstrassP z)) := by
-      simpa only [Finset.sum_neg_distrib] using hp
+      change Tendsto (fun s : Finset J.lattice => ∑ w ∈ s, -(1/(z-(w:ℂ))^2-1/(w:ℂ)^2)) atTop (𝓝 (-J.weierstrassP z)) at hp
+      exact hp
     exact hh.congr' (Filter.Eventually.of_forall (fun s => (hF s z hzU).deriv.symm))
   have hEq : deriv (h25Zeta J) z = -J.weierstrassP z := tendsto_nhds_unique hlimD hp'
   have hda := (h26_zeta_differentiable J z hz).differentiableAt (hU.mem_nhds hzU)
