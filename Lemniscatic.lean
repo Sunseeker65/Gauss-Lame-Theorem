@@ -1534,7 +1534,9 @@ theorem crossing_cubic_primitive_limit (a g X : ℝ → ℝ) (t v : ℝ)
   have hd (x : ℝ) : HasDerivAt (fun z : ℝ => (z-t)^3) (3*(x-t)^2) x := by
     have hbase : HasDerivAt (fun z : ℝ => z-t) 1 x := by
       exact (hasDerivAt_id x).sub_const t
-    simpa only [Nat.cast_ofNat, Nat.reduceSub, mul_one] using hbase.pow 3
+    have hh := hbase.pow 3
+    change HasDerivAt (fun z : ℝ => (z-t)^3) _ x at hh
+    simpa only [Nat.cast_ofNat, Nat.reduceSub, mul_one] using hh
   have hd' : ∀ᶠ x in 𝓝[≠] t, HasDerivAt (fun z : ℝ => (z-t)^3) (3*(x-t)^2) x :=
     Eventually.of_forall hd
   have hne : ∀ᶠ x in 𝓝[≠] t, 3*(x-t)^2 ≠ 0 := by
