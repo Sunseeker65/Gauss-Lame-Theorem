@@ -1,5 +1,9 @@
-import Mathlib
-import Mathlib.Analysis.SpecialFunctions.Elliptic.Weierstrass
+module
+
+public import Mathlib
+public import Mathlib.Analysis.SpecialFunctions.Elliptic.Weierstrass
+
+@[expose] public section
 
 /-!
 # The Lemniscatic Universe — Lean certificate, phase 1: the scalar sector as Lamé l = 1
@@ -512,7 +516,7 @@ theorem scalar_to_regular (a v u w : ℝ → ℝ) (C K lam E t : ℝ)
     have hh := scalar_frame_p (a t) (v t) C K lam E (u t) (w t) ha0 hD hF
     simp only [Pi.mul_apply, Pi.add_apply, Pi.pow_apply] at *
     unfold scalarP at hh
-    exact hh
+    convert hh using 1 <;> norm_num <;> ring
 
 /-- First scalar equation under the forward state map. -/
 theorem regular_frame_u (a v C K lam E q p : ℝ) (ha : a ≠ 0)
@@ -1528,7 +1532,7 @@ theorem crossing_cubic_primitive_limit (a g X : ℝ → ℝ) (t v : ℝ)
     rw [div_pow, div_mul_eq_mul_div, div_div, mul_comm ((x-t)^2) 3]
   have hf : ∀ᶠ x in 𝓝[≠] t, HasDerivAt X ((a x)^2*g x) x := Eventually.of_forall hX
   have hd (x : ℝ) : HasDerivAt (fun z : ℝ => (z-t)^3) (3*(x-t)^2) x := by
-    convert ((hasDerivAt_id x).sub_const t).pow 3 using 1 <;> first | rfl | ring
+    convert ((hasDerivAt_id x).sub_const t).pow 3 using 1 <;> simp [id] <;> ring
   have hd' : ∀ᶠ x in 𝓝[≠] t, HasDerivAt (fun z : ℝ => (z-t)^3) (3*(x-t)^2) x :=
     Eventually.of_forall hd
   have hne : ∀ᶠ x in 𝓝[≠] t, 3*(x-t)^2 ≠ 0 := by
@@ -3859,7 +3863,7 @@ theorem complex_local_inverse (F : ℂ → ℂ) (z : ℂ) (hF : AnalyticAt ℂ F
     ∃ A : ℂ → ℂ, AnalyticAt ℂ A (F z) ∧ A (F z)=z ∧
       (∀ᶠ x in 𝓝 z, A (F x)=x) ∧ (∀ᶠ w in 𝓝 (F z), F (A w)=w) := by
   have hs : HasStrictDerivAt F (deriv F z) z := by
-    exact (show ContDiffAt ℂ 1 F z from hF.contDiffAt).hasStrictDerivAt (by norm_num)
+    exact (show ContDiffAt ℂ 1 F z from hF.contDiffAt).hasStrictDerivAt' hF.differentiableAt.hasDerivAt (by norm_num)
   let e := ContinuousLinearEquiv.unitsEquivAut ℂ (Units.mk0 (deriv F z) hd)
   have hf : HasStrictFDerivAt F (e : ℂ →L[ℂ] ℂ) z := by
     exact hs.hasStrictFDerivAt
@@ -5846,7 +5850,6 @@ theorem h1_isogeny_phase_trajectory {C K lam : ℝ} (b : RadiationCycle C K lam)
     have hh := (((hdS s).sub ((hdT s).const_mul 2)).add ((hasDerivAt_id s).const_mul omega)).add (hdb s)
     change HasDerivAt (fun z => h1ScalarAngle b E z-2*h1TensorAngle b (x+K) z+omega*z+h1BackgroundAngle b omega z) _ s at hh
     apply hh.congr_deriv
-    try dsimp only
     change Real.sqrt (phaseSq C K lam E)*(b.a s)^2/DS s-2*(Real.sqrt (tensorN C K lam (x+K))*(1:ℝ)^2/DT s)+omega*1+h1BackgroundRate b omega s=0
     rw [hsN,htN]
     simp only [one_pow,mul_one]
