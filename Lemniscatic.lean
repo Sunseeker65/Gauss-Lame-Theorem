@@ -8761,7 +8761,10 @@ theorem h32_sigma_zero_on_lattice (J : PeriodPair) (z : ℂ) (hz : z ∈ J.latti
     apply Finset.prod_eq_zero hw
     exact (h25_sigma_factor_zero_iff z z hz0).mpr rfl
   have hlim0 : Tendsto (fun s : Finset J.lattice => ∏ v ∈ s, h25SigmaFactor (v:ℂ) z)
-      atTop (𝓝 (0:ℂ)) := tendsto_const_nhds.congr' hzero.symm
+      atTop (𝓝 (0:ℂ)) := by
+    apply tendsto_const_nhds.congr'
+    filter_upwards [hzero] with s hs
+    exact hs.symm
   have he := tendsto_nhds_unique hlim hlim0
   simp [h25Sigma,he]
 
@@ -8794,7 +8797,8 @@ theorem h32_sigma_origin_deriv (J : PeriodPair) : HasDerivAt (h25Sigma J) 1 0 :=
   have hp : (∏' w : J.lattice, h25SigmaFactor (w:ℂ) 0) = 1 := by
     simp [h25_sigma_factor_origin]
   have hh := (hasDerivAt_id (0:ℂ)).mul hd.hasDerivAt
-  simpa [h25Sigma,hp] using hh
+  change HasDerivAt (h25Sigma J) _ 0 at hh
+  simpa only [hp, id_eq, one_mul, zero_mul, add_zero] using hh
 
 /-- Remove the neutral factor's principal zeta term in finite products. -/
 noncomputable def h33ReducedTerm (w z : ℂ) : ℂ := if w = 0 then 0 else h25ZetaTerm w z
@@ -8803,7 +8807,9 @@ theorem h33_factor_deriv (w z : ℂ) (hz : z ≠ w) :
     HasDerivAt (h25SigmaFactor w) (h25SigmaFactor w z*h33ReducedTerm w z) z := by
   by_cases hw : w=0
   · subst w
-    simpa [h33ReducedTerm,h25SigmaFactor] using (hasDerivAt_const z (1:ℂ))
+    have he : h25SigmaFactor 0 = (fun _ : ℂ => 1) := funext h25_sigma_zero_factor
+    rw [he]
+    simpa only [h33ReducedTerm, if_pos rfl, mul_zero] using (hasDerivAt_const z (1:ℂ))
   · simpa [h33ReducedTerm,hw] using h25_sigma_factor_deriv w z hw hz
 
 theorem h33_product_deriv (J : PeriodPair) (s : Finset J.lattice) (z : ℂ)
@@ -8849,6 +8855,7 @@ theorem h33_finite_full_deriv (J : PeriodPair) (s : Finset J.lattice) (z : ℂ)
   have hh := (hasDerivAt_id z).mul (h33_product_deriv J s z hz)
   apply hh.congr_deriv
   rw [hsum]
+  simp only [id_eq]
   field_simp [hz0]
   <;> ring
 
@@ -8905,7 +8912,10 @@ theorem h33_sigma_deriv (J : PeriodPair) (z : ℂ) (hz : z ∉ J.lattice) :
         linear_combination he
       _ = z * (P s z * (Z s - 1/z)) := by field_simp [hz0] <;> ring
   have hlimit' : Tendsto (fun s : Finset J.lattice => deriv (P s) z) atTop
-      (𝓝 (Pinf z * (h25Zeta J z - 1/z))) := hlimit.congr' hEq.symm
+      (𝓝 (Pinf z * (h25Zeta J z - 1/z))) := by
+    apply hlimit.congr'
+    filter_upwards [hEq] with s hs
+    exact hs.symm
   have he := tendsto_nhds_unique hd hlimit'
   have hda := ((hlim.differentiableOn hf Metric.isOpen_ball) z hzB).differentiableAt
     (Metric.isOpen_ball.mem_nhds hzB)
@@ -8992,7 +9002,7 @@ theorem h35_sigma_multiplier_constant_on (J : PeriodPair) (l : J.lattice) (U : S
     have he := (Complex.hasDerivAt_exp (-eta*x)).comp x ((hasDerivAt_id x).const_mul (-eta))
     have hh := (hd.div (h33_sigma_deriv J x hx0) hsigma).mul he
     apply hh.congr_deriv
-    simp only [Function.comp_apply,id_eq,mul_one]
+    simp only [Pi.div_apply, Function.comp_apply,id_eq,mul_one]
     have hincr' : h25Zeta J (x+(l:ℂ)) = eta+h25Zeta J x := by linear_combination hincr
     rw [hincr']
     field_simp [hsigma] <;> ring
