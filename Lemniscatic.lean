@@ -1,7 +1,1038 @@
 module
 
 public import Mathlib
-public import Mathlib.Analysis.SpecialFunctions.Elliptic.Weierstrass
+public import Mathlib.AnalyRun set -uo pipefail
+Expected theorem reports: 564
+'LemScalar.hubble_identity' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.cubic_factor' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.weierstrass_form' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.bardeen_potential' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.hubble_weierstrass' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.hp_flat' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.mukhanov_flat' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.edge_factor' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.cubic_factor_complex' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.band_edges' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.g2_flat' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.g3_flat' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.gauss_root' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.gauss_g2' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.weierstrass_scaling' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.lame_sn' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.lame_cn' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.lame_dn' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.cn_friedmann' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.ampSq_pos' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.phaseSq_pos' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.ampSq_deriv' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.ampJet_deriv' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.amplitude_identity' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.rescaled_potential' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.regular_energy_identity' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.regular_energy_bound' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.regularEnergy_deriv' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.regularEnergy_constant' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.regularEnergy_uniform_bound' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.regularEnergy_zero' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.regularSystem_zero_unique' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.regularSystem_unique' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.scalar_frame_inverse' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.scalar_frame_q' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.scalar_frame_p' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.scalar_to_regular' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.regular_frame_u' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.regular_frame_w' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.regular_to_scalar' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.crossing_frame_data' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.scalar_frame_flip' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.scalar_frame_det' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.cycleAngle_deriv' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.regular_trig_solution' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.regularFlow_exists' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.regularFlow_formula' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.ampSq_flip' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.cycleAngle_periodic' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.regularFlow_period' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.scalar_monodromy_action' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.scalarMonodromy_trace_det' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.scalarMonodromy_trace_bound' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.scalarMonodromy_resonant' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.scalarMonodromy_orthogonal' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.ampSq_explicit_bound' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.background_global_bound' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.background_velocity_flip' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.scalar_global_lift_exists' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.scalar_frame_injective' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.scalarMonodromy_conjugate_trace' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.scalarFrame_inverse' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.scalarCauchyMonodromy_trace' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.background_scalar_period' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.scalar_global_lift_unique' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.scalarMonodromy_action_vec' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.crossing_state_deriv' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.allEnergyF_deriv' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.allEnergy_cancellation' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.allEnergy_q_equation' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.allEnergy_frame_inverse' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.allEnergy_wronskian_deriv' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.allEnergy_crossing' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.scalar_zero_mode' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.frobenius_indicial' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.frobenius_cubic_coefficient' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.tensor_amplitude_identity' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.tensorD_deriv' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.tensorD1_deriv' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.tensor_upper_positive' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.tensor_gap_discriminant' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.tensor_to_regular' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.tensor_global_bound' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.closed_tensor_gap_threshold' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.closed_tensor_threshold_edge' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.allEnergy_scalar_to_regular' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.allEnergy_regular_to_scalar' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.allEnergy_wronskian_constant' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.crossing_slope_limit' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.frobenius_residue_limit' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.crossing_cubic_primitive_limit' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.regular_normalized_q_deriv' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.frobenius_regular_limit' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.zeroScalar_denominators' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.zeroScalarG_deriv' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.zeroScalar_wronskian' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.zeroScalar_second_identity' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.zeroScalar_second_solution' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.zeroScalarG_negative' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.tensor_comparison_wronskian' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.tensor_lower_edge_solution' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.tensor_turning_factor' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.tensor_upper_edge_jet' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.tensor_reflected_trace_gap' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.tensor_upper_edge_jordan' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.allEnergy_form_det' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.allEnergy_form_identities' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.allEnergyL_deriv' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.allEnergyQ_deriv' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.allEnergyInvariant_deriv' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.allEnergyInvariant_constant' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.allEnergyInvariant_at_zero' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.scalar_negative_discriminant' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.negative_minkowski_trace' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.zeroScalarPrimitive_deriv' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.zeroScalarPrimitive_period' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.zeroScalar_basis_period' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.bloch_parameter_exists' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.bloch_tensor_parameter' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.blochKernel_continuous' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.blochPrimitive_deriv' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.blochPrimitive_period' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.blochPrimitive_pos' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.blochPrimitive_strict_decrease' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.bloch_parameter_order' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.negative_exception_unique' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.scalarBlochRFactor_deriv' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.scalarBloch_equations' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.scalarBloch_regular_jet' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.scalarBloch_wronskian_zero' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.scalarBloch_period' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.tensorBlochWFactor_deriv' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.tensorBloch_equation' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.tensorBlochScale_deriv' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.tensorBloch_jet' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.tensorBloch_period' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.tensor_lower_edge_pair' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.bloch_iterates' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.allEnergy_basis_spans' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.clock_global_inverse' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.background_turning_amplitude' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.background_periodic_exists' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.blochKernel_deriv' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.tensorBlochRate_deriv' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.tensor_upper_edge_pair' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.tensor_upper_edge_period' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.triangular_iterates' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.crossing_meromorphic_quotient' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.tensorBloch_wronskian_zero' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.tensor_gap_actual_mode' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.allEnergy_basis_initial_data' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.negative_regular_global_exists' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.radiationCycle_exists' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.cycle_continuous' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.cycle_nonzero' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.cycle_velocity_sq_zero' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.squaredPrimitive_deriv' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.squaredPrimitive_period' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.cycle_squaredPrimitive_pos' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.cycle_zeroBlochS' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.scalarPhasePrimitive_deriv' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.zeroBloch_bridge_jet' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.cycle_zeroBloch_bridge' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.blochPrimitive_clamped_continuous' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.cycle_blochPrimitive_lt_half' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.negative_root_gt_zero_root' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.negative_root_from_S' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.negative_exception_exists_iff' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.negative_exception_real_criterion' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.negative_exception_energy_unique' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.negative_exception_absent_nonnegative_curvature' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.secondOrder_wronskian_on' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.secondOrder_basis_on' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.secondOrder_zero_unique_on' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.zeroRegularRpart_deriv' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.zeroRegular_part_equations' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.zeroRegular_basis_jet' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.cycle_zeroRegular_wronskian' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.zero_regular_global_exists' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.cycle_scalar_global_cauchy' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.cycle_scalar_interval_complete' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.scalarPhasePrimitive_period' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.zeroRegular_scalar_period' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.affine_sequence_unbounded' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.triangular_plus_iterates' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.triangular_plus_unbounded' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.triangular_minus_unbounded' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.cycle_regular_nonzero_velocity' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.cycle_zero_scalar_secular' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.geometric_sequence_unbounded' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.cycle_tensor_upper_basis' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.cycle_tensor_upper_wronskian' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.cycle_tensor_upper_unbounded' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.cycle_tensor_upper_all_linear' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.cycle_tensor_lower_basis' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.cycle_tensor_lower_wronskian' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.cycle_tensor_lower_period' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.cycle_tensor_lower_unbounded' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.cycle_tensor_gap_unbounded' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.cycle_tensor_above_bounded' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.cycle_closed_tensor_bounded_iff' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.complex_local_primitive' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.complex_local_inverse' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.complex_local_square_root' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.complex_eventually_local_eq' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.complex_square_root_jet' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.complex_background_crossing' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.complex_normalized_linear_germ' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.complex_regular_crossing_exists' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.complex_ampSq_deriv' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.complex_regular_frame_u' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.complex_regular_frame_w' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.complex_regular_to_scalar' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.complex_meromorphic_scalar_crossing' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.crossingVectorField_contDiffAt' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.crossingVectorField_real_unique' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.complex_crossing_matches_real' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.amplitude_allEnergy_shear' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.cycle_scalar_negative_growth' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.cycle_tensor_lower_all_linear' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.cycle_flat_tensor_bounded_iff' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.allEnergy_to_amplitude_jet' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.allEnergy_complex_crossing' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.cycle_negative_exception_period' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.cycle_zero_scalar_no_drift' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.fg6_kdv_squared_eigenfunction' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.fg6_kdv_lax_coefficients' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.fg6_spectral_jet_square' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.fg6_tensor_cubic_translation' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.fg6_isogeny_affine' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.fg6_isogeny_x_coordinate' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.fg6_tensor_kdv' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.fg6_scalar_kdv' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.fg9_inverse_shear_algebra' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.fg9_amplitude_to_allEnergy' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.fg9_regular_exists' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.fg9_regular_unique' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.fg9_scalar_canonical_cauchy' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.fg9_square_periodic' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.fg9_square_integer_period' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.fg9_zero_lattice' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.fg9_crossing_simple' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.fg9_positive_physical_bound' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.fg9_physical_energies' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.fg9_bardeen_reduction' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.fg9_complex_residue' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.fg9_all_crossings' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.fg9_scalar_canonical_meromorphic' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.fg9_positive_stability' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.h1_analytic_factor' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.h1_cancel_power_at_zero' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.h1_regular_cubic' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.h1_complex_regular_branch' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.h1_complex_regular_branch_exists' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.h1_isogeny_moving_divisor' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.h1_isogeny_derivative' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.h1_isogeny_invariant_differential' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.h1_isogeny_fibre_x' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.h1_isogeny_deck' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.h1_isogeny_dual_x' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.h1_spectral_discriminants' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.h1_lax_commutator' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.h1_stationary_commutation' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.h1_tensor_potential_jets' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.h1_scalar_potential_jets' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.h1_tensor_lax_commutation' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.h1_scalar_lax_commutation' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.h1_complex_crossing_matches_real_jet' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.h1_cycle_regular_laurent' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.h1_background_rotation_algebra' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.h1_background_angle_rotation' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.h1_background_half_turn' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.h1_phase_kernel_identity' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.h1_positive_isogeny_parameters' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.h1_isogeny_phase_trajectory' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.h1_isogeny_floquet_phase' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.h1_isogeny_floquet_trace' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.h1_positive_isogeny_inverse' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.h1_tensor_period_rotation' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.h1_zeta_derivative' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.h1_zeta_period_increment' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.h1_zeta_exception_bridge' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.h4_background_unique' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.h4_background_parity' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.h4_complementary_amplitudes' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.h4_turning_condition' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.h4_turning_exists' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.h4_quarter_jet' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.h4_cycle_quarter_shift' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.h4_turning_lattice' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.h4_jet_re' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.h4_jet_im' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.h4_jet_const' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.h4_jet_add' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.h4_jet_sub' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.h4_jet_mul' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.h4_jet_scale' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.h4_jet_sq' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.h4_jet_div' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.h4_jet_holomorphic' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.h4_rectangle_norm' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.h4_rectangle_denominator' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.h4_rectangle_cover' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.h4_rectangle_continuous' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.h4_A_CR' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.h4_R_CR' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.h4_A_deriv' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.h4_R_deriv' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.h4_charts_inverse' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.h4_A_analytic' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.h4_R_analytic' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.h4_chart_reciprocal' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.h4_global_meromorphic' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.h4_zero_grid' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.h4_pole_grid' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.h4_real_restriction' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.h4_real_antiperiod' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.h4_imag_antiperiod' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.h4_square_real_period' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.h4_square_imag_period' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.h7_R_derivative' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.h7_pole_simple' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.h7_pole_factor' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.h7_square_lattice_period' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.h7_pole_preserving_period' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.h7_diagonal_denominator' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.h7_gaussian_cubic' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.h10_square_discontinuous_at_pole' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.h10_square_continuous_iff' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.h10_fundamental_period_lattice' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.h10_flat_cycles' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.h10_origin_derivative' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.h10_normalized_principal_part' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.h10_gaussian_real_axis' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.h13_W_meromorphic' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.h13_W_lattice_period' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.h13_W_exact_periods' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.h13_W_analytic_at_background_pole' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.h14_A_comp_meromorphic' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.h14_W_comp_meromorphic' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.h14_meromorphic_identity' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.h14_gaussian_global' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.h14_half_shift_real' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.h14_half_shift_global' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.h14_gaussian_trace' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.h24_lattice' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.h24_W_analytic_off_lattice' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.h24_real_complex_deriv' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.h24_A_analytic_real' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.h24_A_real_jets' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.h24_A_origin_jets' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.h24_factor_second' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.h24_A_cubic_factor' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.h24_W_regular_part' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.h24_classical_regular_part' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.h24_difference_period' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.h24_difference_analytic_zero' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.h24_difference_entire' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.h24_difference_zero' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.h24_weierstrass_identification' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.h24_weierstrass_global' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.h24_classical_gaussian' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.h24_lattice_series' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.h24_classical_tensor' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.h24_classical_scalar_trace' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.h24_delta_coordinates' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.h24_half_im_not_lattice' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.h24_delta_not_lattice' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.h24_two_delta_lattice' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.h24_scalar_lattice_cosets' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.h24_classical_lattice_trace' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.h24_classical_delta_value' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.h24_scalar_weierstrass_global' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.h24_real_off_lattices' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.h24_real_lattice_values' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.h24_real_complex_deriv_local' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.h24_scalar_cubic_comparison' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.h24_tensor_cubic_algebra' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.h24_tensor_cubic_comparison' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.h24_cubic_coefficients_unique' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.h24_distinct_lattice_values' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.h24_actual_lattice_invariants' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.h25_zeta_term_rational' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.h25_zeta_zero_term' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.h25_sigma_zero_factor' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.h25_sigma_factor_origin' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.h25_sigma_factor_zero_iff' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.h25_zeta_term_deriv' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.h25_sigma_factor_deriv' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.h25_finite_sigma_deriv' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.h25_real_zeta_classical_deriv' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.h25_zeta_bridge_deriv' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.h26_lattice_majorant' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.h26_zeta_bound' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.h26_zeta_convergence' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.h26_zeta_summable' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.h26_sigma_cubic_factor' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.h26_sigma_local_bound' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.h26_sigma_tail_bound' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.h26_sigma_factor_differentiable' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.h26_lattice_eventually_large' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.h26_sigma_product_convergence' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.h26_sigma_entire' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.h26_zeta_differentiable' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.h26_zeta_deriv' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.h31_tensor_upper_positive' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.h31_tensor_global_bound' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.h31_cycle_tensor_above_bounded' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.h32_sigma_factor_norm_summable' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.h32_sigma_nonzero_off_lattice' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.h32_sigma_zero_on_lattice' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.h32_sigma_zero_iff' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.h32_sigma_origin_deriv' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.h33_factor_deriv' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.h33_product_deriv' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.h33_finite_full_deriv' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.h33_sigma_deriv' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.h33_sigma_log_deriv' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.h34_real_zeta_derivative_difference' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.h34_real_zeta_difference_constant' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.h35_translate_off_lattice' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.h35_zeta_increment_deriv' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.h35_zeta_increment_constant_on' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.h35_sigma_multiplier_constant_on' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.h36_regular_connected' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.h36_zeta_term_neg' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.h36_zeta_odd' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.h36_sigma_factor_neg' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.h36_sigma_odd' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.h36_base_regular' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.h36_zeta_quasi_global' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.h36_multiplier_nonzero' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.h36_sigma_quasi_global' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.h36_sigma_simple_zero' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.h36_sigma_simple_all' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.h36_eta_half' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.h36_sigma_quasi_half' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.h36_eta_add' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.h36_sigma_quasi_deriv_normalized' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.h36_zeta_regular_convergence' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.h36_zeta_regular_zero' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.h36_zeta_regular_split' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.h36_zeta_regular_analytic' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.h36_zeta_principal_limit' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.h36_zeta_regular_deriv_zero' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.h36_real_zeta_principal_limit' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.h36_real_zeta_identification' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.h36_scalar_real_half_zeta' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.h36_entire_elliptic_constant' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.h36_addition_defect_periodic' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.h36_addition_defect_reflection' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.h36_addition_defect_analytic_zero' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.h36_addition_defect_entire' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.h36_zeta_addition_square' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.h36_multiplier_square' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.h36_sigma_quasi_double' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.h36_sigma_quasi_normalized' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.h37_hermite_analytic' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.h37_hermite_nonzero' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.h37_hermite_deriv_regular' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.h37_add_kernel_deriv' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.h37_hermite_ode_regular' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.h37_regular_pair_exists' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.h37_hermite_ode' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.h37_hermite_period' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.h37_hermite_period_deriv' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.h37_hermite_parameter_period' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.h37_hermite_multiplier_inverse' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.h37_hermite_half_coalesce' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.h37_hermite_wronskian_constant' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.h37_hermite_opposite_deriv_at' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.h37_hermite_pair_independent' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.h37_hermite_reduction_of_order' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.h38_hermite_cosmological_ode' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.h38_hermite_cosmological_period' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.h38_hermite_cauchy_basis' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.h38_classical_cauchy_trace' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.h40_wp_half_deriv_zero' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.h40_addition_parameter_deriv' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.h40_hermite_quotient' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.h40_hermite_numerator_analytic' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.h40_second_numerator_analytic' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.h40_second_analytic' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.h40_second_factor' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.h40_second_ode_regular' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.h40_second_ode' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.h40_second_wronskian_constant' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.h40_second_independent' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.h40_second_period' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.h40_second_period_deriv' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.h40_half_multiplier_sq' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.h41_real_scalar_lattice' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.h41_real_scalar_potential' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.h41_real_solution_jet' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.h41_canonical_complex_jet' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.h41_real_complex_wronskian' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.h41_local_cauchy_unique' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.h41_pullback_punctured' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.h41_crossing_isolated' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.h41_canonical_crossing_germ' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.h41_shifted_sigma_quotient_meromorphic' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.h41_global_canonical_matching' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.h41_crossing_germs_equal' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.h41_global_basis_matching' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.h41_companion_numerator_analytic' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.h41_companion_quotient' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.h41_companion_ode' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.h41_companion_independent' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.h41_companion_period' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.h41_companion_period_deriv' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.h41_multiplier_determinant' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.h41_wp_attains_off_lattice' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.h41_zero_energy_parameter' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.h41_half_parameter_real_zero' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.h41_all_real_energy_parameters' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.h41_complex_canonical_exists' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.h41_canonical_hermite_basis' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.h41_canonical_hermite_monodromy' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.h41_regular_linear' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.h41_constructive_action_on_classical' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.h41_canonical_cauchy_conjugacy' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.h41_bloch_matrix_det' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.h41_squared_primitive_odd' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.h41_real_zeta_odd' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.h41_zero_energy_shear' depends on axioms: [propext, Classical.choice, Quot.sound]
+Lemniscatic.lean:11393:21: warning: Used `tac1 <;> tac2` where `(tac1; tac2)` would suffice
+
+Note: This linter can be disabled with `set_option linter.unnecessarySeqFocus false`
+Lemniscatic.lean:11393:21: warning: Unused tactic linter: `<;>` can be replaced with `;`.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Lemniscatic.lean:11611:86: error: No goals to be solved
+Lemniscatic.lean:11613:31: error: Application type mismatch: The argument
+  sq_nonneg ?m.417
+has type
+  0 ≤ ?m.417 ^ 2
+but is expected to have type
+  0 ≤ q t / b.a t ^ 3
+in the application
+  abs_of_nonneg (sq_nonneg ?m.417)
+
+Note: The following definitions were not unfolded because their definition is not exposed:
+  Real.instLE ↦ 2
+Lemniscatic.lean:11682:101: error: unexpected token ')'; expected term
+Lemniscatic.lean:11682:98: error(lean.synthInstanceFailed): failed to synthesize instance of type class
+  OfNat (Matroid ?m.688) 0
+numerals are polymorphic in Lean, but the numeral `0` cannot be used in a context where the expected type is
+  Matroid ?m.688
+due to the absence of the instance above
+
+Hint: Type class instance resolution failures can be inspected with the `set_option trace.Meta.synthInstance true` command.
+Lemniscatic.lean:11682:87: error: linarith failed to find a contradiction
+C K lam : ℝ
+b : RadiationCycle C K lam
+E : ℝ
+hE : E < 0
+hn : ¬h42NegativeException b E
+hb : h42ScalarBounded b E
+h : ℝ := √(-E)
+hh : 0 < h
+hE' : E = -h ^ 2
+S : ℝ
+hS : 0 < S
+hr : C = S * (lam * S - K - h ^ 2)
+hj : scalarPhasePrimitive b.a S b.L ≠ 0
+k : ℝ := if 0 < scalarPhasePrimitive b.a S b.L then h else -h
+hk2 : k ^ 2 = h ^ 2
+hk : 0 < k * scalarPhasePrimitive b.a S b.L
+hr' : C = S * (lam * S - K - k ^ 2)
+hEk : E = -k ^ 2
+q : ℝ → ℝ := scalarBlochQ b.a b.v k S
+r : ℝ → ℝ := scalarBlochR b.a b.v C K lam k S
+hq : CycleRegular b E q r
+hq0 : q 0 ≠ 0
+eps : ℝ
+heps : eps > 0
+hball : Metric.ball 0 eps ⊆ {x | (fun z => q z ≠ 0) x}
+s : ℝ := min (eps / 2) (b.L / 2)
+hs0 : 0 < s
+hsL : s < b.L
+hse : s < eps
+hsb : s ∈ Metric.ball 0 eps
+hs : b.a s ≠ 0
+hu : h42U b q s ≠ 0
+m : ℝ := Real.exp (k * scalarPhasePrimitive b.a S b.L)
+hm : 1 < m
+hp : ∀ (t : ℝ), h42U b q (t + b.L) = m * h42U b q t
+B : ℝ
+hB : ∀ (n : ℤ), |h42U b q (s + ↑n * b.L)| ≤ B
+⊢ False
+failed
+Lemniscatic.lean:12182:32: warning: Variable name `hC` is not explicitly referenced.
+
+Hint: The binding can be removed (if unused) or named `_` (if used implicitly). Alternatively, prefix the name with `_` to silence this warning:
+  [apply] _hC
+
+Note: This linter can be disabled with `set_option linter.unusedVariables false`
+Lemniscatic.lean:12182:43: warning: Variable name `hl` is not explicitly referenced.
+
+Hint: The binding can be removed (if unused) or named `_` (if used implicitly). Alternatively, prefix the name with `_` to silence this warning:
+  [apply] _hl
+
+Note: This linter can be disabled with `set_option linter.unusedVariables false`
+Lemniscatic.lean:12184:41: warning: Variable name `ha` is not explicitly referenced.
+
+Hint: The binding can be removed (if unused) or named `_` (if used implicitly). Alternatively, prefix the name with `_` to silence this warning:
+  [apply] _ha
+
+Note: This linter can be disabled with `set_option linter.unusedVariables false`
+Lemniscatic.lean:12192:5: warning: Variable name `ha0` is not explicitly referenced.
+
+Hint: The binding can be removed (if unused) or named `_` (if used implicitly). Alternatively, prefix the name with `_` to silence this warning:
+  [apply] _ha0
+
+Note: This linter can be disabled with `set_option linter.unusedVariables false`
+Lemniscatic.lean:12192:19: warning: Variable name `hF` is not explicitly referenced.
+
+Hint: The binding can be removed (if unused) or named `_` (if used implicitly). Alternatively, prefix the name with `_` to silence this warning:
+  [apply] _hF
+
+Note: This linter can be disabled with `set_option linter.unusedVariables false`
+Lemniscatic.lean:12193:5: warning: Variable name `ha` is not explicitly referenced.
+
+Hint: The binding can be removed (if unused) or named `_` (if used implicitly). Alternatively, prefix the name with `_` to silence this warning:
+  [apply] _ha
+
+Note: This linter can be disabled with `set_option linter.unusedVariables false`
+Lemniscatic.lean:12193:33: warning: Variable name `hv` is not explicitly referenced.
+
+Hint: The binding can be removed (if unused) or named `_` (if used implicitly). Alternatively, prefix the name with `_` to silence this warning:
+  [apply] _hv
+
+Note: This linter can be disabled with `set_option linter.unusedVariables false`
+Lemniscatic.lean:12194:5: warning: Variable name `hPhi` is not explicitly referenced.
+
+Hint: The binding can be removed (if unused) or named `_` (if used implicitly). Alternatively, prefix the name with `_` to silence this warning:
+  [apply] _hPhi
+
+Note: This linter can be disabled with `set_option linter.unusedVariables false`
+Lemniscatic.lean:12194:39: warning: Variable name `hj` is not explicitly referenced.
+
+Hint: The binding can be removed (if unused) or named `_` (if used implicitly). Alternatively, prefix the name with `_` to silence this warning:
+  [apply] _hj
+
+Note: This linter can be disabled with `set_option linter.unusedVariables false`
+Lemniscatic.lean:12199:5: warning: Variable name `ha0` is not explicitly referenced.
+
+Hint: The binding can be removed (if unused) or named `_` (if used implicitly). Alternatively, prefix the name with `_` to silence this warning:
+  [apply] _ha0
+
+Note: This linter can be disabled with `set_option linter.unusedVariables false`
+Lemniscatic.lean:12199:19: warning: Variable name `hF` is not explicitly referenced.
+
+Hint: The binding can be removed (if unused) or named `_` (if used implicitly). Alternatively, prefix the name with `_` to silence this warning:
+  [apply] _hF
+
+Note: This linter can be disabled with `set_option linter.unusedVariables false`
+Lemniscatic.lean:12200:5: warning: Variable name `ha` is not explicitly referenced.
+
+Hint: The binding can be removed (if unused) or named `_` (if used implicitly). Alternatively, prefix the name with `_` to silence this warning:
+  [apply] _ha
+
+Note: This linter can be disabled with `set_option linter.unusedVariables false`
+Lemniscatic.lean:12200:33: warning: Variable name `hv` is not explicitly referenced.
+
+Hint: The binding can be removed (if unused) or named `_` (if used implicitly). Alternatively, prefix the name with `_` to silence this warning:
+  [apply] _hv
+
+Note: This linter can be disabled with `set_option linter.unusedVariables false`
+Lemniscatic.lean:12201:5: warning: Variable name `hu` is not explicitly referenced.
+
+Hint: The binding can be removed (if unused) or named `_` (if used implicitly). Alternatively, prefix the name with `_` to silence this warning:
+  [apply] _hu
+
+Note: This linter can be disabled with `set_option linter.unusedVariables false`
+Lemniscatic.lean:12202:5: warning: Variable name `hw` is not explicitly referenced.
+
+Hint: The binding can be removed (if unused) or named `_` (if used implicitly). Alternatively, prefix the name with `_` to silence this warning:
+  [apply] _hw
+
+Note: This linter can be disabled with `set_option linter.unusedVariables false`
+Lemniscatic.lean:12207:17: warning: Variable name `ho` is not explicitly referenced.
+
+Hint: The binding can be removed (if unused) or named `_` (if used implicitly). Alternatively, prefix the name with `_` to silence this warning:
+  [apply] _ho
+
+Note: This linter can be disabled with `set_option linter.unusedVariables false`
+Lemniscatic.lean:12207:33: warning: Variable name `hc` is not explicitly referenced.
+
+Hint: The binding can be removed (if unused) or named `_` (if used implicitly). Alternatively, prefix the name with `_` to silence this warning:
+  [apply] _hc
+
+Note: This linter can be disabled with `set_option linter.unusedVariables false`
+Lemniscatic.lean:12207:65: warning: Variable name `hs` is not explicitly referenced.
+
+Hint: The binding can be removed (if unused) or named `_` (if used implicitly). Alternatively, prefix the name with `_` to silence this warning:
+  [apply] _hs
+
+Note: This linter can be disabled with `set_option linter.unusedVariables false`
+Lemniscatic.lean:12208:5: warning: Variable name `hreg` is not explicitly referenced.
+
+Hint: The binding can be removed (if unused) or named `_` (if used implicitly). Alternatively, prefix the name with `_` to silence this warning:
+  [apply] _hreg
+
+Note: This linter can be disabled with `set_option linter.unusedVariables false`
+Lemniscatic.lean:12208:45: warning: Variable name `hsol` is not explicitly referenced.
+
+Hint: The binding can be removed (if unused) or named `_` (if used implicitly). Alternatively, prefix the name with `_` to silence this warning:
+  [apply] _hsol
+
+Note: This linter can be disabled with `set_option linter.unusedVariables false`
+Lemniscatic.lean:12218:17: warning: Variable name `hreg` is not explicitly referenced.
+
+Hint: The binding can be removed (if unused) or named `_` (if used implicitly). Alternatively, prefix the name with `_` to silence this warning:
+  [apply] _hreg
+
+Note: This linter can be disabled with `set_option linter.unusedVariables false`
+Lemniscatic.lean:12218:57: warning: Variable name `h` is not explicitly referenced.
+
+Hint: The binding can be removed (if unused) or named `_` (if used implicitly). Alternatively, prefix the name with `_` to silence this warning:
+  [apply] _h
+
+Note: This linter can be disabled with `set_option linter.unusedVariables false`
+Lemniscatic.lean:12220:76: warning: Variable name `hE` is not explicitly referenced.
+
+Hint: The binding can be removed (if unused) or named `_` (if used implicitly). Alternatively, prefix the name with `_` to silence this warning:
+  [apply] _hE
+
+Note: This linter can be disabled with `set_option linter.unusedVariables false`
+Lemniscatic.lean:12224:76: warning: Variable name `hE` is not explicitly referenced.
+
+Hint: The binding can be removed (if unused) or named `_` (if used implicitly). Alternatively, prefix the name with `_` to silence this warning:
+  [apply] _hE
+
+Note: This linter can be disabled with `set_option linter.unusedVariables false`
+Lemniscatic.lean:12225:5: warning: Variable name `hs` is not explicitly referenced.
+
+Hint: The binding can be removed (if unused) or named `_` (if used implicitly). Alternatively, prefix the name with `_` to silence this warning:
+  [apply] _hs
+
+Note: This linter can be disabled with `set_option linter.unusedVariables false`
+Lemniscatic.lean:12252:39: warning: Variable name `hx` is not explicitly referenced.
+
+Hint: The binding can be removed (if unused) or named `_` (if used implicitly). Alternatively, prefix the name with `_` to silence this warning:
+  [apply] _hx
+
+Note: This linter can be disabled with `set_option linter.unusedVariables false`
+Lemniscatic.lean:12253:5: warning: Variable name `hy` is not explicitly referenced.
+
+Hint: The binding can be removed (if unused) or named `_` (if used implicitly). Alternatively, prefix the name with `_` to silence this warning:
+  [apply] _hy
+
+Note: This linter can be disabled with `set_option linter.unusedVariables false`
+Lemniscatic.lean:12257:42: warning: Variable name `hy` is not explicitly referenced.
+
+Hint: The binding can be removed (if unused) or named `_` (if used implicitly). Alternatively, prefix the name with `_` to silence this warning:
+  [apply] _hy
+
+Note: This linter can be disabled with `set_option linter.unusedVariables false`
+Lemniscatic.lean:12258:5: warning: Variable name `hY` is not explicitly referenced.
+
+Hint: The binding can be removed (if unused) or named `_` (if used implicitly). Alternatively, prefix the name with `_` to silence this warning:
+  [apply] _hY
+
+Note: This linter can be disabled with `set_option linter.unusedVariables false`
+Lemniscatic.lean:12260:33: warning: Variable name `hx` is not explicitly referenced.
+
+Hint: The binding can be removed (if unused) or named `_` (if used implicitly). Alternatively, prefix the name with `_` to silence this warning:
+  [apply] _hx
+
+Note: This linter can be disabled with `set_option linter.unusedVariables false`
+Lemniscatic.lean:12260:44: warning: Variable name `hB` is not explicitly referenced.
+
+Hint: The binding can be removed (if unused) or named `_` (if used implicitly). Alternatively, prefix the name with `_` to silence this warning:
+  [apply] _hB
+
+Note: This linter can be disabled with `set_option linter.unusedVariables false`
+Lemniscatic.lean:12261:5: warning: Variable name `hy` is not explicitly referenced.
+
+Hint: The binding can be removed (if unused) or named `_` (if used implicitly). Alternatively, prefix the name with `_` to silence this warning:
+  [apply] _hy
+
+Note: This linter can be disabled with `set_option linter.unusedVariables false`
+Lemniscatic.lean:12268:5: warning: Variable name `hf` is not explicitly referenced.
+
+Hint: The binding can be removed (if unused) or named `_` (if used implicitly). Alternatively, prefix the name with `_` to silence this warning:
+  [apply] _hf
+
+Note: This linter can be disabled with `set_option linter.unusedVariables false`
+Lemniscatic.lean:12268:49: warning: Variable name `hf1` is not explicitly referenced.
+
+Hint: The binding can be removed (if unused) or named `_` (if used implicitly). Alternatively, prefix the name with `_` to silence this warning:
+  [apply] _hf1
+
+Note: This linter can be disabled with `set_option linter.unusedVariables false`
+Lemniscatic.lean:12269:5: warning: Variable name `hf2` is not explicitly referenced.
+
+Hint: The binding can be removed (if unused) or named `_` (if used implicitly). Alternatively, prefix the name with `_` to silence this warning:
+  [apply] _hf2
+
+Note: This linter can be disabled with `set_option linter.unusedVariables false`
+Lemniscatic.lean:12269:51: warning: Variable name `hf3` is not explicitly referenced.
+
+Hint: The binding can be removed (if unused) or named `_` (if used implicitly). Alternatively, prefix the name with `_` to silence this warning:
+  [apply] _hf3
+
+Note: This linter can be disabled with `set_option linter.unusedVariables false`
+Lemniscatic.lean:12270:5: warning: Variable name `hf4` is not explicitly referenced.
+
+Hint: The binding can be removed (if unused) or named `_` (if used implicitly). Alternatively, prefix the name with `_` to silence this warning:
+  [apply] _hf4
+
+Note: This linter can be disabled with `set_option linter.unusedVariables false`
+Lemniscatic.lean:12275:5: warning: Variable name `hf` is not explicitly referenced.
+
+Hint: The binding can be removed (if unused) or named `_` (if used implicitly). Alternatively, prefix the name with `_` to silence this warning:
+  [apply] _hf
+
+Note: This linter can be disabled with `set_option linter.unusedVariables false`
+Lemniscatic.lean:12275:39: warning: Variable name `hf1` is not explicitly referenced.
+
+Hint: The binding can be removed (if unused) or named `_` (if used implicitly). Alternatively, prefix the name with `_` to silence this warning:
+  [apply] _hf1
+
+Note: This linter can be disabled with `set_option linter.unusedVariables false`
+Lemniscatic.lean:12276:5: warning: Variable name `hf2` is not explicitly referenced.
+
+Hint: The binding can be removed (if unused) or named `_` (if used implicitly). Alternatively, prefix the name with `_` to silence this warning:
+  [apply] _hf2
+
+Note: This linter can be disabled with `set_option linter.unusedVariables false`
+Lemniscatic.lean:12276:41: warning: Variable name `hf3` is not explicitly referenced.
+
+Hint: The binding can be removed (if unused) or named `_` (if used implicitly). Alternatively, prefix the name with `_` to silence this warning:
+  [apply] _hf3
+
+Note: This linter can be disabled with `set_option linter.unusedVariables false`
+Lemniscatic.lean:12277:5: warning: Variable name `hf4` is not explicitly referenced.
+
+Hint: The binding can be removed (if unused) or named `_` (if used implicitly). Alternatively, prefix the name with `_` to silence this warning:
+  [apply] _hf4
+
+Note: This linter can be disabled with `set_option linter.unusedVariables false`
+Lemniscatic.lean:12281:15: warning: Variable name `hs` is not explicitly referenced.
+
+Hint: The binding can be removed (if unused) or named `_` (if used implicitly). Alternatively, prefix the name with `_` to silence this warning:
+  [apply] _hs
+
+Note: This linter can be disabled with `set_option linter.unusedVariables false`
+Lemniscatic.lean:12294:5: warning: Variable name `ha` is not explicitly referenced.
+
+Hint: The binding can be removed (if unused) or named `_` (if used implicitly). Alternatively, prefix the name with `_` to silence this warning:
+  [apply] _ha
+
+Note: This linter can be disabled with `set_option linter.unusedVariables false`
+Lemniscatic.lean:12295:5: warning: Variable name `hE` is not explicitly referenced.
+
+Hint: The binding can be removed (if unused) or named `_` (if used implicitly). Alternatively, prefix the name with `_` to silence this warning:
+  [apply] _hE
+
+Note: This linter can be disabled with `set_option linter.unusedVariables false`
+Lemniscatic.lean:12296:27: warning: Variable name `h₁` is not explicitly referenced.
+
+Hint: The binding can be removed (if unused) or named `_` (if used implicitly). Alternatively, prefix the name with `_` to silence this warning:
+  [apply] _h₁
+
+Note: This linter can be disabled with `set_option linter.unusedVariables false`
+Lemniscatic.lean:12296:57: warning: Variable name `h₂` is not explicitly referenced.
+
+Hint: The binding can be removed (if unused) or named `_` (if used implicitly). Alternatively, prefix the name with `_` to silence this warning:
+  [apply] _h₂
+
+Note: This linter can be disabled with `set_option linter.unusedVariables false`
+Lemniscatic.lean:12297:13: warning: Variable name `hs` is not explicitly referenced.
+
+Hint: The binding can be removed (if unused) or named `_` (if used implicitly). Alternatively, prefix the name with `_` to silence this warning:
+  [apply] _hs
+
+Note: This linter can be disabled with `set_option linter.unusedVariables false`
+Lemniscatic.lean:12315:5: warning: Variable name `ha` is not explicitly referenced.
+
+Hint: The binding can be removed (if unused) or named `_` (if used implicitly). Alternatively, prefix the name with `_` to silence this warning:
+  [apply] _ha
+
+Note: This linter can be disabled with `set_option linter.unusedVariables false`
+Lemniscatic.lean:12316:5: warning: Variable name `hE` is not explicitly referenced.
+
+Hint: The binding can be removed (if unused) or named `_` (if used implicitly). Alternatively, prefix the name with `_` to silence this warning:
+  [apply] _hE
+
+Note: This linter can be disabled with `set_option linter.unusedVariables false`
+Lemniscatic.lean:12317:5: warning: Variable name `hp` is not explicitly referenced.
+
+Hint: The binding can be removed (if unused) or named `_` (if used implicitly). Alternatively, prefix the name with `_` to silence this warning:
+  [apply] _hp
+
+Note: This linter can be disabled with `set_option linter.unusedVariables false`
+Lemniscatic.lean:12317:24: warning: Variable name `hs` is not explicitly referenced.
+
+Hint: The binding can be removed (if unused) or named `_` (if used implicitly). Alternatively, prefix the name with `_` to silence this warning:
+  [apply] _hs
+
+Note: This linter can be disabled with `set_option linter.unusedVariables false`
+Lemniscatic.lean:12327:45: warning: Variable name `ha` is not explicitly referenced.
+
+Hint: The binding can be removed (if unused) or named `_` (if used implicitly). Alternatively, prefix the name with `_` to silence this warning:
+  [apply] _ha
+
+Note: This linter can be disabled with `set_option linter.unusedVariables false`
+Lemniscatic.lean:12328:15: warning: Variable name `hh` is not explicitly referenced.
+
+Hint: The binding can be removed (if unused) or named `_` (if used implicitly). Alternatively, prefix the name with `_` to silence this warning:
+  [apply] _hh
+
+Note: This linter can be disabled with `set_option linter.unusedVariables false`
+Lemniscatic.lean:12328:26: warning: Variable name `hS` is not explicitly referenced.
+
+Hint: The binding can be removed (if unused) or named `_` (if used implicitly). Alternatively, prefix the name with `_` to silence this warning:
+  [apply] _hS
+
+Note: This linter can be disabled with `set_option linter.unusedVariables false`
+Lemniscatic.lean:12328:37: warning: Variable name `hr` is not explicitly referenced.
+
+Hint: The binding can be removed (if unused) or named `_` (if used implicitly). Alternatively, prefix the name with `_` to silence this warning:
+  [apply] _hr
+
+Note: This linter can be disabled with `set_option linter.unusedVariables false`
+Lemniscatic.lean:12329:5: warning: Variable name `hE` is not explicitly referenced.
+
+Hint: The binding can be removed (if unused) or named `_` (if used implicitly). Alternatively, prefix the name with `_` to silence this warning:
+  [apply] _hE
+
+Note: This linter can be disabled with `set_option linter.unusedVariables false`
+Lemniscatic.lean:12342:5: warning: Variable name `ha` is not explicitly referenced.
+
+Hint: The binding can be removed (if unused) or named `_` (if used implicitly). Alternatively, prefix the name with `_` to silence this warning:
+  [apply] _ha
+
+Note: This linter can be disabled with `set_option linter.unusedVariables false`
+Lemniscatic.lean:12343:5: warning: Variable name `hE` is not explicitly referenced.
+
+Hint: The binding can be removed (if unused) or named `_` (if used implicitly). Alternatively, prefix the name with `_` to silence this warning:
+  [apply] _hE
+
+Note: This linter can be disabled with `set_option linter.unusedVariables false`
+Lemniscatic.lean:12344:27: warning: Variable name `h₁` is not explicitly referenced.
+
+Hint: The binding can be removed (if unused) or named `_` (if used implicitly). Alternatively, prefix the name with `_` to silence this warning:
+  [apply] _h₁
+
+Note: This linter can be disabled with `set_option linter.unusedVariables false`
+Lemniscatic.lean:12344:57: warning: Variable name `h₂` is not explicitly referenced.
+
+Hint: The binding can be removed (if unused) or named `_` (if used implicitly). Alternatively, prefix the name with `_` to silence this warning:
+  [apply] _h₂
+
+Note: This linter can be disabled with `set_option linter.unusedVariables false`
+Lemniscatic.lean:12345:13: warning: Variable name `hs` is not explicitly referenced.
+
+Hint: The binding can be removed (if unused) or named `_` (if used implicitly). Alternatively, prefix the name with `_` to silence this warning:
+  [apply] _hs
+
+Note: This linter can be disabled with `set_option linter.unusedVariables false`
+Lemniscatic.lean:12346:5: warning: Variable name `hu₁` is not explicitly referenced.
+
+Hint: The binding can be removed (if unused) or named `_` (if used implicitly). Alternatively, prefix the name with `_` to silence this warning:
+  [apply] _hu₁
+
+Note: This linter can be disabled with `set_option linter.unusedVariables false`
+Lemniscatic.lean:12346:27: warning: Variable name `hw₁` is not explicitly referenced.
+
+Hint: The binding can be removed (if unused) or named `_` (if used implicitly). Alternatively, prefix the name with `_` to silence this warning:
+  [apply] _hw₁
+
+Note: This linter can be disabled with `set_option linter.unusedVariables false`
+Lemniscatic.lean:12347:5: warning: Variable name `hu₂` is not explicitly referenced.
+
+Hint: The binding can be removed (if unused) or named `_` (if used implicitly). Alternatively, prefix the name with `_` to silence this warning:
+  [apply] _hu₂
+
+Note: This linter can be disabled with `set_option linter.unusedVariables false`
+Lemniscatic.lean:12347:27: warning: Variable name `hw₂` is not explicitly referenced.
+
+Hint: The binding can be removed (if unused) or named `_` (if used implicitly). Alternatively, prefix the name with `_` to silence this warning:
+  [apply] _hw₂
+
+Note: This linter can be disabled with `set_option linter.unusedVariables false`
+'LemScalar.h42_bardeen_data_inverse' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.h42_bardeen_wronskian' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.h42_bardeen_reverse' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.h42_bardeen_residual_identity' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.h42_bardeen_equivalence' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.h42_local_extension' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.h42_local_restriction' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.h42_regular_rotation' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.h42_resonant_crossing_line' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.h42_crossing_nontrivial' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.h42_resonant_analytic_germs' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.h42_positive_bounded' depends on axioms: [propext, sorryAx, Classical.choice, Quot.sound]
+'LemScalar.h42_periodic_bounded' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.h42_negative_exception_bounded' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.h42_zero_drift_bounded' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.h42_negative_nonexception_unbounded' depends on axioms: [propext, sorryAx, Classical.choice, Quot.sound]
+'LemScalar.h42_zero_nonzero_drift_unbounded' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.h42_scalar_classification' depends on axioms: [propext, sorryAx, Classical.choice, Quot.sound]
+'LemScalar.h42_negative_exception_unique_energy' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.h42_negative_exception_exists' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.h42_tensor_classification' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.h42_spectral_inverse_formula' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.h42_spectral_roundtrip' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.h42_universal_hermite_conjugacy' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.h42_amplitude_w' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.h42_positive_cauchy_trace' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.h42_similarity_invariants' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.h42_unordered_roots' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.h42_positive_multiplier_pair' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.h42_zero_bloch_matrix' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.h42_canonical_characteristic' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.h42_zero_residue_iff' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.h42_resonance_residues' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.h42_real_cauchy_action' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.h42_bloch_derivative' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.h42_real_eigenvalue_polynomial' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.h42_negative_multiplier_pair' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LemScalar.h42_global_classification_transfer' depends on axioms: [propext, sorryAx, Classical.choice, Quot.sound]
+'LemScalar.h42_full_certificate' depends on axioms: [propext, sorryAx, Classical.choice, Quot.sound]
+Traceback (most recent call last):
+  File "<stdin>", line 13, in <module>
+AssertionError: ('LemScalar.h42_positive_bounded', {'sorryAx'})
+Error: Process completed with exit code 1.sis.SpecialFunctions.Elliptic.Weierstrass
 
 @[expose] public section
 
