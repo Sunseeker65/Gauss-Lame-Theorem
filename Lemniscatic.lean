@@ -8808,8 +8808,13 @@ theorem h33_factor_deriv (w z : ℂ) (hz : z ≠ w) :
   by_cases hw : w=0
   · subst w
     have he : h25SigmaFactor 0 = (fun _ : ℂ => 1) := funext h25_sigma_zero_factor
-    rw [he]
-    simpa only [h33ReducedTerm, if_pos rfl, mul_zero] using (hasDerivAt_const z (1:ℂ))
+    have hr : h33ReducedTerm 0 z = 0 := by
+      unfold h33ReducedTerm
+      split
+      · rfl
+      · contradiction
+    rw [he, hr, mul_zero]
+    exact hasDerivAt_const z (1:ℂ)
   · simpa [h33ReducedTerm,hw] using h25_sigma_factor_deriv w z hw hz
 
 theorem h33_product_deriv (J : PeriodPair) (s : Finset J.lattice) (z : ℂ)
@@ -8856,8 +8861,7 @@ theorem h33_finite_full_deriv (J : PeriodPair) (s : Finset J.lattice) (z : ℂ)
   apply hh.congr_deriv
   rw [hsum]
   simp only [id_eq]
-  field_simp [hz0]
-  <;> ring
+  field_simp [hz0]; ring
 
 
 /-- Pass the logarithmic derivative through the locally uniform product limit.
@@ -8910,7 +8914,7 @@ theorem h33_sigma_deriv (J : PeriodPair) (z : ℂ) (hz : z ∉ J.lattice) :
     calc
       z * (P s z * (∑ w ∈ s, h33ReducedTerm (w:ℂ) z)) = z * P s z * Z s - P s z := by
         linear_combination he
-      _ = z * (P s z * (Z s - 1/z)) := by field_simp [hz0] <;> ring
+      _ = z * (P s z * (Z s - 1/z)) := by field_simp [hz0]
   have hlimit' : Tendsto (fun s : Finset J.lattice => deriv (P s) z) atTop
       (𝓝 (Pinf z * (h25Zeta J z - 1/z))) := by
     apply hlimit.congr'
@@ -8926,7 +8930,7 @@ theorem h33_sigma_deriv (J : PeriodPair) (z : ℂ) (hz : z ∉ J.lattice) :
   apply hh.congr_deriv
   change 1 * Pinf z + z * (Pinf z * (h25Zeta J z - 1/z)) =
     (z * Pinf z) * h25Zeta J z
-  field_simp [hz0] <;> ring
+  field_simp [hz0]; ring
 
 /-- The normalized logarithmic derivative of the entire classical sigma. -/
 theorem h33_sigma_log_deriv (J : PeriodPair) (z : ℂ) (hz : z ∉ J.lattice) :
@@ -9005,7 +9009,7 @@ theorem h35_sigma_multiplier_constant_on (J : PeriodPair) (l : J.lattice) (U : S
     simp only [Pi.div_apply, Function.comp_apply,id_eq,mul_one]
     have hincr' : h25Zeta J (x+(l:ℂ)) = eta+h25Zeta J x := by linear_combination hincr
     rw [hincr']
-    field_simp [hsigma] <;> ring
+    field_simp [hsigma]; ring
   exact ho.is_const_of_deriv_eq_zero hc
     (fun x hx => (h x hx).differentiableAt.differentiableWithinAt)
     (fun x hx => (h x hx).deriv) hs ht
