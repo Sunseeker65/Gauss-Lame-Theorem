@@ -49,7 +49,7 @@ jobs:
           assert len(declarations) == len(set(declarations)), 'Duplicate theorem declarations'
           assert len(audits) == len(set(audits)), 'Duplicate axiom audits'
           assert set(declarations) == set(audits), (set(declarations) - set(audits), set(audits) - set(declarations))
-          assert len(declarations) >= 405, 'Certified baseline count of 405 not preserved'
+          assert len(declarations) >= 564, 'Certified baseline count of 564 not preserved'
           print(len(declarations))
           PY
           )
@@ -96,3 +96,23 @@ jobs:
           name: lemniscatic-verification-${{ github.sha }}
           path: lemniscatic-verification-*.log
           if-no-files-found: ignore
+      - name: Prepare reproducibility archive
+        if: success()
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -s lake-manifest.json
+          mkdir -p glt-reproducibility
+          cp Lemniscatic.lean lake-manifest.json lakefile.toml lean-toolchain glt-reproducibility/
+          cp "lemniscatic-verification-${GITHUB_SHA:0:7}.log" glt-reproducibility/
+          cp .github/workflows/lean-verification.yml glt-reproducibility/
+          printf '%s\n' "$GITHUB_SHA" > glt-reproducibility/COMMIT.txt
+          lean --version > glt-reproducibility/LEAN-VERSION.txt
+          (cd glt-reproducibility && sha256sum * > SHA256SUMS.txt)
+      - name: Archive verified source and resolved dependencies
+        if: success()
+        uses: actions/upload-artifact@v4
+        with:
+          name: glt-reproducibility-${{ github.sha }}
+          path: glt-reproducibility/
+          if-no-files-found: error
