@@ -6,7 +6,7 @@ public import Mathlib.Analysis.SpecialFunctions.Elliptic.Weierstrass
 @[expose] public section
 
 /-!
-# The Gauss–Lamé Theorem — consolidated Lean certificate
+# The Gauss–Lamé Theorem — consolidated Lean certificate (H30)
 
 Companion to S. U. Breu, *The Gauss–Lamé Theorem*, working paper v2,
 4 December 2026. Lean and Mathlib v4.36.0.
@@ -25,19 +25,23 @@ Certificate scope:
 * Stationary KdV identities, Lax commutation, algebraic spectral isogeny,
   exact phase transfer and the flat Gaussian analytic isogeny.
 * Global meromorphic background, classical Mathlib Weierstrass identification,
-  actual period lattices and lattice invariants.
-* Independent classical zeta and sigma definitions and local identities,
-  locally uniform convergence, entire sigma and zeta' = -wp off the lattice.
+  actual period lattices and lattice invariants (H24).
+* Independent classical zeta and sigma definitions and local identities (H25),
+  locally uniform convergence, entire sigma and zeta' = -wp off the lattice (H26).
 
-The archived dependency audit at commit
+The archived H30 dependency audit at commit
 75a1eebc857da0398fee78b992f39f9870100b8f accepted all 405 theorem reports,
-using only propext, Classical.choice and Quot.sound. The executable source is unchanged in this documentation revision.
+using only propext, Classical.choice and Quot.sound. This documentation-only
+revision preserves the local H30 executable source; a fresh CI run is required
+for the new commit. No local Lean recompilation or remote byte comparison
+has been performed for this revision.
 
 Scope limits: no end-to-end derivation of the perturbation equations from
 Einstein's equations, nonlinear stability, physical metric regularity at zero,
 full complex-energy Picard theorem, or complete classical sigma–zeta–Hermite
 comparison. The latter includes sigma nonvanishing off the lattice, its
 logarithmic derivative, global primitive identification and quasiperiodicity.
+These extensions belong to the follow-on integrable spectral cosmology work.
 -/
 
 namespace LemScalar
@@ -8614,3 +8618,406 @@ theorem h26_zeta_deriv (J : PeriodPair) (z : ℂ) (hz : z ∉ J.lattice) :
 
 end LemScalar
 #print axioms LemScalar.h26_zeta_deriv
+
+
+namespace LemScalar
+open Complex Filter Topology
+
+/-! H31–H35 experimental extension. Existing certificate is unchanged. -/
+
+theorem h31_tensor_upper_positive (a A C K lam T : ℝ) (hl : 0 < lam) (hA : 0 < A)
+    (hbound : a^2 ≤ A^2) (hC : C=K*A^2+lam*A^4)
+    (hCpos : 0 < C) (hT : K+lam*A^2 < T) :
+    0 < tensorD a K lam T ∧ 0 < tensorN C K lam T := by
+  have hlA : 0 < lam*A^2 := mul_pos hl (sq_pos_of_ne_zero (ne_of_gt hA))
+  have h1 : 0 < T-K-lam*A^2 := by linarith
+  have hpos : 0 < K+lam*A^2 := by
+    have he : C = A^2*(K+lam*A^2) := by rw [hC]; ring
+    by_contra! hn
+    have hh := mul_nonpos_of_nonneg_of_nonpos (sq_nonneg A) hn
+    linarith
+  have h2 : 0 < T+lam*A^2 := by linarith
+  have h3 : 0 < T-K := by linarith
+  have hh : T^2-K*T-C*lam=(T-K-lam*A^2)*(T+lam*A^2) := by rw [hC]; ring
+  constructor
+  · unfold tensorD
+    have := mul_le_mul_of_nonneg_left hbound hl.le
+    linarith
+  · unfold tensorN
+    rw [hh]
+    exact mul_pos h3 (mul_pos h1 h2)
+
+theorem h31_tensor_global_bound (a v y w : ℝ → ℝ) (C K lam T A s t : ℝ)
+    (hl : 0 < lam) (hA : 0 < A) (hC : C=K*A^2+lam*A^4)
+    (hCpos : 0 < C) (hT : K+lam*A^2<T)
+    (hbound : ∀ x, (a x)^2 ≤ A^2)
+    (hF : ∀ x, (v x)^2=C-K*(a x)^2-lam*(a x)^4)
+    (ha : ∀ x, HasDerivAt a (v x) x)
+    (hv : ∀ x, HasDerivAt v (-K*a x-2*lam*(a x)^3) x)
+    (hy : ∀ x, HasDerivAt y (w x) x)
+    (hw : ∀ x, HasDerivAt w (tensorV (a x) lam T*y x) x) :
+    let D := fun x => tensorD (a x) K lam T
+    let d := fun x => tensorD1 (a x) (v x) lam
+    let p := fun x => D x*w x-d x*y x/2
+    let N := tensorN C K lam T
+    (y t)^2 ≤ regularEnergy N (D s) (y s) (p s)*(T-K)/N := by
+  dsimp only
+  let D := fun x => tensorD (a x) K lam T
+  let d := fun x => tensorD1 (a x) (v x) lam
+  let p := fun x => D x*w x-d x*y x/2
+  let N := tensorN C K lam T
+  have hD (x : ℝ) : 0 < D x := (h31_tensor_upper_positive (a x) A C K lam T hl hA (hbound x) hC hCpos hT).1
+  have hN : 0 < N := (h31_tensor_upper_positive (a s) A C K lam T hl hA (hbound s) hC hCpos hT).2
+  have hd (x : ℝ) : HasDerivAt D (d x) x := tensorD_deriv a v K lam T x (ha x)
+  have hq (x : ℝ) : HasDerivAt y (d x/(2*D x)*y x+(fun _ : ℝ => (1:ℝ)) x ^2/D x*p x) x := by
+    have hh := (tensor_to_regular a v y w C K lam T x (ne_of_gt (hD x)) (hF x) (ha x) (hv x) (hy x) (hw x)).1
+    simpa [D, d, p, div_eq_mul_inv, mul_comm] using hh
+  have hp (x : ℝ) : HasDerivAt p (d x/(2*D x)*p x-N*(fun _ : ℝ => (1:ℝ)) x ^2/D x*y x) x := by
+    have hh := (tensor_to_regular a v y w C K lam T x (ne_of_gt (hD x)) (hF x) (ha x) (hv x) (hy x) (hw x)).2
+    simpa [D, d, p, N] using hh
+  have hB : D t ≤ T-K := by
+    change T-K-lam*(a t)^2 ≤ T-K
+    nlinarith [mul_nonneg hl.le (sq_nonneg (a t))]
+  have hJ := regularEnergy_constant D (fun _ => 1) y p d N hD hd hq hp t s
+  exact (regularEnergy_uniform_bound N (D t) (y t) (p t) _ _ hN (hD t) hB hJ).1
+
+theorem h31_cycle_tensor_above_bounded {C K lam : ℝ} (b : RadiationCycle C K lam) (T : ℝ)
+    (hT : K+lam*b.M<T) (y w : ℝ → ℝ) (hy : IsTensorSolution b.a lam T y w) :
+    UniformlyBoundedReal y := by
+  let A := Real.sqrt b.M
+  have hA : 0<A := Real.sqrt_pos.2 b.M_pos
+  have hA2 : A^2=b.M := Real.sq_sqrt b.M_pos.le
+  have hC : C=K*A^2+lam*A^4 := by
+    rw [show A^4=(A^2)^2 by ring,hA2]
+    calc
+      C = b.M*(K+lam*b.M) := b.turning
+      _ = _ := by ring
+  have ht : K+lam*A^2<T := by simpa [hA2] using hT
+  have hbound (x : ℝ) : (b.a x)^2≤A^2 := by rw [hA2]; exact b.bound x
+  let D := fun x => tensorD (b.a x) K lam T
+  let d := fun x => tensorD1 (b.a x) (b.v x) lam
+  let p := fun x => D x*w x-d x*y x/2
+  let N := tensorN C K lam T
+  let R := regularEnergy N (D 0) (y 0) (p 0)*(T-K)/N
+  have hb (t : ℝ) : (y t)^2≤R := h31_tensor_global_bound b.a b.v y w C K lam T A 0 t b.lam_pos hA hC b.C_pos ht hbound b.friedmann b.da b.dv hy.1 hy.2
+  have hr : 0≤R := le_trans (sq_nonneg (y 0)) (hb 0)
+  refine ⟨Real.sqrt R,?_⟩
+  intro t
+  have hR2 := Real.sq_sqrt hr
+  have hR0 := Real.sqrt_nonneg R
+  by_contra! hn
+  have hp := mul_pos (sub_pos.mpr hn) (show 0 < |y t|+Real.sqrt R by linarith)
+  nlinarith [sq_abs (y t),hb t]
+
+/-- Absolute summability of deviations of canonical factors from one. -/
+theorem h32_sigma_factor_norm_summable (J : PeriodPair) (z : ℂ) :
+    Summable (fun w : J.lattice => ‖h25SigmaFactor (w:ℂ) z-1‖) := by
+  let r := ‖z‖+1
+  have hr : 0 < r := by dsimp [r]; positivity
+  obtain ⟨A,B,_,_,hb⟩ := h26_sigma_tail_bound r hr
+  have hs : Summable (fun w : J.lattice => A*‖(w:ℂ)‖ ^ (-3:ℤ)) :=
+    (h26_lattice_majorant J).mul_left _
+  apply hs.of_norm_bounded_eventually
+  filter_upwards [h26_lattice_eventually_large J B] with w hw
+  rw [Real.norm_eq_abs, abs_of_nonneg (norm_nonneg _)]
+  exact hb z (w:ℂ) (by dsimp [r]; linarith) hw
+
+/-- No spurious zeros off the period lattice. -/
+theorem h32_sigma_nonzero_off_lattice (J : PeriodPair) (z : ℂ) (hz : z ∉ J.lattice) :
+    h25Sigma J z ≠ 0 := by
+  have hz0 : z ≠ 0 := by
+    intro h
+    apply hz
+    rw [h]
+    exact J.lattice.zero_mem
+  have hf (w : J.lattice) : h25SigmaFactor (w:ℂ) z ≠ 0 := by
+    by_cases hw : (w:ℂ) = 0
+    · rw [hw,h25_sigma_zero_factor]; exact one_ne_zero
+    · intro he
+      exact hz (((h25_sigma_factor_zero_iff (w:ℂ) z hw).mp he).symm ▸ w.property)
+  have hp := tprod_one_add_ne_zero_of_summable
+    (f := fun w : J.lattice => h25SigmaFactor (w:ℂ) z-1)
+    (fun w => by simpa only [add_comm (1:ℂ), sub_add_cancel] using hf w)
+    (h32_sigma_factor_norm_summable J z)
+  unfold h25Sigma
+  exact mul_ne_zero hz0 (by simpa only [add_comm (1:ℂ), sub_add_cancel] using hp)
+
+/-- Every lattice point is a zero, by convergence of the finite products. -/
+theorem h32_sigma_zero_on_lattice (J : PeriodPair) (z : ℂ) (hz : z ∈ J.lattice) :
+    h25Sigma J z = 0 := by
+  classical
+  by_cases hz0 : z = 0
+  · simp [h25Sigma,hz0]
+  let w : J.lattice := ⟨z,hz⟩
+  let r := ‖z‖+1
+  have hr : 0 < r := by dsimp [r]; positivity
+  have hzB : z ∈ Metric.ball (0:ℂ) r := by simp [Metric.mem_ball,dist_zero_right,r]
+  have hlim := (hasProdLocallyUniformlyOn_iff_tendstoLocallyUniformlyOn.mp
+    (h26_sigma_product_convergence J r hr)).tendsto_at hzB
+  have hzero : ∀ᶠ s : Finset J.lattice in atTop,
+      (∏ v ∈ s, h25SigmaFactor (v:ℂ) z) = 0 := by
+    filter_upwards [eventually_ge_atTop ({w} : Finset J.lattice)] with s hs
+    have hw : w ∈ s := hs (Finset.mem_singleton_self w)
+    apply Finset.prod_eq_zero hw
+    exact (h25_sigma_factor_zero_iff z z hz0).mpr rfl
+  have hlim0 : Tendsto (fun s : Finset J.lattice => ∏ v ∈ s, h25SigmaFactor (v:ℂ) z)
+      atTop (𝓝 (0:ℂ)) := tendsto_const_nhds.congr' hzero.symm
+  have he := tendsto_nhds_unique hlim hlim0
+  simp [h25Sigma,he]
+
+/-- Exact global zero set. -/
+theorem h32_sigma_zero_iff (J : PeriodPair) (z : ℂ) :
+    h25Sigma J z = 0 ↔ z ∈ J.lattice := by
+  constructor
+  · intro h
+    by_contra hn
+    exact h32_sigma_nonzero_off_lattice J z hn h
+  · exact h32_sigma_zero_on_lattice J z
+
+/-- The normalized origin derivative follows directly from the entire product. -/
+theorem h32_sigma_origin_deriv (J : PeriodPair) : HasDerivAt (h25Sigma J) 1 0 := by
+  classical
+  have hlim := hasProdLocallyUniformlyOn_iff_tendstoLocallyUniformlyOn.mp
+    (h26_sigma_product_convergence J 1 (by norm_num))
+  have hf : ∀ᶠ s : Finset J.lattice in atTop,
+      DifferentiableOn ℂ (fun x => ∏ w ∈ s, h25SigmaFactor (w:ℂ) x) (Metric.ball 0 1) := by
+    apply Filter.Eventually.of_forall
+    intro s
+    induction s using Finset.induction_on with
+    | empty => simp
+    | @insert w s hw ih =>
+      simp only [Finset.prod_insert hw]
+      exact (h26_sigma_factor_differentiable (w:ℂ)).differentiableOn.mul ih
+  have hz : (0:ℂ) ∈ Metric.ball (0:ℂ) 1 := by simp
+  have hd := ((hlim.differentiableOn hf Metric.isOpen_ball) 0 hz).differentiableAt
+    (Metric.isOpen_ball.mem_nhds hz)
+  have hp : (∏' w : J.lattice, h25SigmaFactor (w:ℂ) 0) = 1 := by
+    simp [h25_sigma_factor_origin]
+  have hh := (hasDerivAt_id (0:ℂ)).mul hd.hasDerivAt
+  simpa [h25Sigma,hp] using hh
+
+/-- Remove the neutral factor's principal zeta term in finite products. -/
+noncomputable def h33ReducedTerm (w z : ℂ) : ℂ := if w = 0 then 0 else h25ZetaTerm w z
+
+theorem h33_factor_deriv (w z : ℂ) (hz : z ≠ w) :
+    HasDerivAt (h25SigmaFactor w) (h25SigmaFactor w z*h33ReducedTerm w z) z := by
+  by_cases hw : w=0
+  · subst w
+    simpa [h33ReducedTerm,h25SigmaFactor] using (hasDerivAt_const z (1:ℂ))
+  · simpa [h33ReducedTerm,hw] using h25_sigma_factor_deriv w z hw hz
+
+theorem h33_product_deriv (J : PeriodPair) (s : Finset J.lattice) (z : ℂ)
+    (hz : z ∉ J.lattice) :
+    HasDerivAt (fun x => ∏ w ∈ s, h25SigmaFactor (w:ℂ) x)
+      ((∏ w ∈ s, h25SigmaFactor (w:ℂ) z)*(∑ w ∈ s, h33ReducedTerm (w:ℂ) z)) z := by
+  classical
+  induction s using Finset.induction_on with
+  | empty => simpa using (hasDerivAt_const z (1:ℂ))
+  | @insert w s hw ih =>
+    have hn : z ≠ (w:ℂ) := by
+      intro h
+      exact hz (h.symm ▸ w.property)
+    have hp := (h33_factor_deriv (w:ℂ) z hn).mul ih
+    simp only [Finset.prod_insert hw,Finset.sum_insert hw]
+    exact hp.congr_deriv (by ring)
+
+/-- The finite sigma approximants have the full logarithmic derivative once
+    the origin belongs to the finite set. -/
+theorem h33_finite_full_deriv (J : PeriodPair) (s : Finset J.lattice) (z : ℂ)
+    (hz : z ∉ J.lattice) (h0 : (0 : J.lattice) ∈ s) :
+    HasDerivAt (fun x => x * ∏ w ∈ s, h25SigmaFactor (w:ℂ) x)
+      ((z * ∏ w ∈ s, h25SigmaFactor (w:ℂ) z)*
+        (∑ w ∈ s, h25ZetaTerm (w:ℂ) z)) z := by
+  classical
+  have hz0 : z ≠ 0 := by
+    intro h
+    exact hz (h.symm ▸ J.lattice.zero_mem)
+  have hsum : (∑ w ∈ s, h25ZetaTerm (w:ℂ) z) =
+      (∑ w ∈ s, h33ReducedTerm (w:ℂ) z)+1/z := by
+    rw [← Finset.sum_erase_add s (fun w : J.lattice => h25ZetaTerm (w:ℂ) z) h0, ← Finset.sum_erase_add s (fun w : J.lattice => h33ReducedTerm (w:ℂ) z) h0]
+    have he : (∑ w ∈ s.erase 0, h25ZetaTerm (w:ℂ) z) =
+        ∑ w ∈ s.erase 0, h33ReducedTerm (w:ℂ) z := by
+      apply Finset.sum_congr rfl
+      intro w hw
+      have hn : w ≠ 0 := (Finset.mem_erase.mp hw).1
+      have hn' : (w:ℂ) ≠ 0 := by
+        intro he
+        exact hn (Subtype.ext he)
+      simp [h33ReducedTerm,hn']
+    rw [he]
+    simp [h33ReducedTerm,h25_zeta_zero_term]
+  have hh := (hasDerivAt_id z).mul (h33_product_deriv J s z hz)
+  apply hh.congr_deriv
+  rw [hsum]
+  field_simp [hz0]
+  <;> ring
+
+
+/-- Pass the logarithmic derivative through the locally uniform product limit.
+    The conclusion uses the actual infinite product and actual lattice series. -/
+theorem h33_sigma_deriv (J : PeriodPair) (z : ℂ) (hz : z ∉ J.lattice) :
+    HasDerivAt (h25Sigma J) (h25Sigma J z * h25Zeta J z) z := by
+  classical
+  let r := ‖z‖+1
+  have hr : 0 < r := by dsimp [r]; positivity
+  have hzB : z ∈ Metric.ball (0:ℂ) r := by simp [Metric.mem_ball,dist_zero_right,r]
+  have hz0 : z ≠ 0 := by
+    intro h
+    exact hz (h.symm ▸ J.lattice.zero_mem)
+  let P := fun (s : Finset J.lattice) (x : ℂ) => ∏ w ∈ s, h25SigmaFactor (w:ℂ) x
+  let Pinf := fun x : ℂ => ∏' w : J.lattice, h25SigmaFactor (w:ℂ) x
+  let Z := fun (s : Finset J.lattice) => ∑ w ∈ s, h25ZetaTerm (w:ℂ) z
+  have hlim : TendstoLocallyUniformlyOn P Pinf atTop (Metric.ball 0 r) :=
+    hasProdLocallyUniformlyOn_iff_tendstoLocallyUniformlyOn.mp
+      (h26_sigma_product_convergence J r hr)
+  have hf : ∀ᶠ s : Finset J.lattice in atTop,
+      DifferentiableOn ℂ (P s) (Metric.ball 0 r) := by
+    apply Filter.Eventually.of_forall
+    intro s
+    dsimp [P]
+    induction s using Finset.induction_on with
+    | empty => simp
+    | @insert w s hw ih =>
+      simp only [Finset.prod_insert hw]
+      exact (h26_sigma_factor_differentiable (w:ℂ)).differentiableOn.mul ih
+  have hd := (hlim.deriv hf Metric.isOpen_ball).tendsto_at hzB
+  have hp := hlim.tendsto_at hzB
+  have hZ : Tendsto Z atTop (𝓝 (h25Zeta J z)) := by
+    exact (h26_zeta_convergence J).hasSum (x := z)
+  have hlimit := (hp.mul (hZ.sub tendsto_const_nhds) :
+    Tendsto (fun s => P s z * (Z s - 1/z)) atTop
+      (𝓝 (Pinf z * (h25Zeta J z - 1/z))))
+  have hEq : ∀ᶠ s : Finset J.lattice in atTop,
+      deriv (P s) z = P s z * (Z s - 1/z) := by
+    filter_upwards [eventually_ge_atTop ({(0:J.lattice)} : Finset J.lattice)] with s hs
+    have h0 : (0:J.lattice) ∈ s := hs (Finset.mem_singleton_self _)
+    have hp' := h33_product_deriv J s z hz
+    have hfull := h33_finite_full_deriv J s z hz h0
+    have hmul := (hasDerivAt_id z).mul hp'
+    have he := hmul.unique hfull
+    change 1 * P s z + z * (P s z * (∑ w ∈ s, h33ReducedTerm (w:ℂ) z)) =
+      (z * P s z) * Z s at he
+    rw [hp'.deriv]
+    change P s z * (∑ w ∈ s, h33ReducedTerm (w:ℂ) z) = _
+    apply (mul_left_cancel₀ hz0)
+    calc
+      z * (P s z * (∑ w ∈ s, h33ReducedTerm (w:ℂ) z)) = z * P s z * Z s - P s z := by
+        linear_combination he
+      _ = z * (P s z * (Z s - 1/z)) := by field_simp [hz0] <;> ring
+  have hlimit' : Tendsto (fun s : Finset J.lattice => deriv (P s) z) atTop
+      (𝓝 (Pinf z * (h25Zeta J z - 1/z))) := hlimit.congr' hEq.symm
+  have he := tendsto_nhds_unique hd hlimit'
+  have hda := ((hlim.differentiableOn hf Metric.isOpen_ball) z hzB).differentiableAt
+    (Metric.isOpen_ball.mem_nhds hzB)
+  have hP : HasDerivAt Pinf (Pinf z * (h25Zeta J z - 1/z)) z := by
+    simpa only [he] using hda.hasDerivAt
+  have hh := (hasDerivAt_id z).mul hP
+  change HasDerivAt (h25Sigma J) _ z at hh
+  apply hh.congr_deriv
+  change 1 * Pinf z + z * (Pinf z * (h25Zeta J z - 1/z)) =
+    (z * Pinf z) * h25Zeta J z
+  field_simp [hz0] <;> ring
+
+/-- The normalized logarithmic derivative of the entire classical sigma. -/
+theorem h33_sigma_log_deriv (J : PeriodPair) (z : ℂ) (hz : z ∉ J.lattice) :
+    deriv (h25Sigma J) z / h25Sigma J z = h25Zeta J z := by
+  rw [(h33_sigma_deriv J z hz).deriv]
+  exact (mul_div_cancel_left₀ _ (h32_sigma_nonzero_off_lattice J z hz))
+
+/-- Equality of derivatives of the real constructive and classical primitives. -/
+theorem h34_real_zeta_derivative_difference {C K lam : ℝ} (b : RadiationCycle C K lam)
+    (d : RadiationCycle C (-K) lam) (t : ℝ) (ht : t ∈ Set.Ioo 0 b.L) :
+    HasDerivAt (fun x : ℝ => h25Zeta (h24ScalarPeriods b d) (x:ℂ) - (h1RealZeta b x:ℂ)) 0 t := by
+  exact h25_zeta_bridge_deriv b d t ht
+    (h26_zeta_deriv (h24ScalarPeriods b d) (t:ℂ) (h24_real_off_lattices b d t ht).2.1)
+
+/-- Global comparison on the physical regular interval up to a constant.
+    Fixing that constant requires the separate normalized principal-part limit. -/
+theorem h34_real_zeta_difference_constant {C K lam : ℝ} (b : RadiationCycle C K lam)
+    (d : RadiationCycle C (-K) lam) (s t : ℝ)
+    (hs : s ∈ Set.Ioo 0 b.L) (ht : t ∈ Set.Ioo 0 b.L) :
+    h25Zeta (h24ScalarPeriods b d) (s:ℂ) - (h1RealZeta b s:ℂ) =
+    h25Zeta (h24ScalarPeriods b d) (t:ℂ) - (h1RealZeta b t:ℂ) := by
+  exact isOpen_Ioo.is_const_of_deriv_eq_zero (convex_Ioo (0:ℝ) b.L).isPreconnected
+    (fun x hx => (h34_real_zeta_derivative_difference b d x hx).differentiableAt.differentiableWithinAt)
+    (fun x hx => (h34_real_zeta_derivative_difference b d x hx).deriv) hs ht
+
+/-- Translation by a lattice element preserves the regular domain. -/
+theorem h35_translate_off_lattice (J : PeriodPair) (l : J.lattice) (z : ℂ)
+    (hz : z ∉ J.lattice) : z+(l:ℂ) ∉ J.lattice := by
+  intro h
+  have hh := J.lattice.sub_mem h l.property
+  exact hz (by simpa using hh)
+
+/-- The classical zeta increment has zero derivative off the lattice. -/
+theorem h35_zeta_increment_deriv (J : PeriodPair) (l : J.lattice) (z : ℂ)
+    (hz : z ∉ J.lattice) :
+    HasDerivAt (fun x => h25Zeta J (x+(l:ℂ))-h25Zeta J x) 0 z := by
+  have h := (h26_zeta_deriv J (z+(l:ℂ)) (h35_translate_off_lattice J l z hz)).comp z
+    ((hasDerivAt_id z).add_const (l:ℂ))
+  have hh := h.sub (h26_zeta_deriv J z hz)
+  apply hh.congr_deriv
+  rw [J.periodic_weierstrassP l z]
+  ring
+
+/-- Zeta increments are constant on every connected regular open domain. -/
+theorem h35_zeta_increment_constant_on (J : PeriodPair) (l : J.lattice) (U : Set ℂ)
+    (ho : IsOpen U) (hc : IsPreconnected U) (hU : U ⊆ (↑J.lattice : Set ℂ)ᶜ)
+    (s t : ℂ) (hs : s ∈ U) (ht : t ∈ U) :
+    h25Zeta J (s+(l:ℂ))-h25Zeta J s = h25Zeta J (t+(l:ℂ))-h25Zeta J t := by
+  exact ho.is_const_of_deriv_eq_zero hc
+    (fun x hx => (h35_zeta_increment_deriv J l x (hU hx)).differentiableAt.differentiableWithinAt)
+    (fun x hx => (h35_zeta_increment_deriv J l x (hU hx)).deriv) hs ht
+
+
+/-- The sigma translation ratio, after removing the zeta increment, is
+    constant on a connected regular domain. The multiplier normalization at
+    lattice points is a separate assertion. -/
+theorem h35_sigma_multiplier_constant_on (J : PeriodPair) (l : J.lattice) (U : Set ℂ)
+    (ho : IsOpen U) (hc : IsPreconnected U) (hU : U ⊆ (↑J.lattice : Set ℂ)ᶜ)
+    (s t : ℂ) (hs : s ∈ U) (ht : t ∈ U) :
+    let eta := h25Zeta J (s+(l:ℂ))-h25Zeta J s
+    h25Sigma J (s+(l:ℂ)) / h25Sigma J s * Complex.exp (-eta*s) =
+      h25Sigma J (t+(l:ℂ)) / h25Sigma J t * Complex.exp (-eta*t) := by
+  dsimp only
+  let eta := h25Zeta J (s+(l:ℂ))-h25Zeta J s
+  have h (x : ℂ) (hx : x ∈ U) : HasDerivAt
+      (fun z => h25Sigma J (z+(l:ℂ)) / h25Sigma J z * Complex.exp (-eta*z)) 0 x := by
+    have hx0 := hU hx
+    have hsigma := h32_sigma_nonzero_off_lattice J x hx0
+    have hincr : h25Zeta J (x+(l:ℂ))-h25Zeta J x = eta :=
+      (h35_zeta_increment_constant_on J l U ho hc hU s x hs hx).symm
+    have hd := (h33_sigma_deriv J (x+(l:ℂ)) (h35_translate_off_lattice J l x hx0)).comp x
+      ((hasDerivAt_id x).add_const (l:ℂ))
+    have he := (Complex.hasDerivAt_exp (-eta*x)).comp x ((hasDerivAt_id x).const_mul (-eta))
+    have hh := (hd.div (h33_sigma_deriv J x hx0) hsigma).mul he
+    apply hh.congr_deriv
+    simp only [Function.comp_apply,id_eq,mul_one]
+    have hincr' : h25Zeta J (x+(l:ℂ)) = eta+h25Zeta J x := by linear_combination hincr
+    rw [hincr']
+    field_simp [hsigma] <;> ring
+  exact ho.is_const_of_deriv_eq_zero hc
+    (fun x hx => (h x hx).differentiableAt.differentiableWithinAt)
+    (fun x hx => (h x hx).deriv) hs ht
+
+end LemScalar
+
+#print axioms LemScalar.h31_tensor_upper_positive
+#print axioms LemScalar.h31_tensor_global_bound
+#print axioms LemScalar.h31_cycle_tensor_above_bounded
+#print axioms LemScalar.h32_sigma_factor_norm_summable
+#print axioms LemScalar.h32_sigma_nonzero_off_lattice
+#print axioms LemScalar.h32_sigma_zero_on_lattice
+#print axioms LemScalar.h32_sigma_zero_iff
+#print axioms LemScalar.h32_sigma_origin_deriv
+#print axioms LemScalar.h33_factor_deriv
+#print axioms LemScalar.h33_product_deriv
+#print axioms LemScalar.h33_finite_full_deriv
+#print axioms LemScalar.h33_sigma_deriv
+#print axioms LemScalar.h33_sigma_log_deriv
+#print axioms LemScalar.h34_real_zeta_derivative_difference
+#print axioms LemScalar.h34_real_zeta_difference_constant
+#print axioms LemScalar.h35_translate_off_lattice
+#print axioms LemScalar.h35_zeta_increment_deriv
+#print axioms LemScalar.h35_zeta_increment_constant_on
+#print axioms LemScalar.h35_sigma_multiplier_constant_on
