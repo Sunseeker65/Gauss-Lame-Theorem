@@ -11338,3 +11338,1081 @@ end LemScalar
 #print axioms LemScalar.h41_squared_primitive_odd
 #print axioms LemScalar.h41_real_zeta_odd
 #print axioms LemScalar.h41_zero_energy_shear
+
+namespace LemScalar
+open Complex Filter Topology
+open scoped Matrix
+
+/-! H42: consolidation of the existing certificate. No new physical inputs.
+All differential equivalences are on the regular set. The canonical class
+at a crossing is the globally regular polynomial system, not an arbitrary
+piecewise solution. -/
+
+noncomputable def h42BardeenV (a v K lam E : ℝ) : ℝ :=
+  E+2*((-K*a-2*lam*a^3)*a-v^2)/a^2+2*((v/a)^2-K)
+
+noncomputable def h42BardeenU (a Phi : ℝ → ℝ) : ℝ → ℝ := fun t => (a t)^2*Phi t
+noncomputable def h42BardeenW (a v Phi psi : ℝ → ℝ) : ℝ → ℝ :=
+  fun t => 2*a t*v t*Phi t+(a t)^2*psi t
+noncomputable def h42InversePhi (a u : ℝ → ℝ) : ℝ → ℝ := fun t => u t/(a t)^2
+noncomputable def h42InversePsi (a v u w : ℝ → ℝ) : ℝ → ℝ :=
+  fun t => w t/(a t)^2-2*v t*u t/(a t)^3
+
+/-- H42B: the maps on Cauchy data are mutually inverse. -/
+theorem h42_bardeen_data_inverse (a v Phi psi u w : ℝ) (ha : a≠0) :
+    (a^2*Phi)/a^2=Phi ∧
+    (2*a*v*Phi+a^2*psi)/a^2-2*v*(a^2*Phi)/a^3=psi ∧
+    a^2*(u/a^2)=u ∧
+    2*a*v*(u/a^2)+a^2*(w/a^2-2*v*u/a^3)=w := by
+  constructor
+  · field_simp [ha]
+  constructor
+  · field_simp [ha]; ring
+  constructor
+  · field_simp [ha]
+  · field_simp [ha]; ring
+
+/-- The Cauchy map scales the Wronskian by a^4, never zero on the regular set. -/
+theorem h42_bardeen_wronskian (a v P dP Q dQ : ℝ) :
+    (a^2*P)*(2*a*v*Q+a^2*dQ)-(2*a*v*P+a^2*dP)*(a^2*Q)=a^4*(P*dQ-dP*Q) := by ring
+
+set_option maxHeartbeats 3000000 in
+/-- H42A: actual inverse differential substitution, not just inverse data. -/
+theorem h42_bardeen_reverse (a v u w : ℝ → ℝ) (C K lam E t : ℝ)
+    (ha0 : a t≠0) (hF : (v t)^2=C-K*(a t)^2-lam*(a t)^4)
+    (ha : HasDerivAt a (v t) t) (hv : HasDerivAt v (-K*a t-2*lam*(a t)^3) t)
+    (hu : HasDerivAt u (w t) t)
+    (hw : HasDerivAt w (scalarV C lam E (a t)*u t) t) :
+    HasDerivAt (h42InversePhi a u) (h42InversePsi a v u w t) t ∧
+    HasDerivAt (h42InversePsi a v u w)
+      (-4*(v t/a t)*h42InversePsi a v u w t-h42BardeenV (a t) (v t) K lam E*h42InversePhi a u t) t := by
+  constructor
+  · unfold h42InversePhi h42InversePsi
+    apply (hu.div (ha.pow 2) (pow_ne_zero 2 ha0)).congr_deriv
+    field_simp [ha0]
+    ring
+  · unfold h42InversePhi h42InversePsi h42BardeenV
+    have h := (hw.div (ha.pow 2) (pow_ne_zero 2 ha0)).sub
+      ((((hv.const_mul 2).mul hu)).div (ha.pow 3) (pow_ne_zero 3 ha0))
+    apply h.congr_deriv
+    simp only [Pi.pow_apply,Pi.mul_apply]
+    unfold scalarV
+    field_simp [ha0]
+    rw [show C=(v t)^2+K*(a t)^2+lam*(a t)^4 by linarith]
+    ring
+
+/-- Exact residual identity for the differential substitution. -/
+theorem h42_bardeen_residual_identity (a v C K lam E P psi j : ℝ) (ha : a≠0)
+    (hF : v^2=C-K*a^2-lam*a^4) :
+    2*(v*v+a*(-K*a-2*lam*a^3))*P+4*a*v*psi+a^2*j-scalarV C lam E a*(a^2*P)=
+      a^2*(j+4*(v/a)*psi+h42BardeenV a v K lam E*P) := by
+  have hC : C=v^2+K*a^2+lam*a^4 := by linarith
+  unfold scalarV h42BardeenV
+  rw [hC]
+  field_simp [ha]
+  ring
+
+set_option maxHeartbeats 3000000 in
+/-- Residual equivalence for prescribed differentiable Bardeen jets. It proves
+both implications with the very same transformed functions. -/
+theorem h42_bardeen_equivalence (a v Phi psi : ℝ → ℝ) (C K lam E t j : ℝ)
+    (ha0 : a t≠0) (hF : (v t)^2=C-K*(a t)^2-lam*(a t)^4)
+    (ha : HasDerivAt a (v t) t) (hv : HasDerivAt v (-K*a t-2*lam*(a t)^3) t)
+    (hPhi : HasDerivAt Phi (psi t) t) (hj : HasDerivAt psi j t) :
+    (j= -4*(v t/a t)*psi t-h42BardeenV (a t) (v t) K lam E*Phi t) ↔
+    (HasDerivAt (h42BardeenU a Phi) (h42BardeenW a v Phi psi t) t ∧
+     HasDerivAt (h42BardeenW a v Phi psi) (scalarV C lam E (a t)*h42BardeenU a Phi t) t) := by
+  constructor
+  · intro he
+    rw [he] at hj
+    exact fg9_bardeen_reduction a v Phi psi C K lam E t ha0 hF ha hv hPhi hj
+  · intro h
+    have hder := (((ha.mul hv).const_mul 2).mul hPhi).add ((ha.pow 2).mul hj)
+    have hf : (fun x => 2*(a x*v x)*Phi x+(a x)^2*psi x)=h42BardeenW a v Phi psi := by
+      funext x
+      unfold h42BardeenW
+      ring
+    rw [hf] at hder
+    have he := hder.unique h.2
+    simp only [Pi.mul_apply,Pi.pow_apply] at he
+    unfold h42BardeenU at he
+    have he' : 2*(v t*v t+a t*(-K*a t-2*lam*(a t)^3))*Phi t+4*a t*v t*psi t+(a t)^2*j =
+        scalarV C lam E (a t)*((a t)^2*Phi t) := by linear_combination he
+    have hres := h42_bardeen_residual_identity (a t) (v t) C K lam E (Phi t) (psi t) j ha0 hF
+    rw [he',sub_self] at hres
+    have hz := (mul_eq_zero.mp hres.symm).resolve_left (pow_ne_zero 2 ha0)
+    linarith
+
+noncomputable def h42U {C K lam : ℝ} (b : RadiationCycle C K lam) (q : ℝ → ℝ) : ℝ → ℝ :=
+  fun t => q t/b.a t
+noncomputable def h42W {C K lam : ℝ} (b : RadiationCycle C K lam) (E : ℝ) (q r : ℝ → ℝ) : ℝ → ℝ :=
+  fun t => allEnergyW (b.a t) (b.v t) (allEnergyF (b.a t) (b.v t) C K E) (q t) (r t)
+
+def h42ScalarOn {C K lam : ℝ} (b : RadiationCycle C K lam) (E : ℝ) (U : Set ℝ)
+    (u w : ℝ → ℝ) : Prop :=
+  ∀ t ∈ U, HasDerivAt u (w t) t ∧ HasDerivAt w (scalarV C lam E (b.a t)*u t) t
+
+set_option maxHeartbeats 3000000 in
+/-- H42C: a local solution on an open connected regular set has a canonical
+extension. Equality is on that set; arbitrary jumps on other intervals are
+not allowed as canonical continuations. -/
+theorem h42_local_extension {C K lam : ℝ} (b : RadiationCycle C K lam) (E : ℝ)
+    (U : Set ℝ) (ho : IsOpen U) (hc : IsPreconnected U) (s : ℝ) (hs : s ∈ U)
+    (hreg : ∀ t ∈ U, b.a t≠0) (u w : ℝ → ℝ) (hsol : h42ScalarOn b E U u w) :
+    ∃ q r : ℝ → ℝ, CycleRegular b E q r ∧
+      (∀ t ∈ U, h42U b q t=u t ∧ h42W b E q r t=w t) ∧
+      (∀ Q R : ℝ → ℝ, CycleRegular b E Q R → h42U b Q s=u s →
+        h42W b E Q R s=w s → ∀ t, Q t=q t ∧ R t=r t) ∧
+      (∀ t, b.a t=0 → ∃ A Q : ℂ → ℂ, AnalyticAt ℂ A 0 ∧ AnalyticAt ℂ Q 0 ∧
+        MeromorphicAt (fun z => Q z/A z) 0 ∧
+        (∀ᶠ (x : ℝ) in 𝓝 (0:ℝ), A (x:ℂ)=(b.a (x+t):ℂ) ∧ Q (x:ℂ)=(q (x+t):ℂ) ∧
+          Q (x:ℂ)/A (x:ℂ)=((q (x+t)/b.a (x+t):ℝ):ℂ))) := by
+  obtain ⟨q,r,h,hu,hw,hd,hn,hcross⟩ := fg9_scalar_canonical_meromorphic b E s (u s) (w s) (hreg s hs)
+  refine ⟨q,r,h,?_,hn,hcross⟩
+  obtain ⟨u1,w1,u2,w2,h10,h11,h20,h21,h1,h2,_⟩ := cycle_scalar_interval_complete b E U ho hc s hs hreg
+  let y := fun t => h42U b q t-u t
+  let z := fun t => h42W b E q r t-w t
+  have hy (t : ℝ) (ht : t ∈ U) : HasDerivAt y (z t) t := (hd t (hreg t ht)).1.sub (hsol t ht).1
+  have hz (t : ℝ) (ht : t ∈ U) : HasDerivAt z (scalarV C lam E (b.a t)*y t) t :=
+    (((hd t (hreg t ht)).2).sub (hsol t ht).2).congr_deriv (by dsimp [y,h42U]; ring)
+  have hdet : u1 s*w2 s-w1 s*u2 s≠0 := by norm_num [h10,h11,h20,h21]
+  have hy0 : y s=0 := sub_eq_zero.mpr hu
+  have hz0 : z s=0 := sub_eq_zero.mpr hw
+  have hh := secondOrder_zero_unique_on (fun t => scalarV C lam E (b.a t)) y z u1 w1 u2 w2 U ho hc s hs hy hz
+    (fun t ht => (h1 t (hreg t ht)).1) (fun t ht => (h1 t (hreg t ht)).2)
+    (fun t ht => (h2 t (hreg t ht)).1) (fun t ht => (h2 t (hreg t ht)).2) hdet hy0 hz0
+  intro t ht
+  exact ⟨sub_eq_zero.mp (hh t ht).1,sub_eq_zero.mp (hh t ht).2⟩
+
+/-- Conversely, every canonical trajectory restricts to a local solution. -/
+theorem h42_local_restriction {C K lam : ℝ} (b : RadiationCycle C K lam) (E : ℝ)
+    (U : Set ℝ) (hreg : ∀ t ∈ U, b.a t≠0) (q r : ℝ → ℝ) (h : CycleRegular b E q r) :
+    h42ScalarOn b E U (h42U b q) (h42W b E q r) := by
+  intro t ht
+  exact allEnergy_regular_to_scalar b.a b.v q r C K lam E t (ne_of_gt b.C_pos) (hreg t ht) (b.friedmann t) (b.da t) (b.dv t) (h.1 t) (h.2 t)
+
+/-- Positive regular-frame rotation, including the crossing itself. -/
+noncomputable def h42P {C K lam : ℝ} (b : RadiationCycle C K lam) (E : ℝ) (q r : ℝ → ℝ) : ℝ → ℝ :=
+  fun t => ampSq (b.a t) (b.v t) E*r t+allEnergyL (b.a t) (b.v t) C K lam E*q t
+
+set_option maxHeartbeats 2000000 in
+theorem h42_regular_rotation {C K lam : ℝ} (b : RadiationCycle C K lam) (E : ℝ) (hE : 0<E)
+    (q r : ℝ → ℝ) (h : CycleRegular b E q r) (s : ℝ) :
+    let nu := Real.sqrt (phaseSq C K lam E)
+    let T := h1ScalarAngle b E b.L
+    q (s+b.L)=q s*Real.cos T+h42P b E q r s/nu*Real.sin T ∧
+    h42P b E q r (s+b.L)=h42P b E q r s*Real.cos T-nu*q s*Real.sin T := by
+  dsimp only
+  let D := fun t => ampSq (b.a t) (b.v t) E
+  let d := fun t => ampJet (b.a t) (b.v t) E K lam
+  let nu := Real.sqrt (phaseSq C K lam E)
+  have hN := phaseSq_pos C K lam E b.C_pos b.lam_pos hE
+  have hnu : 0<nu := Real.sqrt_pos.2 hN
+  have hnu2 : nu^2=phaseSq C K lam E := Real.sq_sqrt hN.le
+  have hD (t : ℝ) : 0<D t := ampSq_pos (b.a t) (b.v t) C K lam E b.C_pos hE (b.friedmann t)
+  have hd (t : ℝ) : HasDerivAt D (d t) t := ampSq_deriv b.a b.v E K lam t (b.da t) (b.dv t)
+  have hDp (t : ℝ) : D (t+b.L)=D t := by
+    dsimp [D]
+    rw [b.anti,background_velocity_flip b.a b.v b.L t b.da b.anti]
+    exact ampSq_flip (b.a t) (b.v t) E
+  have hj (t : ℝ) := allEnergy_to_amplitude_jet b.a b.v q r C K lam E t (ne_of_gt b.C_pos) (ne_of_gt (hD t)) (b.friedmann t) (b.da t) (b.dv t) (h.1 t) (h.2 t)
+  exact regularFlow_period D b.a d q (h42P b E q r) nu b.L s hnu hD hd (cycle_continuous b) hDp b.anti
+    (fun t => (hj t).1) (fun t => by rw [hnu2]; exact (hj t).2)
+
+set_option maxHeartbeats 3000000 in
+/-- H42D: exact residue-free line at every real crossing iff the phase is
+resonant. Nontriviality is expressed by nonzero regular initial data. -/
+theorem h42_resonant_crossing_line {C K lam : ℝ} (b : RadiationCycle C K lam) (E : ℝ) (hE : 0<E) :
+    (∃ q r : ℝ → ℝ, CycleRegular b E q r ∧ r 0≠0 ∧ (∀ t, b.a t=0 → q t=0)) ↔
+      Real.sin (h1ScalarAngle b E b.L)=0 := by
+  let T := h1ScalarAngle b E b.L
+  let nu := Real.sqrt (phaseSq C K lam E)
+  have hnu : 0<nu := Real.sqrt_pos.2 (phaseSq_pos C K lam E b.C_pos b.lam_pos hE)
+  constructor
+  · rintro ⟨q,r,h,hr,hzero⟩
+    have hq0 := hzero 0 b.a_zero
+    have haL : b.a b.L=0 := by simpa [b.a_zero] using b.anti 0
+    have hqL := hzero b.L haL
+    have hp0 : h42P b E q r 0=C*r 0 := by simp [h42P,hq0,ampSq,b.a_zero,cycle_velocity_sq_zero b]
+    have hm := (h42_regular_rotation b E hE q r h 0).1
+    rw [zero_add,hq0,hqL,hp0,zero_mul,zero_add] at hm
+    exact (mul_eq_zero.mp hm.symm).resolve_left (div_ne_zero (mul_ne_zero (ne_of_gt b.C_pos) hr) (ne_of_gt hnu))
+  · intro hs
+    obtain ⟨q,r,hq0,hr0,h⟩ := fg9_regular_exists b E 0 0 1
+    refine ⟨q,r,h,by simp [hr0],?_⟩
+    have hper (t : ℝ) : q (t+b.L)=q t*Real.cos T := by
+      have hh := (h42_regular_rotation b E hE q r h t).1
+      simpa only [T,hs,mul_zero,add_zero] using hh
+    have hc : Real.cos T≠0 := by
+      intro hz
+      have hh := Real.sin_sq_add_cos_sq T
+      have hs' : Real.sin T=0 := hs
+      rw [hs',hz] at hh
+      norm_num at hh
+    have hperzero : Function.Periodic (fun t : ℝ => q t=0) b.L := by
+      intro t
+      change (q (t+b.L)=0)=(q t=0)
+      rw [hper t]
+      exact propext ⟨fun hz => (mul_eq_zero.mp hz).resolve_right hc,fun hz => by rw [hz,zero_mul]⟩
+    intro t ht
+    obtain ⟨n,rfl⟩ := (fg9_zero_lattice b t).1 ht
+    have h := (hperzero.int_mul n) 0
+    have hn : (q ((n:ℝ)*b.L)=0)=(q 0=0) := by simpa [zsmul_eq_mul] using h
+    exact Eq.mpr hn hq0
+
+/-- A nonzero canonical trajectory cannot have both crossing coordinates zero. -/
+theorem h42_crossing_nontrivial {C K lam : ℝ} (b : RadiationCycle C K lam) (E : ℝ)
+    (q r : ℝ → ℝ) (h : CycleRegular b E q r) (hq : q 0=0) (hr : r 0=0) :
+    ∀ t, q t=0 ∧ r t=0 := by
+  have hz : CycleRegular b E (fun _ => 0) (fun _ => 0) := by
+    constructor <;> intro t <;> simpa using (hasDerivAt_const t (0:ℝ))
+  intro t
+  exact fg9_regular_unique b E 0 t q r (fun _ => 0) (fun _ => 0) h hz hq hr
+
+/-- The residue-free criterion implies actual analytic (quadratic) germs. -/
+theorem h42_resonant_analytic_germs {C K lam : ℝ} (b : RadiationCycle C K lam) (E : ℝ) (hE : 0<E)
+    (hs : Real.sin (h1ScalarAngle b E b.L)=0) :
+    ∃ q r : ℝ → ℝ, CycleRegular b E q r ∧ r 0≠0 ∧
+      (∀ t, b.a t=0 → ∃ A Q G : ℂ → ℂ, AnalyticAt ℂ A 0 ∧ AnalyticAt ℂ Q 0 ∧ AnalyticAt ℂ G 0 ∧
+        G 0=(b.v t:ℂ)*(r t:ℂ)/3 ∧ (∀ᶠ z in 𝓝 (0:ℂ), Q z/A z=z^2*G z) ∧
+        (∀ᶠ (x : ℝ) in 𝓝 (0:ℝ), A (x:ℂ)=(b.a (x+t):ℂ) ∧ Q (x:ℂ)=(q (x+t):ℂ) ∧
+          Q (x:ℂ)/A (x:ℂ)=((q (x+t)/b.a (x+t):ℝ):ℂ))) := by
+  obtain ⟨q,r,h,hr,hq⟩ := (h42_resonant_crossing_line b E hE).2 hs
+  exact ⟨q,r,h,hr,fun t ht => h1_cycle_regular_laurent b E t ht q r h (hq t ht)⟩
+
+/-- Fixed-phase boundedness means boundedness over all integer cycles, not
+uniformity in a neighbourhood of a singularity. -/
+def h42ScalarBounded {C K lam : ℝ} (b : RadiationCycle C K lam) (E : ℝ) : Prop :=
+  ∀ q r : ℝ → ℝ, CycleRegular b E q r → ∀ s, b.a s≠0 →
+    ∃ B : ℝ, ∀ n : ℤ, |h42U b q (s+(n:ℝ)*b.L)|≤B
+
+def h42NegativeException {C K lam : ℝ} (b : RadiationCycle C K lam) (E : ℝ) : Prop :=
+  ∃ h S : ℝ, 0<h ∧ 0<S ∧ E= -h^2 ∧ C=S*(lam*S-K-h^2) ∧ scalarPhasePrimitive b.a S b.L=0
+
+theorem h42_positive_bounded {C K lam : ℝ} (b : RadiationCycle C K lam) (E : ℝ) (hE : 0<E) :
+    h42ScalarBounded b E := by
+  intro q r h s hs
+  obtain ⟨B,hB⟩ := fg9_positive_physical_bound b E s hE hs q r h
+  have hB0 : 0≤B := le_trans (sq_nonneg _) (hB 0)
+  refine ⟨Real.sqrt B*(b.a s)^2,?_⟩
+  intro n
+  let t := s+(n:ℝ)*b.L
+  have ha2 : (b.a t)^2=(b.a s)^2 := fg9_square_integer_period b s n
+  have hat : b.a t≠0 := by
+    intro hz
+    rw [hz] at ha2
+    exact hs (by nlinarith [ha2])
+  have hBt : (q t/(b.a t)^3)^2≤B := hB n
+  have hb : |q t/(b.a t)^3|≤Real.sqrt B := by
+    by_contra! hn
+    have hp := mul_pos (sub_pos.mpr hn) (show 0<|q t/(b.a t)^3|+Real.sqrt B by linarith [Real.sqrt_nonneg B])
+    nlinarith [sq_abs (q t/(b.a t)^3),Real.sq_sqrt hB0,hBt]
+  have he : h42U b q t=(q t/(b.a t)^3)*(b.a t)^2 := by unfold h42U; field_simp [hat]; ring
+  rw [he,abs_mul,abs_of_nonneg (sq_nonneg _),ha2]
+  exact mul_le_mul_of_nonneg_right hb (sq_nonneg _)
+
+theorem h42_periodic_bounded {C K lam : ℝ} (b : RadiationCycle C K lam) (E : ℝ)
+    (hp : ∀ q r : ℝ → ℝ, CycleRegular b E q r → Function.Periodic (h42U b q) b.L) :
+    h42ScalarBounded b E := by
+  intro q r h s _
+  refine ⟨|h42U b q s|,?_⟩
+  intro n
+  have hn := (hp q r h).int_mul n
+  have he : h42U b q (s+(n:ℝ)*b.L)=h42U b q s := by simpa [zsmul_eq_mul] using hn s
+  rw [he]
+
+theorem h42_negative_exception_bounded {C K lam : ℝ} (b : RadiationCycle C K lam) (E : ℝ)
+    (he : h42NegativeException b E) : h42ScalarBounded b E := by
+  obtain ⟨h,S,hh,hS,rfl,hr,hj⟩ := he
+  apply h42_periodic_bounded
+  intro q r hqr t
+  exact cycle_negative_exception_period b h S hh hS hr hj q r hqr.1 hqr.2 t
+
+theorem h42_zero_drift_bounded {C K lam : ℝ} (b : RadiationCycle C K lam)
+    (hi : K*b.L+2*lam*squaredPrimitive b.a b.L=0) : h42ScalarBounded b 0 := by
+  apply h42_periodic_bounded
+  intro q r hqr t
+  exact cycle_zero_scalar_no_drift b hi q r hqr.1 hqr.2 t
+
+set_option maxHeartbeats 3000000 in
+/-- Actual unbounded canonical negative-energy trajectories, for either sign
+of the exponent. This uses the certified Bloch solutions themselves. -/
+theorem h42_negative_nonexception_unbounded {C K lam : ℝ} (b : RadiationCycle C K lam) (E : ℝ)
+    (hE : E<0) (hn : ¬ h42NegativeException b E) : ¬ h42ScalarBounded b E := by
+  intro hb
+  let h := Real.sqrt (-E)
+  have hh : 0<h := Real.sqrt_pos.2 (neg_pos.mpr hE)
+  have hE' : E= -h^2 := by dsimp [h]; rw [Real.sq_sqrt (neg_nonneg.mpr hE.le)]; ring
+  obtain ⟨S,hS,hr⟩ := bloch_parameter_exists C K lam h b.C_pos b.lam_pos
+  have hj : scalarPhasePrimitive b.a S b.L≠0 := fun hz => hn ⟨h,S,hh,hS,hE',hr,hz⟩
+  let k := if 0<scalarPhasePrimitive b.a S b.L then h else -h
+  have hk2 : k^2=h^2 := by unfold k; split <;> ring
+  have hk : 0<k*scalarPhasePrimitive b.a S b.L := by
+    unfold k
+    split
+    · exact mul_pos hh (by assumption)
+    · rename_i hnpos
+      exact mul_pos_of_neg_of_neg (neg_neg_of_pos hh) (lt_of_le_of_ne (le_of_not_gt hnpos) hj)
+  have hr' : C=S*(lam*S-K-k^2) := by rw [hk2]; exact hr
+  have hEk : E= -k^2 := by rw [hk2]; exact hE'
+  let q := scalarBlochQ b.a b.v k S
+  let r := scalarBlochR b.a b.v C K lam k S
+  have hq : CycleRegular b E q r := by
+    rw [hEk]
+    exact ⟨fun t => (scalarBloch_regular_jet b.a b.v C K lam k S t (ne_of_gt b.C_pos) hS hr' (b.friedmann t) (cycle_continuous b) (b.da t) (b.dv t)).1,
+      fun t => (scalarBloch_regular_jet b.a b.v C K lam k S t (ne_of_gt b.C_pos) hS hr' (b.friedmann t) (cycle_continuous b) (b.da t) (b.dv t)).2⟩
+  have hq0 : q 0≠0 := by
+    have hval : q 0=b.v 0 := by simp [q,scalarBlochQ,blochPrimitive,b.a_zero]
+    rw [hval,b.v_zero]
+    exact ne_of_gt (Real.sqrt_pos.2 b.C_pos)
+  obtain ⟨eps,heps,hball⟩ := Metric.mem_nhds_iff.1 ((hq.1 0).continuousAt.eventually_ne hq0)
+  let s := min (eps/2) (b.L/2)
+  have hs0 : 0<s := lt_min (by linarith) (by linarith [b.L_pos])
+  have hsL : s<b.L := lt_of_le_of_lt (min_le_right _ _) (by linarith [b.L_pos])
+  have hse : s<eps := lt_of_le_of_lt (min_le_left _ _) (by linarith)
+  have hsb : s ∈ Metric.ball (0:ℝ) eps := by rw [Metric.mem_ball,Real.dist_eq,sub_zero,abs_of_pos hs0]; exact hse
+  have hs : b.a s≠0 := ne_of_gt (b.positive s ⟨hs0,hsL⟩)
+  have hu : h42U b q s≠0 := div_ne_zero (hball hsb) hs
+  let m := Real.exp (k*scalarPhasePrimitive b.a S b.L)
+  have hm : 1<m := Real.one_lt_exp_iff.mpr hk
+  have hp (t : ℝ) : h42U b q (t+b.L)=m*h42U b q t := scalarBloch_period b.a b.v k S b.L t hS b.da b.anti
+  obtain ⟨B,hB⟩ := hb q r hq s hs
+  obtain ⟨n,hn'⟩ := geometric_sequence_unbounded m (h42U b q s) (by rw [abs_of_pos (by linarith : 0<m)]; exact hm) hu B
+  have hiter := bloch_iterates (h42U b q) b.L m s hp n
+  have hn'' : B<|h42U b q (s+(n:ℝ)*b.L)| := by rw [hiter]; exact hn'
+  exact (not_lt_of_ge (by simpa using hB (n:ℤ))) hn''
+
+/-- The zero-energy obstruction is realized by a globally regular trajectory. -/
+theorem h42_zero_nonzero_drift_unbounded {C K lam : ℝ} (b : RadiationCycle C K lam)
+    (hi : K*b.L+2*lam*squaredPrimitive b.a b.L≠0) : ¬ h42ScalarBounded b 0 := by
+  intro hb
+  let S := zeroBlochS K lam b.M
+  let q := zeroRegularQ2 b.a b.v S
+  let r := zeroRegularR2 b.a b.v C K lam S
+  have hS := cycle_zeroBlochS b
+  have hj (t : ℝ) := zeroRegular_basis_jet b.a b.v C K lam S t (ne_of_gt b.C_pos) hS.1 hS.2.1 (b.friedmann t) (cycle_continuous b) (b.da t) (b.dv t)
+  have hqr : CycleRegular b 0 q r := ⟨fun t => (hj t).2.2.1,fun t => (hj t).2.2.2⟩
+  have hd : scalarPhasePrimitive b.a S b.L≠0 := by
+    intro hz
+    have he := cycle_zeroBloch_bridge b
+    change (K+2*lam*b.M)*scalarPhasePrimitive b.a S b.L = _ at he
+    rw [hz,mul_zero] at he
+    exact hi (by linarith)
+  obtain ⟨s,_,hs,hv⟩ := cycle_regular_nonzero_velocity b
+  obtain ⟨B,hB⟩ := hb q r hqr s hs
+  obtain ⟨n,hn⟩ := triangular_plus_unbounded (fun t => b.v t/b.a t) (h42U b q) b.L (scalarPhasePrimitive b.a S b.L) s
+    (fun t => (zeroRegular_scalar_period b t).1) (fun t => (zeroRegular_scalar_period b t).2) hd (div_ne_zero hv hs) B
+  exact (not_lt_of_ge (by simpa using hB (n:ℤ))) hn
+
+/-- H42E: exhaustive real-energy classification of canonical scalar stability. -/
+theorem h42_scalar_classification {C K lam : ℝ} (b : RadiationCycle C K lam) (E : ℝ) :
+    h42ScalarBounded b E ↔ 0<E ∨ (E=0 ∧ K*b.L+2*lam*squaredPrimitive b.a b.L=0) ∨ h42NegativeException b E := by
+  constructor
+  · intro hb
+    rcases lt_trichotomy E 0 with hn | hz | hp
+    · right; right
+      by_contra he
+      exact h42_negative_nonexception_unbounded b E hn he hb
+    · right; left
+      refine ⟨hz,?_⟩
+      subst E
+      by_contra hi
+      exact h42_zero_nonzero_drift_unbounded b hi hb
+    · exact Or.inl hp
+  · rintro (hp|⟨rfl,hi⟩|he)
+    · exact h42_positive_bounded b E hp
+    · exact h42_zero_drift_bounded b hi
+    · exact h42_negative_exception_bounded b E he
+
+theorem h42_negative_exception_unique_energy {C K lam : ℝ} (b : RadiationCycle C K lam) (E F : ℝ)
+    (hE : h42NegativeException b E) (hF : h42NegativeException b F) : E=F := by
+  obtain ⟨h,S,hh,hS,he,hr,hj⟩ := hE
+  obtain ⟨k,T,hk,hT,hf,hr',hj'⟩ := hF
+  have h := negative_exception_energy_unique b h k S T hh hk hS hT hr hr' hj hj'
+  rw [he,hf,h]
+
+theorem h42_negative_exception_exists {C K lam : ℝ} (b : RadiationCycle C K lam) :
+    (∃ E : ℝ, h42NegativeException b E) ↔ K*b.L+2*lam*squaredPrimitive b.a b.L<0 := by
+  rw [← negative_exception_real_criterion b]
+  constructor
+  · rintro ⟨E,h,S,hh,hS,_,hr,hj⟩
+    exact ⟨h,S,hh,hS,hr,hj⟩
+  · rintro ⟨h,S,hh,hS,hr,hj⟩
+    exact ⟨-h^2,h,S,hh,hS,rfl,hr,hj⟩
+
+/-- H42F: complete tensor classification on the already studied K>=0,
+T>=K range. No claim is made below the lower edge. -/
+theorem h42_tensor_classification {C K lam : ℝ} (b : RadiationCycle C K lam) (T : ℝ)
+    (hK : 0≤K) (hT : K≤T) :
+    (∀ y w : ℝ → ℝ, IsTensorSolution b.a lam T y w → UniformlyBoundedReal y) ↔ K+lam*b.M<T := by
+  constructor
+  · intro hb
+    by_contra! hhi
+    rcases eq_or_lt_of_le hT with h0|h0
+    · obtain ⟨y,w,t,_,hy,hu⟩ := cycle_tensor_lower_unbounded b
+      have hy' : IsTensorSolution b.a lam T y w := by rw [← h0]; exact hy
+      obtain ⟨B,hB⟩ := hb y w hy'
+      obtain ⟨n,hn⟩ := hu B
+      exact (not_lt_of_ge (hB _)) hn
+    · rcases eq_or_lt_of_le hhi with he|he
+      · obtain ⟨y,w,hy,hu⟩ := cycle_tensor_upper_unbounded b
+        have hy' : IsTensorSolution b.a lam T y w := by rw [he]; exact hy
+        obtain ⟨B,hB⟩ := hb y w hy'
+        obtain ⟨n,hn⟩ := hu B
+        exact (not_lt_of_ge (hB _)) hn
+      · obtain ⟨y,w,m,_,hy,_,_,hu⟩ := cycle_tensor_gap_unbounded b T hK h0 he
+        obtain ⟨B,hB⟩ := hb y w hy
+        obtain ⟨n,hn⟩ := hu B
+        exact (not_lt_of_ge (hB _)) hn
+  · intro ht y w hy
+    exact h31_cycle_tensor_above_bounded b T ht y w hy
+
+/-- H42G: the inverse spectral map is explicit and two-sided. -/
+noncomputable def h42SpectralInverse (C K lam E : ℝ) : ℝ :=
+  (E-K+Real.sqrt ((E-K)^2+4*C*lam))/2
+
+theorem h42_spectral_inverse_formula {C K lam : ℝ} (b : RadiationCycle C K lam) (E : ℝ) (hE : 0<E) :
+    lam*b.M<h42SpectralInverse C K lam E ∧ E=h42SpectralInverse C K lam E+K-C*lam/h42SpectralInverse C K lam E := by
+  -- Same exact positive quadratic root as the certified bijection proof.
+  let d := Real.sqrt ((E-K)^2+4*C*lam)
+  let x := h42SpectralInverse C K lam E
+  have hrad : 0<(E-K)^2+4*C*lam := by nlinarith [sq_nonneg (E-K),mul_pos b.C_pos b.lam_pos]
+  have hd2 : d^2=(E-K)^2+4*C*lam := Real.sq_sqrt hrad.le
+  have hd : 0<d := Real.sqrt_pos.2 hrad
+  have hdx : |E-K|<d := by
+    by_contra! h
+    have hh := mul_nonneg (sub_nonneg.mpr h) (show 0≤|E-K|+d by positivity)
+    nlinarith [sq_abs (E-K),mul_pos b.C_pos b.lam_pos]
+  have hx : 0<x := by change 0<(E-K+d)/2; linarith [neg_abs_le (E-K)]
+  have hxpoly : x^2+(K-E)*x-C*lam=0 := by change ((E-K+d)/2)^2+(K-E)*((E-K+d)/2)-C*lam=0; linear_combination hd2/4
+  have hEx : E=x+K-C*lam/x := by field_simp [ne_of_gt hx]; linear_combination -hxpoly
+  have hB : 0<K+lam*b.M := by
+    by_contra! h
+    have hh := mul_nonpos_of_nonneg_of_nonpos b.M_pos.le h
+    linarith [b.turning,b.C_pos]
+  have hf : (x-lam*b.M)*(x+K+lam*b.M)=E*x := by
+    have hC := b.turning
+    linear_combination hxpoly+lam*hC
+  have hxM : lam*b.M<x := by
+    by_contra! h
+    have hh := mul_nonpos_of_nonpos_of_nonneg (sub_nonpos.mpr h) (show 0≤x+K+lam*b.M by linarith)
+    linarith [mul_pos hE hx,hf]
+  exact ⟨hxM,hEx⟩
+
+theorem h42_spectral_roundtrip {C K lam : ℝ} (b : RadiationCycle C K lam) (x : ℝ) (hx : lam*b.M<x) :
+    let E := x+K-C*lam/x
+    0<E ∧ h42SpectralInverse C K lam E=x ∧
+      h1ScalarAngle b E b.L=2*h1TensorAngle b (x+K) b.L-Real.sqrt E*b.L-Real.pi := by
+  dsimp only
+  let E := x+K-C*lam/x
+  have hE : 0<E := (h1_positive_isogeny_parameters b x hx).2.1
+  obtain ⟨z,hz,hu⟩ := h1_positive_isogeny_inverse b E hE
+  have h1 := hu x ⟨hx,rfl⟩
+  have h2 := hu (h42SpectralInverse C K lam E) (h42_spectral_inverse_formula b E hE)
+  exact ⟨hE,h2.trans h1.symm,h1_isogeny_floquet_phase b x hx⟩
+
+/-- H42H: no external choice of a spectral parameter or a Cauchy basis. -/
+theorem h42_universal_hermite_conjugacy {C K lam : ℝ} (b : RadiationCycle C K lam)
+    (E s : ℝ) (hs : b.a s≠0) :
+    ∃ d : RadiationCycle C (-K) lam, ∃ a : ℂ, a ∉ (h24ScalarPeriods b d).lattice ∧
+      (h24ScalarPeriods b d).weierstrassP a=2*(K:ℂ)/3-(E:ℂ) ∧
+      (2*a ∈ (h24ScalarPeriods b d).lattice ↔ E=0) ∧
+      ∃ q₁ r₁ q₂ r₂ : ℝ → ℝ, CycleRegular b E q₁ r₁ ∧ CycleRegular b E q₂ r₂ ∧
+        h42U b q₁ s=1 ∧ h42W b E q₁ r₁ s=0 ∧ h42U b q₂ s=0 ∧ h42W b E q₂ r₂ s=1 ∧
+        let J := h24ScalarPeriods b d
+        let S := h41HermiteMatrix J a (s:ℂ)
+        let B := h41BlochMatrix J a (h41RealPeriod b d)
+        let T := h41CanonicalMatrix b E q₁ r₁ q₂ r₂ (s+b.L)
+        Matrix.det S≠0 ∧ T*S=S*B ∧ Matrix.det B=1 := by
+  obtain ⟨d⟩ := radiationCycle_exists C (-K) lam b.C_pos b.lam_pos
+  obtain ⟨a,ha,hE,hhalf⟩ := h41_all_real_energy_parameters b d E
+  obtain ⟨q₁,r₁,h₁,hu₁,hw₁,_,_⟩ := fg9_scalar_canonical_cauchy b E s 1 0 hs
+  obtain ⟨q₂,r₂,h₂,hu₂,hw₂,_,_⟩ := fg9_scalar_canonical_cauchy b E s 0 1 hs
+  have hc := h41_canonical_cauchy_conjugacy b d a ha hE q₁ r₁ q₂ r₂ h₁ h₂ s hs hu₁ hw₁ hu₂ hw₂
+  exact ⟨d,a,ha,hE,hhalf,q₁,r₁,q₂,r₂,h₁,h₂,hu₁,hw₁,hu₂,hw₂,hc.1,hc.2,h41_bloch_matrix_det _ a ha _⟩
+
+/-- The two actual scalar derivative frames agree by derivative uniqueness. -/
+theorem h42_amplitude_w {C K lam : ℝ} (b : RadiationCycle C K lam) (E : ℝ) (hE : 0<E)
+    (q r : ℝ → ℝ) (h : CycleRegular b E q r) (t : ℝ) (ht : b.a t≠0) :
+    h42W b E q r t=scalarW (b.a t) (b.v t) C lam (ampSq (b.a t) (b.v t) E) (q t) (h42P b E q r t) := by
+  have hD := ne_of_gt (ampSq_pos (b.a t) (b.v t) C K lam E b.C_pos hE (b.friedmann t))
+  have hj := allEnergy_to_amplitude_jet b.a b.v q r C K lam E t (ne_of_gt b.C_pos) hD (b.friedmann t) (b.da t) (b.dv t) (h.1 t) (h.2 t)
+  have h1 := allEnergy_regular_to_scalar b.a b.v q r C K lam E t (ne_of_gt b.C_pos) ht (b.friedmann t) (b.da t) (b.dv t) (h.1 t) (h.2 t)
+  have h2 := regular_to_scalar b.a b.v q (h42P b E q r) C K lam E t ht hD (b.friedmann t) (b.da t) (b.dv t) hj.1 hj.2
+  exact h1.1.unique h2.1
+
+set_option maxHeartbeats 4000000 in
+/-- H42I: the actual fundamental Cauchy matrix has the constructive trace,
+not merely a formal rotation assigned to it. -/
+theorem h42_positive_cauchy_trace {C K lam : ℝ} (b : RadiationCycle C K lam) (E s : ℝ) (hE : 0<E) (hs : b.a s≠0)
+    (q₁ r₁ q₂ r₂ : ℝ → ℝ) (h₁ : CycleRegular b E q₁ r₁) (h₂ : CycleRegular b E q₂ r₂)
+    (hu₁ : h42U b q₁ s=1) (hw₁ : h42W b E q₁ r₁ s=0)
+    (hu₂ : h42U b q₂ s=0) (hw₂ : h42W b E q₂ r₂ s=1) :
+    Matrix.trace (h41CanonicalMatrix b E q₁ r₁ q₂ r₂ (s+b.L))=(-2*(Real.cos (h1ScalarAngle b E b.L):ℂ)) := by
+  let A := b.a s
+  let v := b.v s
+  let D := ampSq A v E
+  let nu := Real.sqrt (phaseSq C K lam E)
+  let T := h1ScalarAngle b E b.L
+  have hD : D≠0 := ne_of_gt (ampSq_pos A v C K lam E b.C_pos hE (b.friedmann s))
+  have hnu : nu≠0 := ne_of_gt (Real.sqrt_pos.2 (phaseSq_pos C K lam E b.C_pos b.lam_pos hE))
+  have hsp : b.a (s+b.L)≠0 := by rw [b.anti]; exact neg_ne_zero.mpr hs
+  have hq₁ : q₁ s=A := by
+    have hh := (div_eq_iff hs).mp hu₁
+    simpa [A] using hh
+  have hq₂ : q₂ s=0 := by
+    have hh := (div_eq_iff hs).mp hu₂
+    simpa using hh
+  have hp₁ : h42P b E q₁ r₁ s=scalarP A v C lam D 1 0 := by
+    have h := (scalar_frame_inverse A v C lam D 0 0 (q₁ s) (h42P b E q₁ r₁ s) hs hD).2.2.2
+    change scalarP A v C lam D (h42U b q₁ s) (scalarW A v C lam D (q₁ s) (h42P b E q₁ r₁ s))=_ at h
+    rw [← h42_amplitude_w b E hE q₁ r₁ h₁ s hs,hu₁,hw₁] at h
+    exact h.symm
+  have hp₂ : h42P b E q₂ r₂ s=scalarP A v C lam D 0 1 := by
+    have h := (scalar_frame_inverse A v C lam D 0 0 (q₂ s) (h42P b E q₂ r₂ s) hs hD).2.2.2
+    change scalarP A v C lam D (h42U b q₂ s) (scalarW A v C lam D (q₂ s) (h42P b E q₂ r₂ s))=_ at h
+    rw [← h42_amplitude_w b E hE q₂ r₂ h₂ s hs,hu₂,hw₂] at h
+    exact h.symm
+  have h1 : h42U b q₁ (s+b.L)=(-q₁ s*Real.cos T-h42P b E q₁ r₁ s/nu*Real.sin T)/A :=
+    (fg9_positive_stability b E s hE hs q₁ r₁ h₁).1
+  have h2 : h42W b E q₂ r₂ (s+b.L)=scalarW A v C lam D
+    (-q₂ s*Real.cos T-h42P b E q₂ r₂ s/nu*Real.sin T)
+    (-h42P b E q₂ r₂ s*Real.cos T+nu*q₂ s*Real.sin T) :=
+    (h42_amplitude_w b E hE q₂ r₂ h₂ (s+b.L) hsp).trans (fg9_positive_stability b E s hE hs q₂ r₂ h₂).2.1
+  rw [hq₁,hp₁] at h1
+  rw [hq₂,hp₂] at h2
+  have htr : h42U b q₁ (s+b.L)+h42W b E q₂ r₂ (s+b.L) = -2*Real.cos T := by
+    rw [h1,h2]
+    unfold scalarP scalarW
+    field_simp [show A≠0 from hs,hD,hnu]
+    ring
+  simp only [Matrix.trace,Fin.sum_univ_two]
+  change ((h42U b q₁ (s+b.L):ℝ):ℂ)+((h42W b E q₂ r₂ (s+b.L):ℝ):ℂ) = -2*(Real.cos T:ℂ)
+  exact_mod_cast htr
+
+/-- Similarity invariants of actual two-dimensional matrices. Proved from
+entries, so no choice of inverse or eigenvectors is hidden in this step. -/
+theorem h42_similarity_invariants (T S B : Matrix (Fin 2) (Fin 2) ℂ)
+    (hn : Matrix.det S≠0) (h : T*S=S*B) : Matrix.trace T=Matrix.trace B ∧ Matrix.det T=Matrix.det B := by
+  constructor
+  · have e00 := congrArg (fun M : Matrix (Fin 2) (Fin 2) ℂ => M 0 0) h
+    have e01 := congrArg (fun M : Matrix (Fin 2) (Fin 2) ℂ => M 0 1) h
+    have e10 := congrArg (fun M : Matrix (Fin 2) (Fin 2) ℂ => M 1 0) h
+    have e11 := congrArg (fun M : Matrix (Fin 2) (Fin 2) ℂ => M 1 1) h
+    simp only [Matrix.mul_apply,Fin.sum_univ_two] at e00 e01 e10 e11
+    apply mul_right_cancel₀ hn
+    simp only [Matrix.trace,Fin.sum_univ_two,Matrix.det_fin_two]
+    linear_combination S 1 1*e00-S 1 0*e01-S 0 1*e10+S 0 0*e11
+  · have he := congrArg Matrix.det h
+    rw [Matrix.det_mul,Matrix.det_mul,mul_comm (Matrix.det S) (Matrix.det B)] at he
+    exact mul_right_cancel₀ hn he
+
+/-- Equality of the two unordered multiplier pairs follows from equality of
+sum and product, including repeated roots. -/
+theorem h42_unordered_roots (m n p q : ℂ) (hs : m+n=p+q) (hp : m*n=p*q) :
+    (m=p ∧ n=q) ∨ (m=q ∧ n=p) := by
+  have hz : (m-p)*(m-q)=0 := by linear_combination m*hs-hp
+  rcases mul_eq_zero.mp hz with h|h
+  · have h' := sub_eq_zero.mp h
+    exact Or.inl ⟨h',by rw [h'] at hs; exact add_left_cancel hs⟩
+  · have h' := sub_eq_zero.mp h
+    exact Or.inr ⟨h',by rw [h',add_comm p q] at hs; exact add_left_cancel hs⟩
+
+/-- The Hermite multiplier pair equals the explicit constructive rotation
+pair, without assuming that the two multipliers are distinct. -/
+theorem h42_positive_multiplier_pair {C K lam E : ℝ} (b : RadiationCycle C K lam)
+    (d : RadiationCycle C (-K) lam) (a : ℂ)
+    (ha : a ∉ (h24ScalarPeriods b d).lattice)
+    (hE : (h24ScalarPeriods b d).weierstrassP a=2*(K:ℂ)/3-(E:ℂ))
+    (hp : 0<E) (s : ℝ) (hs : b.a s≠0) :
+    let J := h24ScalarPeriods b d
+    let l := h41RealPeriod b d
+    let m := h37BlochMultiplier J a l
+    let n := h41SecondMultiplier J a l
+    let T := h1ScalarAngle b E b.L
+    let p : ℂ := -(Real.cos T:ℂ)+(Real.sin T:ℂ)*Complex.I
+    let q : ℂ := -(Real.cos T:ℂ)-(Real.sin T:ℂ)*Complex.I
+    (m=p ∧ n=q) ∨ (m=q ∧ n=p) := by
+  dsimp only
+  obtain ⟨q₁,r₁,h₁,hu₁,hw₁,_,_⟩ := fg9_scalar_canonical_cauchy b E s 1 0 hs
+  obtain ⟨q₂,r₂,h₂,hu₂,hw₂,_,_⟩ := fg9_scalar_canonical_cauchy b E s 0 1 hs
+  have hc := h41_canonical_cauchy_conjugacy b d a ha hE q₁ r₁ q₂ r₂ h₁ h₂ s hs hu₁ hw₁ hu₂ hw₂
+  have hi := h42_similarity_invariants _ _ _ hc.1 hc.2
+  have ht := h42_positive_cauchy_trace b E s hp hs q₁ r₁ q₂ r₂ h₁ h₂ hu₁ hw₁ hu₂ hw₂
+  have hs' := hi.1.symm.trans ht
+  simp only [Matrix.trace,Fin.sum_univ_two] at hs'
+  change h37BlochMultiplier (h24ScalarPeriods b d) a (h41RealPeriod b d)+h41SecondMultiplier (h24ScalarPeriods b d) a (h41RealPeriod b d) = _ at hs'
+  apply h42_unordered_roots
+  · rw [hs']; ring
+  · rw [h41_multiplier_determinant _ a ha _]
+    have htrig : (Real.sin (h1ScalarAngle b E b.L):ℂ)^2+(Real.cos (h1ScalarAngle b E b.L):ℂ)^2=1 := by exact_mod_cast Real.sin_sq_add_cos_sq (h1ScalarAngle b E b.L)
+    calc
+      (1:ℂ) = (Real.sin (h1ScalarAngle b E b.L):ℂ)^2+(Real.cos (h1ScalarAngle b E b.L):ℂ)^2 := htrig.symm
+      _ = _ := by linear_combination (Real.sin (h1ScalarAngle b E b.L):ℂ)^2*Complex.I_sq
+
+/-- The half-period matrix is exactly the cosmological zero-energy shear. -/
+theorem h42_zero_bloch_matrix {C K lam : ℝ} (b : RadiationCycle C K lam) (d : RadiationCycle C (-K) lam) :
+    h41BlochMatrix (h24ScalarPeriods b d) ((b.L/2:ℝ):ℂ) (h41RealPeriod b d) =
+      !![1, ((K*b.L+2*lam*squaredPrimitive b.a b.L:ℝ):ℂ); 0, 1] := by
+  obtain ⟨h1,h2,h3⟩ := h41_zero_energy_shear b d
+  ext i j
+  fin_cases i <;> fin_cases j
+  · exact h1
+  · exact h3
+  · rfl
+  · exact h2
+
+/-- The all-energy characteristic polynomial is independent of the chosen
+classical or canonical Cauchy basis. -/
+theorem h42_canonical_characteristic {C K lam E : ℝ} (b : RadiationCycle C K lam)
+    (d : RadiationCycle C (-K) lam) (a : ℂ)
+    (ha : a ∉ (h24ScalarPeriods b d).lattice)
+    (hE : (h24ScalarPeriods b d).weierstrassP a=2*(K:ℂ)/3-(E:ℂ))
+    (q₁ r₁ q₂ r₂ : ℝ → ℝ) (h₁ : CycleRegular b E q₁ r₁) (h₂ : CycleRegular b E q₂ r₂)
+    (s : ℝ) (hs : b.a s≠0)
+    (hu₁ : h42U b q₁ s=1) (hw₁ : h42W b E q₁ r₁ s=0)
+    (hu₂ : h42U b q₂ s=0) (hw₂ : h42W b E q₂ r₂ s=1) (z : ℂ) :
+    let J := h24ScalarPeriods b d
+    let l := h41RealPeriod b d
+    let T := h41CanonicalMatrix b E q₁ r₁ q₂ r₂ (s+b.L)
+    Matrix.det T=1 ∧
+      z^2-Matrix.trace T*z+Matrix.det T=(z-h37BlochMultiplier J a l)*(z-h41SecondMultiplier J a l) := by
+  dsimp only
+  have hc := h41_canonical_cauchy_conjugacy b d a ha hE q₁ r₁ q₂ r₂ h₁ h₂ s hs hu₁ hw₁ hu₂ hw₂
+  have hi := h42_similarity_invariants _ _ _ hc.1 hc.2
+  have hd := hi.2.trans (h41_bloch_matrix_det _ a ha _)
+  refine ⟨hd,?_⟩
+  rw [hi.1,hd]
+  simp only [Matrix.trace,Fin.sum_univ_two]
+  change z^2-(h37BlochMultiplier (h24ScalarPeriods b d) a (h41RealPeriod b d)+h41SecondMultiplier (h24ScalarPeriods b d) a (h41RealPeriod b d))*z+1 = _
+  linear_combination -(h41_multiplier_determinant (h24ScalarPeriods b d) a ha (h41RealPeriod b d))
+
+/-- The residue is zero exactly when the regular numerator vanishes. This
+makes the resonance statement a limit statement, not a naming convention. -/
+theorem h42_zero_residue_iff {C K lam : ℝ} (b : RadiationCycle C K lam) (E t : ℝ)
+    (ht : b.a t=0) (q r : ℝ → ℝ) (h : CycleRegular b E q r) :
+    Tendsto (fun x => (x-t)*h42U b q x) (𝓝[≠] t) (𝓝 (0:ℝ)) ↔ q t=0 := by
+  have hv := (fg9_crossing_simple b t ht).2
+  have hlim : Tendsto (fun x => (x-t)*h42U b q x) (𝓝[≠] t) (𝓝 (q t/b.v t)) :=
+    frobenius_residue_limit b.a q t (b.v t) (b.da t) ht hv (h.1 t).continuousAt
+  constructor
+  · intro hz
+    have he := tendsto_nhds_unique hlim hz
+    by_contra hq
+    exact (div_ne_zero hq hv) he
+  · intro hq
+    simpa [hq] using hlim
+
+/-- All-crossing residue-free nonzero trajectories exist exactly at integral
+phase multiples of pi. Both signs of the cycle index are included. -/
+theorem h42_resonance_residues {C K lam : ℝ} (b : RadiationCycle C K lam) (E : ℝ) (hE : 0<E) :
+    (∃ q r : ℝ → ℝ, CycleRegular b E q r ∧ r 0≠0 ∧
+      (∀ t, b.a t=0 → Tendsto (fun x => (x-t)*h42U b q x) (𝓝[≠] t) (𝓝 (0:ℝ)))) ↔
+      ∃ n : ℤ, (n:ℝ)*Real.pi=h1ScalarAngle b E b.L := by
+  rw [← Real.sin_eq_zero_iff,← h42_resonant_crossing_line b E hE]
+  constructor
+  · rintro ⟨q,r,h,hn,hres⟩
+    exact ⟨q,r,h,hn,fun t ht => (h42_zero_residue_iff b E t ht q r h).1 (hres t ht)⟩
+  · rintro ⟨q,r,h,hn,hzero⟩
+    exact ⟨q,r,h,hn,fun t ht => (h42_zero_residue_iff b E t ht q r h).2 (hzero t ht)⟩
+
+set_option maxHeartbeats 3000000 in
+/-- An actual canonical trajectory is the linear combination of normalized
+fundamental trajectories determined by its Cauchy data, at every regular
+phase, irrespective of the number of intervening crossings. -/
+theorem h42_real_cauchy_action {C K lam : ℝ} (b : RadiationCycle C K lam) (E s : ℝ) (hs : b.a s≠0)
+    (q r q₁ r₁ q₂ r₂ : ℝ → ℝ) (h : CycleRegular b E q r)
+    (h₁ : CycleRegular b E q₁ r₁) (h₂ : CycleRegular b E q₂ r₂)
+    (hu₁ : h42U b q₁ s=1) (hw₁ : h42W b E q₁ r₁ s=0)
+    (hu₂ : h42U b q₂ s=0) (hw₂ : h42W b E q₂ r₂ s=1) (t : ℝ) :
+    h42U b q t=h42U b q s*h42U b q₁ t+h42W b E q r s*h42U b q₂ t ∧
+    h42W b E q r t=h42U b q s*h42W b E q₁ r₁ t+h42W b E q r s*h42W b E q₂ r₂ t := by
+  let A := h42U b q s
+  let B := h42W b E q r s
+  let Q := fun t => A*q₁ t+B*q₂ t
+  let R := fun t => A*r₁ t+B*r₂ t
+  have hQR : CycleRegular b E Q R := h41_regular_linear b E A B q₁ r₁ q₂ r₂ h₁ h₂
+  have hU (x : ℝ) : h42U b Q x=A*h42U b q₁ x+B*h42U b q₂ x := by
+    unfold h42U Q
+    ring
+  have hW (x : ℝ) : h42W b E Q R x=A*h42W b E q₁ r₁ x+B*h42W b E q₂ r₂ x := by
+    unfold h42W allEnergyW Q R
+    ring
+  have hu : h42U b Q s=h42U b q s := by rw [hU,hu₁,hu₂,mul_one,mul_zero,add_zero]
+  have hw : h42W b E Q R s=h42W b E q r s := by rw [hW,hw₁,hw₂,mul_zero,mul_one,zero_add]
+  let f := allEnergyF (b.a s) (b.v s) C K E
+  have hi := allEnergy_frame_inverse (b.a s) (b.v s) f 0 0 (Q s) (R s) hs
+  have hj := allEnergy_frame_inverse (b.a s) (b.v s) f 0 0 (q s) (r s) hs
+  have hq0 : Q s=q s := by
+    calc
+      Q s=b.a s*h42U b Q s := hi.2.2.1.symm
+      _=b.a s*h42U b q s := by rw [hu]
+      _=q s := hj.2.2.1
+  have hr0 : R s=r s := by
+    calc
+      R s=allEnergyR (b.a s) (b.v s) f (h42U b Q s) (h42W b E Q R s) := hi.2.2.2.symm
+      _=allEnergyR (b.a s) (b.v s) f (h42U b q s) (h42W b E q r s) := by rw [hu,hw]
+      _=r s := hj.2.2.2
+  have hsame := fg9_regular_unique b E s t Q R q r hQR h hq0 hr0
+  have hu' : h42U b Q t=h42U b q t := by unfold h42U; rw [hsame.1]
+  have hw' : h42W b E Q R t=h42W b E q r t := by unfold h42W; rw [hsame.1,hsame.2]
+  exact ⟨hu'.symm.trans (hU t),hw'.symm.trans (hW t)⟩
+
+/-- A genuine real Bloch value also multiplies its derivative. -/
+theorem h42_bloch_derivative {C K lam : ℝ} (b : RadiationCycle C K lam) (E m : ℝ)
+    (q r : ℝ → ℝ) (h : CycleRegular b E q r)
+    (hp : ∀ t, h42U b q (t+b.L)=m*h42U b q t) (t : ℝ) (ht : b.a t≠0) :
+    h42W b E q r (t+b.L)=m*h42W b E q r t := by
+  have htp : b.a (t+b.L)≠0 := by rw [b.anti]; exact neg_ne_zero.mpr ht
+  have h1 : HasDerivAt (h42U b q) (h42W b E q r (t+b.L)) (t+b.L) :=
+    (allEnergy_regular_to_scalar b.a b.v q r C K lam E (t+b.L) (ne_of_gt b.C_pos) htp (b.friedmann _) (b.da _) (b.dv _) (h.1 _) (h.2 _)).1
+  have h2 : HasDerivAt (h42U b q) (h42W b E q r t) t :=
+    (allEnergy_regular_to_scalar b.a b.v q r C K lam E t (ne_of_gt b.C_pos) ht (b.friedmann t) (b.da t) (b.dv t) (h.1 t) (h.2 t)).1
+  have hd : HasDerivAt (fun x => h42U b q (x+b.L)) (h42W b E q r (t+b.L)) t := by
+    simpa [Function.comp_def] using h1.comp t ((hasDerivAt_id t).add_const b.L)
+  have he : (fun x => h42U b q (x+b.L))=(fun x => m*h42U b q x) := funext hp
+  rw [he] at hd
+  exact hd.unique (h2.const_mul m)
+
+/-- An actual two-dimensional eigenvector implies the characteristic
+polynomial identity even when the eigenvalue is repeated. -/
+theorem h42_real_eigenvalue_polynomial (A B C D m u w : ℝ)
+    (hu : A*u+B*w=m*u) (hw : C*u+D*w=m*w) (hn : u≠0 ∨ w≠0) :
+    m^2-(A+D)*m+(A*D-B*C)=0 := by
+  rcases hn with h|h
+  · have hz : u*(m^2-(A+D)*m+(A*D-B*C))=0 := by
+      linear_combination (D-m)*hu-B*hw
+    exact (mul_eq_zero.mp hz).resolve_left h
+  · have hz : w*(m^2-(A+D)*m+(A*D-B*C))=0 := by
+      linear_combination -C*hu+(A-m)*hw
+    exact (mul_eq_zero.mp hz).resolve_left h
+
+set_option maxHeartbeats 5000000 in
+/-- Explicit agreement of the negative-energy Hermite multipliers with the
+actual constructive Bloch exponents, including the identity exception. -/
+theorem h42_negative_multiplier_pair {C K lam : ℝ} (b : RadiationCycle C K lam)
+    (d : RadiationCycle C (-K) lam) (a : ℂ) (ha : a ∉ (h24ScalarPeriods b d).lattice)
+    (h S : ℝ) (hh : 0<h) (hS : 0<S) (hr : C=S*(lam*S-K-h^2))
+    (hE : (h24ScalarPeriods b d).weierstrassP a=2*(K:ℂ)/3-((-h^2:ℝ):ℂ)) :
+    let J := h24ScalarPeriods b d
+    let l := h41RealPeriod b d
+    let m := h37BlochMultiplier J a l
+    let n := h41SecondMultiplier J a l
+    let p : ℂ := (Real.exp (h*scalarPhasePrimitive b.a S b.L):ℝ)
+    let q : ℂ := (Real.exp (-h*scalarPhasePrimitive b.a S b.L):ℝ)
+    (m=p ∧ n=q) ∨ (m=q ∧ n=p) := by
+  dsimp only
+  let E := -h^2
+  let s := b.L/2
+  have hs : b.a s≠0 := ne_of_gt (b.positive s ⟨half_pos b.L_pos,by linarith [b.L_pos]⟩)
+  let y := scalarBlochQ b.a b.v h S
+  let w := scalarBlochR b.a b.v C K lam h S
+  have hy : CycleRegular b E y w :=
+    ⟨fun t => (scalarBloch_regular_jet b.a b.v C K lam h S t (ne_of_gt b.C_pos) hS hr (b.friedmann t) (cycle_continuous b) (b.da t) (b.dv t)).1,
+     fun t => (scalarBloch_regular_jet b.a b.v C K lam h S t (ne_of_gt b.C_pos) hS hr (b.friedmann t) (cycle_continuous b) (b.da t) (b.dv t)).2⟩
+  have hy0 : y s≠0 := by
+    unfold y scalarBlochQ
+    have hv : b.v s=0 := (h4_cycle_quarter_shift b).2.1
+    rw [hv,zero_add]
+    exact mul_ne_zero (ne_of_gt (Real.exp_pos _)) (mul_ne_zero (ne_of_gt hh) hs)
+  have hu0 : h42U b y s≠0 := div_ne_zero hy0 hs
+  let m := Real.exp (h*scalarPhasePrimitive b.a S b.L)
+  let n := Real.exp (-h*scalarPhasePrimitive b.a S b.L)
+  have hp (t : ℝ) : h42U b y (t+b.L)=m*h42U b y t := scalarBloch_period b.a b.v h S b.L t hS b.da b.anti
+  have hw := h42_bloch_derivative b E m y w hy hp s hs
+  obtain ⟨q₁,r₁,h₁,hu₁,hw₁,_,_⟩ := fg9_scalar_canonical_cauchy b E s 1 0 hs
+  obtain ⟨q₂,r₂,h₂,hu₂,hw₂,_,_⟩ := fg9_scalar_canonical_cauchy b E s 0 1 hs
+  have hact := h42_real_cauchy_action b E s hs y w q₁ r₁ q₂ r₂ hy h₁ h₂ hu₁ hw₁ hu₂ hw₂ (s+b.L)
+  let A := h42U b q₁ (s+b.L)
+  let B := h42U b q₂ (s+b.L)
+  let D := h42W b E q₂ r₂ (s+b.L)
+  let G := h42W b E q₁ r₁ (s+b.L)
+  have he1 : A*h42U b y s+B*h42W b E y w s=m*h42U b y s := by
+    dsimp [A,B]
+    linear_combination -hact.1+hp s
+  have he2 : G*h42U b y s+D*h42W b E y w s=m*h42W b E y w s := by
+    dsimp [G,D]
+    linear_combination -hact.2+hw
+  have hpoly := h42_real_eigenvalue_polynomial A B G D m (h42U b y s) (h42W b E y w s) he1 he2 (Or.inl hu0)
+  have hc := h42_canonical_characteristic b d a ha hE q₁ r₁ q₂ r₂ h₁ h₂ s hs hu₁ hw₁ hu₂ hw₂ (m:ℂ)
+  have hroot : ((m:ℂ)-h37BlochMultiplier (h24ScalarPeriods b d) a (h41RealPeriod b d))*
+      ((m:ℂ)-h41SecondMultiplier (h24ScalarPeriods b d) a (h41RealPeriod b d))=0 := by
+    rw [← hc.2]
+    simp only [Matrix.trace,Fin.sum_univ_two,Matrix.det_fin_two]
+    change (m:ℂ)^2-((A:ℂ)+(D:ℂ))*(m:ℂ)+((A:ℂ)*(D:ℂ)-(B:ℂ)*(G:ℂ))=0
+    exact_mod_cast hpoly
+  have hmn : (m:ℂ)*(n:ℂ)=1 := by
+    exact_mod_cast (show m*n=1 by
+      dsimp [m,n]
+      rw [← Real.exp_add,show h*scalarPhasePrimitive b.a S b.L+ -h*scalarPhasePrimitive b.a S b.L=0 by ring,Real.exp_zero])
+  have hm : (m:ℂ)≠0 := by exact_mod_cast (ne_of_gt (Real.exp_pos (h*scalarPhasePrimitive b.a S b.L)))
+  have hd := h41_multiplier_determinant (h24ScalarPeriods b d) a ha (h41RealPeriod b d)
+  rcases mul_eq_zero.mp hroot with h0|h0
+  · have he := (sub_eq_zero.mp h0).symm
+    rw [he] at hd
+    exact Or.inl ⟨he,mul_left_cancel₀ hm (hd.trans hmn.symm)⟩
+  · have he := (sub_eq_zero.mp h0).symm
+    rw [he] at hd
+    have hnm : (n:ℂ)*(m:ℂ)=1 := by rw [mul_comm]; exact hmn
+    exact Or.inr ⟨mul_right_cancel₀ hm (hd.trans hnm.symm),he⟩
+
+/-- H42J: a compact joint certificate with the exact energy domains of the
+paper, linking the classifications and the inverse phase transfer. -/
+theorem h42_global_classification_transfer {C K lam : ℝ} (b : RadiationCycle C K lam) :
+    (∀ E : ℝ, h42ScalarBounded b E ↔ 0<E ∨ (E=0 ∧ K*b.L+2*lam*squaredPrimitive b.a b.L=0) ∨ h42NegativeException b E) ∧
+    ((∃ E : ℝ, h42NegativeException b E) ↔ K*b.L+2*lam*squaredPrimitive b.a b.L<0) ∧
+    (∀ E F : ℝ, h42NegativeException b E → h42NegativeException b F → E=F) ∧
+    (∀ E : ℝ, 0<E → ((∃ q r : ℝ → ℝ, CycleRegular b E q r ∧ r 0≠0 ∧ (∀ t, b.a t=0 → q t=0)) ↔ Real.sin (h1ScalarAngle b E b.L)=0)) ∧
+    (∀ T : ℝ, K+lam*b.M<T → ∀ y w : ℝ → ℝ, IsTensorSolution b.a lam T y w → UniformlyBoundedReal y) ∧
+    (∀ T : ℝ, 0≤K → K≤T → ((∀ y w : ℝ → ℝ, IsTensorSolution b.a lam T y w → UniformlyBoundedReal y) ↔ K+lam*b.M<T)) ∧
+    (∀ E : ℝ, 0<E → lam*b.M<h42SpectralInverse C K lam E ∧ E=h42SpectralInverse C K lam E+K-C*lam/h42SpectralInverse C K lam E) ∧
+    (∀ x : ℝ, lam*b.M<x → let E := x+K-C*lam/x
+      0<E ∧ h42SpectralInverse C K lam E=x ∧ h1ScalarAngle b E b.L=2*h1TensorAngle b (x+K) b.L-Real.sqrt E*b.L-Real.pi) := by
+  exact ⟨h42_scalar_classification b,h42_negative_exception_exists b,h42_negative_exception_unique_energy b,
+    h42_resonant_crossing_line b,h31_cycle_tensor_above_bounded b,h42_tensor_classification b,
+    h42_spectral_inverse_formula b,h42_spectral_roundtrip b⟩
+
+
+/-! Final conjunction of the exact mathematical results, not a new physical claim.
+The archived header of the 405-report prefix is retained verbatim; the H31–H42
+sections extend that archived certificate. -/
+structure H42Certificate : Prop where
+  background : ∀ (C K lam : ℝ) (hC : 0<C) (hl : 0<lam),
+    Nonempty (RadiationCycle C K lam)
+  bardeenData : ∀ (a v Phi psi u w : ℝ) (ha : a≠0),
+    (a^2*Phi)/a^2=Phi ∧
+        (2*a*v*Phi+a^2*psi)/a^2-2*v*(a^2*Phi)/a^3=psi ∧
+        a^2*(u/a^2)=u ∧
+        2*a*v*(u/a^2)+a^2*(w/a^2-2*v*u/a^3)=w
+  bardeenWronskian : ∀ (a v P dP Q dQ : ℝ),
+    (a^2*P)*(2*a*v*Q+a^2*dQ)-(2*a*v*P+a^2*dP)*(a^2*Q)=a^4*(P*dQ-dP*Q)
+  bardeenEquivalence : ∀ (a v Phi psi : ℝ → ℝ) (C K lam E t j : ℝ)
+    (ha0 : a t≠0) (hF : (v t)^2=C-K*(a t)^2-lam*(a t)^4)
+    (ha : HasDerivAt a (v t) t) (hv : HasDerivAt v (-K*a t-2*lam*(a t)^3) t)
+    (hPhi : HasDerivAt Phi (psi t) t) (hj : HasDerivAt psi j t),
+    (j= -4*(v t/a t)*psi t-h42BardeenV (a t) (v t) K lam E*Phi t) ↔
+        (HasDerivAt (h42BardeenU a Phi) (h42BardeenW a v Phi psi t) t ∧
+         HasDerivAt (h42BardeenW a v Phi psi) (scalarV C lam E (a t)*h42BardeenU a Phi t) t)
+  bardeenReverse : ∀ (a v u w : ℝ → ℝ) (C K lam E t : ℝ)
+    (ha0 : a t≠0) (hF : (v t)^2=C-K*(a t)^2-lam*(a t)^4)
+    (ha : HasDerivAt a (v t) t) (hv : HasDerivAt v (-K*a t-2*lam*(a t)^3) t)
+    (hu : HasDerivAt u (w t) t)
+    (hw : HasDerivAt w (scalarV C lam E (a t)*u t) t),
+    HasDerivAt (h42InversePhi a u) (h42InversePsi a v u w t) t ∧
+        HasDerivAt (h42InversePsi a v u w)
+          (-4*(v t/a t)*h42InversePsi a v u w t-h42BardeenV (a t) (v t) K lam E*h42InversePhi a u t) t
+  localExtension : ∀ {C K lam : ℝ} (b : RadiationCycle C K lam) (E : ℝ)
+    (U : Set ℝ) (ho : IsOpen U) (hc : IsPreconnected U) (s : ℝ) (hs : s ∈ U)
+    (hreg : ∀ t ∈ U, b.a t≠0) (u w : ℝ → ℝ) (hsol : h42ScalarOn b E U u w),
+    ∃ q r : ℝ → ℝ, CycleRegular b E q r ∧
+          (∀ t ∈ U, h42U b q t=u t ∧ h42W b E q r t=w t) ∧
+          (∀ Q R : ℝ → ℝ, CycleRegular b E Q R → h42U b Q s=u s →
+            h42W b E Q R s=w s → ∀ t, Q t=q t ∧ R t=r t) ∧
+          (∀ t, b.a t=0 → ∃ A Q : ℂ → ℂ, AnalyticAt ℂ A 0 ∧ AnalyticAt ℂ Q 0 ∧
+            MeromorphicAt (fun z => Q z/A z) 0 ∧
+            (∀ᶠ (x : ℝ) in 𝓝 (0:ℝ), A (x:ℂ)=(b.a (x+t):ℂ) ∧ Q (x:ℂ)=(q (x+t):ℂ) ∧
+              Q (x:ℂ)/A (x:ℂ)=((q (x+t)/b.a (x+t):ℝ):ℂ)))
+  localRestriction : ∀ {C K lam : ℝ} (b : RadiationCycle C K lam) (E : ℝ)
+    (U : Set ℝ) (hreg : ∀ t ∈ U, b.a t≠0) (q r : ℝ → ℝ) (h : CycleRegular b E q r),
+    h42ScalarOn b E U (h42U b q) (h42W b E q r)
+  resonanceResidues : ∀ {C K lam : ℝ} (b : RadiationCycle C K lam) (E : ℝ) (hE : 0<E),
+    (∃ q r : ℝ → ℝ, CycleRegular b E q r ∧ r 0≠0 ∧
+          (∀ t, b.a t=0 → Tendsto (fun x => (x-t)*h42U b q x) (𝓝[≠] t) (𝓝 (0:ℝ)))) ↔
+          ∃ n : ℤ, (n:ℝ)*Real.pi=h1ScalarAngle b E b.L
+  resonanceAnalytic : ∀ {C K lam : ℝ} (b : RadiationCycle C K lam) (E : ℝ) (hE : 0<E)
+    (hs : Real.sin (h1ScalarAngle b E b.L)=0),
+    ∃ q r : ℝ → ℝ, CycleRegular b E q r ∧ r 0≠0 ∧
+          (∀ t, b.a t=0 → ∃ A Q G : ℂ → ℂ, AnalyticAt ℂ A 0 ∧ AnalyticAt ℂ Q 0 ∧ AnalyticAt ℂ G 0 ∧
+            G 0=(b.v t:ℂ)*(r t:ℂ)/3 ∧ (∀ᶠ z in 𝓝 (0:ℂ), Q z/A z=z^2*G z) ∧
+            (∀ᶠ (x : ℝ) in 𝓝 (0:ℝ), A (x:ℂ)=(b.a (x+t):ℂ) ∧ Q (x:ℂ)=(q (x+t):ℂ) ∧
+              Q (x:ℂ)/A (x:ℂ)=((q (x+t)/b.a (x+t):ℝ):ℂ)))
+  classificationAndTransfer : ∀ {C K lam : ℝ} (b : RadiationCycle C K lam),
+    (∀ E : ℝ, h42ScalarBounded b E ↔ 0<E ∨ (E=0 ∧ K*b.L+2*lam*squaredPrimitive b.a b.L=0) ∨ h42NegativeException b E) ∧
+        ((∃ E : ℝ, h42NegativeException b E) ↔ K*b.L+2*lam*squaredPrimitive b.a b.L<0) ∧
+        (∀ E F : ℝ, h42NegativeException b E → h42NegativeException b F → E=F) ∧
+        (∀ E : ℝ, 0<E → ((∃ q r : ℝ → ℝ, CycleRegular b E q r ∧ r 0≠0 ∧ (∀ t, b.a t=0 → q t=0)) ↔ Real.sin (h1ScalarAngle b E b.L)=0)) ∧
+        (∀ T : ℝ, K+lam*b.M<T → ∀ y w : ℝ → ℝ, IsTensorSolution b.a lam T y w → UniformlyBoundedReal y) ∧
+        (∀ T : ℝ, 0≤K → K≤T → ((∀ y w : ℝ → ℝ, IsTensorSolution b.a lam T y w → UniformlyBoundedReal y) ↔ K+lam*b.M<T)) ∧
+        (∀ E : ℝ, 0<E → lam*b.M<h42SpectralInverse C K lam E ∧ E=h42SpectralInverse C K lam E+K-C*lam/h42SpectralInverse C K lam E) ∧
+        (∀ x : ℝ, lam*b.M<x → let E := x+K-C*lam/x
+          0<E ∧ h42SpectralInverse C K lam E=x ∧ h1ScalarAngle b E b.L=2*h1TensorAngle b (x+K) b.L-Real.sqrt E*b.L-Real.pi)
+  classicalScalar : ∀ {C K lam : ℝ} (b : RadiationCycle C K lam)
+    (d : RadiationCycle C (-K) lam),
+    ∀ z : ℂ,
+        (h24ScalarPeriods b d).weierstrassP =ᶠ[𝓝[≠] z]
+          (fun w => (C:ℂ)/(h4A b d w)^2-(lam:ℂ)*(h4A b d w)^2-(K:ℂ)/3)
+  latticeInvariants : ∀ {C K lam : ℝ} (b : RadiationCycle C K lam)
+    (d : RadiationCycle C (-K) lam),
+    (h24Periods b d).g₂=((4*K^2/3+4*C*lam:ℝ):ℂ) ∧
+        (h24Periods b d).g₃=((8*K^3/27+4*C*lam*K/3:ℝ):ℂ) ∧
+        (h24ScalarPeriods b d).g₂=(g2 C K lam:ℂ) ∧
+        (h24ScalarPeriods b d).g₃=(g3 C K lam:ℂ)
+  affineIsogeny : ∀ (x y C K lam : ℂ) (hx : x ≠ 0)
+    (hy : y^2 = x*(x^2+K*x-C*lam)),
+    let X := x+K-C*lam/x
+        let Y := y*(1+C*lam/x^2)
+        Y^2 = X*(X^2-2*K*X+K^2+4*C*lam)
+  isogenyDifferential : ∀ (x y dx B : ℂ) (hy : y≠0)
+    (hY : y*(1-B/x^2)≠0),
+    ((1-B/x^2)*dx)/(y*(1-B/x^2))=dx/y
+  isogenyDeck : ∀ (x y K B : ℂ) (hx : x≠0) (hB : B≠0)
+    (hy : y^2=x*(x^2+K*x+B)),
+    let z := B/x
+        let w := -B*y/x^2
+        w^2=z*(z^2+K*z+B) ∧ z+K+B/z=x+K+B/x ∧
+          w*(1-B/z^2)=y*(1-B/x^2) ∧ B/z=x ∧ -B*w/z^2=y
+  scalarLax : ∀ {C K lam : ℝ} (b : RadiationCycle C K lam)
+    (f f1 f2 f3 f4 f5 : ℝ → ℝ)
+    (hf : ∀ t, b.a t≠0 → HasDerivAt f (f1 t) t) (hf1 : ∀ t, b.a t≠0 → HasDerivAt f1 (f2 t) t)
+    (hf2 : ∀ t, b.a t≠0 → HasDerivAt f2 (f3 t) t) (hf3 : ∀ t, b.a t≠0 → HasDerivAt f3 (f4 t) t)
+    (hf4 : ∀ t, b.a t≠0 → HasDerivAt f4 (f5 t) t),
+    let V := fun t => 2*C/(b.a t)^2-2*lam*(b.a t)^2
+        ∀ t, b.a t≠0 → h1Lax K V (h1Schrodinger V f) t=h1Schrodinger V (h1Lax K V f) t
+  tensorLax : ∀ {C K lam : ℝ} (b : RadiationCycle C K lam)
+    (f f1 f2 f3 f4 f5 : ℝ → ℝ)
+    (hf : ∀ t, HasDerivAt f (f1 t) t) (hf1 : ∀ t, HasDerivAt f1 (f2 t) t)
+    (hf2 : ∀ t, HasDerivAt f2 (f3 t) t) (hf3 : ∀ t, HasDerivAt f3 (f4 t) t)
+    (hf4 : ∀ t, HasDerivAt f4 (f5 t) t),
+    let V := fun t => -2*lam*(b.a t)^2
+        h1Lax K V (h1Schrodinger V f)=h1Schrodinger V (h1Lax K V f)
+  hermiteConjugacy : ∀ {C K lam : ℝ} (b : RadiationCycle C K lam)
+    (E s : ℝ) (hs : b.a s≠0),
+    ∃ d : RadiationCycle C (-K) lam, ∃ a : ℂ, a ∉ (h24ScalarPeriods b d).lattice ∧
+          (h24ScalarPeriods b d).weierstrassP a=2*(K:ℂ)/3-(E:ℂ) ∧
+          (2*a ∈ (h24ScalarPeriods b d).lattice ↔ E=0) ∧
+          ∃ q₁ r₁ q₂ r₂ : ℝ → ℝ, CycleRegular b E q₁ r₁ ∧ CycleRegular b E q₂ r₂ ∧
+            h42U b q₁ s=1 ∧ h42W b E q₁ r₁ s=0 ∧ h42U b q₂ s=0 ∧ h42W b E q₂ r₂ s=1 ∧
+            let J := h24ScalarPeriods b d
+            let S := h41HermiteMatrix J a (s:ℂ)
+            let B := h41BlochMatrix J a (h41RealPeriod b d)
+            let T := h41CanonicalMatrix b E q₁ r₁ q₂ r₂ (s+b.L)
+            Matrix.det S≠0 ∧ T*S=S*B ∧ Matrix.det B=1
+  hermiteGlobalAction : ∀ {C K lam E : ℝ} (b : RadiationCycle C K lam)
+    (d : RadiationCycle C (-K) lam) (a : ℂ)
+    (ha : a ∉ (h24ScalarPeriods b d).lattice)
+    (hE : (h24ScalarPeriods b d).weierstrassP a=2*(K:ℂ)/3-(E:ℂ))
+    (q₁ r₁ q₂ r₂ : ℝ → ℝ) (h₁ : CycleRegular b E q₁ r₁) (h₂ : CycleRegular b E q₂ r₂)
+    (s : ℝ) (hs : b.a s≠0),
+    let J := h24ScalarPeriods b d
+        let F := h37Hermite J a
+        let G := h41Companion J a
+        let l := h41RealPeriod b d
+        let m := h37BlochMultiplier J a l
+        let n := h41SecondMultiplier J a l
+        let k := h41Shear J a l
+        ∃ A B : ℂ, (∀ t, b.a t≠0 →
+          h41Value b q₁ q₂ t=A*F (t:ℂ)+B*G (t:ℂ) ∧
+          h41Jet b E q₁ r₁ q₂ r₂ t=A*deriv F (t:ℂ)+B*deriv G (t:ℂ) ∧
+          h41Value b q₁ q₂ (t+b.L)=(A*m+B*k)*F (t:ℂ)+(B*n)*G (t:ℂ) ∧
+          h41Jet b E q₁ r₁ q₂ r₂ (t+b.L)=(A*m+B*k)*deriv F (t:ℂ)+(B*n)*deriv G (t:ℂ)) ∧
+          (∀ t, b.a t=0 → ∃ H : ℂ → ℂ, MeromorphicAt H 0 ∧
+            (∀ᶠ x in 𝓝 t, H ((x-t:ℝ):ℂ)=h41Value b q₁ q₂ x) ∧
+            (fun z : ℂ => A*F (z+(t:ℂ))+B*G (z+(t:ℂ))) =ᶠ[𝓝[≠] (0:ℂ)] H)
+  positiveMultipliers : ∀ {C K lam E : ℝ} (b : RadiationCycle C K lam)
+    (d : RadiationCycle C (-K) lam) (a : ℂ)
+    (ha : a ∉ (h24ScalarPeriods b d).lattice)
+    (hE : (h24ScalarPeriods b d).weierstrassP a=2*(K:ℂ)/3-(E:ℂ))
+    (hp : 0<E) (s : ℝ) (hs : b.a s≠0),
+    let J := h24ScalarPeriods b d
+        let l := h41RealPeriod b d
+        let m := h37BlochMultiplier J a l
+        let n := h41SecondMultiplier J a l
+        let T := h1ScalarAngle b E b.L
+        let p : ℂ := -(Real.cos T:ℂ)+(Real.sin T:ℂ)*Complex.I
+        let q : ℂ := -(Real.cos T:ℂ)-(Real.sin T:ℂ)*Complex.I
+        (m=p ∧ n=q) ∨ (m=q ∧ n=p)
+  negativeMultipliers : ∀ {C K lam : ℝ} (b : RadiationCycle C K lam)
+    (d : RadiationCycle C (-K) lam) (a : ℂ) (ha : a ∉ (h24ScalarPeriods b d).lattice)
+    (h S : ℝ) (hh : 0<h) (hS : 0<S) (hr : C=S*(lam*S-K-h^2))
+    (hE : (h24ScalarPeriods b d).weierstrassP a=2*(K:ℂ)/3-((-h^2:ℝ):ℂ)),
+    let J := h24ScalarPeriods b d
+        let l := h41RealPeriod b d
+        let m := h37BlochMultiplier J a l
+        let n := h41SecondMultiplier J a l
+        let p : ℂ := (Real.exp (h*scalarPhasePrimitive b.a S b.L):ℝ)
+        let q : ℂ := (Real.exp (-h*scalarPhasePrimitive b.a S b.L):ℝ)
+        (m=p ∧ n=q) ∨ (m=q ∧ n=p)
+  zeroMatrix : ∀ {C K lam : ℝ} (b : RadiationCycle C K lam) (d : RadiationCycle C (-K) lam),
+    h41BlochMatrix (h24ScalarPeriods b d) ((b.L/2:ℝ):ℂ) (h41RealPeriod b d) =
+          !![1, ((K*b.L+2*lam*squaredPrimitive b.a b.L:ℝ):ℂ); 0, 1]
+  characteristicPolynomial : ∀ {C K lam E : ℝ} (b : RadiationCycle C K lam)
+    (d : RadiationCycle C (-K) lam) (a : ℂ)
+    (ha : a ∉ (h24ScalarPeriods b d).lattice)
+    (hE : (h24ScalarPeriods b d).weierstrassP a=2*(K:ℂ)/3-(E:ℂ))
+    (q₁ r₁ q₂ r₂ : ℝ → ℝ) (h₁ : CycleRegular b E q₁ r₁) (h₂ : CycleRegular b E q₂ r₂)
+    (s : ℝ) (hs : b.a s≠0)
+    (hu₁ : h42U b q₁ s=1) (hw₁ : h42W b E q₁ r₁ s=0)
+    (hu₂ : h42U b q₂ s=0) (hw₂ : h42W b E q₂ r₂ s=1) (z : ℂ),
+    let J := h24ScalarPeriods b d
+        let l := h41RealPeriod b d
+        let T := h41CanonicalMatrix b E q₁ r₁ q₂ r₂ (s+b.L)
+        Matrix.det T=1 ∧
+          z^2-Matrix.trace T*z+Matrix.det T=(z-h37BlochMultiplier J a l)*(z-h41SecondMultiplier J a l)
+
+/-- Every field is filled by an actual previously established theorem. -/
+theorem h42_full_certificate : H42Certificate := by
+  exact ⟨@radiationCycle_exists,
+    @h42_bardeen_data_inverse,
+    @h42_bardeen_wronskian,
+    @h42_bardeen_equivalence,
+    @h42_bardeen_reverse,
+    @h42_local_extension,
+    @h42_local_restriction,
+    @h42_resonance_residues,
+    @h42_resonant_analytic_germs,
+    @h42_global_classification_transfer,
+    @h24_scalar_weierstrass_global,
+    @h24_actual_lattice_invariants,
+    @fg6_isogeny_affine,
+    @h1_isogeny_invariant_differential,
+    @h1_isogeny_deck,
+    @h1_scalar_lax_commutation,
+    @h1_tensor_lax_commutation,
+    @h42_universal_hermite_conjugacy,
+    @h41_canonical_hermite_monodromy,
+    @h42_positive_multiplier_pair,
+    @h42_negative_multiplier_pair,
+    @h42_zero_bloch_matrix,
+    @h42_canonical_characteristic⟩
+
+end LemScalar
+
+#print axioms LemScalar.h42_bardeen_data_inverse
+#print axioms LemScalar.h42_bardeen_wronskian
+#print axioms LemScalar.h42_bardeen_reverse
+#print axioms LemScalar.h42_bardeen_residual_identity
+#print axioms LemScalar.h42_bardeen_equivalence
+#print axioms LemScalar.h42_local_extension
+#print axioms LemScalar.h42_local_restriction
+#print axioms LemScalar.h42_regular_rotation
+#print axioms LemScalar.h42_resonant_crossing_line
+#print axioms LemScalar.h42_crossing_nontrivial
+#print axioms LemScalar.h42_resonant_analytic_germs
+#print axioms LemScalar.h42_positive_bounded
+#print axioms LemScalar.h42_periodic_bounded
+#print axioms LemScalar.h42_negative_exception_bounded
+#print axioms LemScalar.h42_zero_drift_bounded
+#print axioms LemScalar.h42_negative_nonexception_unbounded
+#print axioms LemScalar.h42_zero_nonzero_drift_unbounded
+#print axioms LemScalar.h42_scalar_classification
+#print axioms LemScalar.h42_negative_exception_unique_energy
+#print axioms LemScalar.h42_negative_exception_exists
+#print axioms LemScalar.h42_tensor_classification
+#print axioms LemScalar.h42_spectral_inverse_formula
+#print axioms LemScalar.h42_spectral_roundtrip
+#print axioms LemScalar.h42_universal_hermite_conjugacy
+#print axioms LemScalar.h42_amplitude_w
+#print axioms LemScalar.h42_positive_cauchy_trace
+#print axioms LemScalar.h42_similarity_invariants
+#print axioms LemScalar.h42_unordered_roots
+#print axioms LemScalar.h42_positive_multiplier_pair
+#print axioms LemScalar.h42_zero_bloch_matrix
+#print axioms LemScalar.h42_canonical_characteristic
+#print axioms LemScalar.h42_zero_residue_iff
+#print axioms LemScalar.h42_resonance_residues
+#print axioms LemScalar.h42_real_cauchy_action
+#print axioms LemScalar.h42_bloch_derivative
+#print axioms LemScalar.h42_real_eigenvalue_polynomial
+#print axioms LemScalar.h42_negative_multiplier_pair
+#print axioms LemScalar.h42_global_classification_transfer
+#print axioms LemScalar.h42_full_certificate
