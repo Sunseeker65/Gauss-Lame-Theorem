@@ -9133,7 +9133,6 @@ theorem h36_sigma_quasi_global (J : PeriodPair) (l : J.lattice) (z : ℂ) :
     change h36Multiplier J l = h25Sigma J (z+(l:ℂ))/h25Sigma J z *
       Complex.exp (-h36Eta J l*z) at h
     have hh := congrArg (fun u : ℂ => u*Complex.exp (h36Eta J l*z)*h25Sigma J z) h
-    try dsimp only at hh
     rw [mul_assoc (h25Sigma J (z+(l:ℂ))/h25Sigma J z), ← Complex.exp_add] at hh
     have he : -h36Eta J l*z+h36Eta J l*z=0 := by ring
     rw [he,Complex.exp_zero,mul_one,div_mul_cancel₀ _ (h32_sigma_nonzero_off_lattice J z hz)] at hh
@@ -9187,7 +9186,6 @@ theorem h36_sigma_quasi_half (J : PeriodPair) (l : J.lattice) (h : (l:ℂ)/2 ∉
     linear_combination he
   have hc' : h36Multiplier J l = -Complex.exp (h36Eta J l*u) := by
     have hh := congrArg (fun x : ℂ => x*Complex.exp (h36Eta J l*u)) hc
-    try dsimp only at hh
     rw [mul_assoc,← Complex.exp_add,show h36Eta J l*(-u)+h36Eta J l*u=0 by ring,Complex.exp_zero,mul_one] at hh
     simpa using hh
   rw [h36_sigma_quasi_global J l z,hc']
@@ -10087,3 +10085,1253 @@ end LemScalar
 #print axioms LemScalar.h38_hermite_cosmological_period
 #print axioms LemScalar.h38_hermite_cauchy_basis
 #print axioms LemScalar.h38_classical_cauchy_trace
+
+namespace LemScalar
+open Complex Filter Topology
+
+/-! H40. The global second Hermite branch at a half period.
+The numerator is entire; the formula has no artificial singularity at a
+zero of the first branch. The only denominators depending on z are sigma z.
+All statements involving differentiation are restricted to the pole complement. -/
+
+/-- Differentiating evenness and periodicity at a half period. -/
+theorem h40_wp_half_deriv_zero (J : PeriodPair) (a : ℂ)
+    (ha : a ∉ J.lattice) (h2 : 2*a ∈ J.lattice) :
+    deriv J.weierstrassP a = 0 := by
+  let l : J.lattice := ⟨2*a,h2⟩
+  have hd := (J.analyticOnNhd_weierstrassP a ha).differentiableAt.hasDerivAt
+  have hp : HasDerivAt J.weierstrassP (deriv J.weierstrassP a) ((fun z : ℂ => -z+2*a) a) := by
+    change HasDerivAt J.weierstrassP (deriv J.weierstrassP a) (-a+2*a)
+    rw [show -a+2*a=a by ring]
+    exact hd
+  have hh := HasDerivAt.comp (h := fun z : ℂ => -z+2*a) (h₂ := J.weierstrassP) a hp (((hasDerivAt_id a).neg).add_const (2*a))
+  have he : (fun z : ℂ => J.weierstrassP (-z+2*a)) = J.weierstrassP := by
+    funext z
+    exact (J.periodic_weierstrassP l (-z)).trans (J.weierstrassP_neg z)
+  change HasDerivAt (fun z : ℂ => J.weierstrassP (-z+2*a)) _ a at hh
+  rw [he] at hh
+  have h := hh.unique hd
+  linear_combination -(1/2:ℂ)*h
+
+/-- Differentiate the squared addition identity in the spectral parameter,
+not the time variable. This is the identity needed for the second solution. -/
+theorem h40_addition_parameter_deriv (J : PeriodPair) (a z : ℂ)
+    (ha : a ∉ J.lattice) (hz : z ∉ J.lattice) (hza : z+a ∉ J.lattice) :
+    2*h36AddKernel J a z*(J.weierstrassP a-J.weierstrassP (z+a)) =
+      deriv J.weierstrassP a+deriv J.weierstrassP (z+a) := by
+  have haz : a+z ∉ J.lattice := by simpa [add_comm] using hza
+  have hK := (h37_add_kernel_deriv J z a ha haz).pow 2
+  have hP := (J.analyticOnNhd_weierstrassP a ha).differentiableAt.hasDerivAt
+  have hQ := ((J.analyticOnNhd_weierstrassP (a+z) haz).differentiableAt.hasDerivAt).comp a
+    ((hasDerivAt_id a).add_const z)
+  have hD := (hP.add hQ).add_const (J.weierstrassP z)
+  have he : (fun w : ℂ => (h36AddKernel J z w)^2) =ᶠ[𝓝 a]
+      (fun w => J.weierstrassP w+J.weierstrassP (w+z)+J.weierstrassP z) := by
+    have h1 := J.isClosed_lattice.isOpen_compl.mem_nhds ha
+    have h3 : ∀ᶠ w in 𝓝 a, w+z ∉ J.lattice :=
+      (continuous_id.add continuous_const).continuousAt.tendsto.eventually
+        (J.isClosed_lattice.isOpen_compl.mem_nhds haz)
+    filter_upwards [h1,h3] with w hw hwz
+    exact h36_zeta_addition_square J z w hz hw hwz
+  change HasDerivAt (fun w : ℂ => (h36AddKernel J z w)^2) _ a at hK
+  change HasDerivAt (fun w : ℂ => J.weierstrassP w+J.weierstrassP (w+z)+J.weierstrassP z) _ a at hD
+  have h := (hK.congr_of_eventuallyEq he.symm).unique hD
+  have hk : h36AddKernel J z a=h36AddKernel J a z := by
+    unfold h36AddKernel
+    rw [add_comm a z]
+    ring
+  rw [hk,add_comm a z] at h
+  simp only [Nat.reduceSub,pow_one,mul_one] at h
+  try push_cast at h
+  linear_combination h
+
+noncomputable def h40HermiteNumerator (J : PeriodPair) (a z : ℂ) : ℂ :=
+  h25Sigma J (z+a)/h25Sigma J a*Complex.exp (-z*h25Zeta J a)
+
+noncomputable def h40SecondNumerator (J : PeriodPair) (a z : ℂ) : ℂ :=
+  (deriv (h25Sigma J) (z+a)+h25Sigma J (z+a)*(z*J.weierstrassP a-h25Zeta J a)) /
+    h25Sigma J a*Complex.exp (-z*h25Zeta J a)
+
+noncomputable def h40HermiteSecond (J : PeriodPair) (a z : ℂ) : ℂ :=
+  h40SecondNumerator J a z/h25Sigma J z
+
+theorem h40_hermite_quotient (J : PeriodPair) (a z : ℂ) :
+    h37Hermite J a z=h40HermiteNumerator J a z/h25Sigma J z := by
+  unfold h37Hermite h40HermiteNumerator
+  simp only [div_eq_mul_inv,mul_inv_rev]
+  ring
+
+theorem h40_hermite_numerator_analytic (J : PeriodPair) (a z : ℂ) :
+    AnalyticAt ℂ (h40HermiteNumerator J a) z := by
+  have hs := h26_sigma_entire J
+  have hn : AnalyticAt ℂ (fun w : ℂ => h25Sigma J (w+a)) z :=
+    AnalyticAt.comp (f := fun w : ℂ => w+a) (g := h25Sigma J)
+      (hs.analyticAt (z+a)) (analyticAt_id.add analyticAt_const)
+  have he : AnalyticAt ℂ (fun w : ℂ => Complex.exp (-w*h25Zeta J a)) z :=
+    AnalyticAt.comp (f := fun w : ℂ => -w*h25Zeta J a) (g := Complex.exp)
+      (Complex.differentiable_exp.analyticAt _) (analyticAt_id.neg.mul analyticAt_const)
+  have hc : AnalyticAt ℂ (fun _ : ℂ => (h25Sigma J a)⁻¹) z := analyticAt_const
+  exact ((hn.mul hc).mul he).congr (Filter.Eventually.of_forall (fun w => by simp [h40HermiteNumerator,div_eq_mul_inv]))
+
+theorem h40_second_numerator_analytic (J : PeriodPair) (a z : ℂ) :
+    AnalyticAt ℂ (h40SecondNumerator J a) z := by
+  have hs := h26_sigma_entire J
+  have hshift : AnalyticAt ℂ (fun w : ℂ => w+a) z := analyticAt_id.add analyticAt_const
+  have hn : AnalyticAt ℂ (fun w : ℂ => h25Sigma J (w+a)) z :=
+    AnalyticAt.comp (f := fun w : ℂ => w+a) (g := h25Sigma J) (hs.analyticAt (z+a)) hshift
+  have hd : AnalyticAt ℂ (fun w : ℂ => deriv (h25Sigma J) (w+a)) z :=
+    AnalyticAt.comp (f := fun w : ℂ => w+a) (g := deriv (h25Sigma J))
+      ((hs.analyticAt (z+a)).deriv) hshift
+  have he : AnalyticAt ℂ (fun w : ℂ => Complex.exp (-w*h25Zeta J a)) z :=
+    AnalyticAt.comp (f := fun w : ℂ => -w*h25Zeta J a) (g := Complex.exp)
+      (Complex.differentiable_exp.analyticAt _) (analyticAt_id.neg.mul analyticAt_const)
+  have hlin : AnalyticAt ℂ (fun w : ℂ => w*J.weierstrassP a-h25Zeta J a) z :=
+    (analyticAt_id.mul analyticAt_const).sub analyticAt_const
+  have hc : AnalyticAt ℂ (fun _ : ℂ => (h25Sigma J a)⁻¹) z := analyticAt_const
+  have h := ((hd.add (hn.mul hlin)).mul hc).mul he
+  exact h.congr (Filter.Eventually.of_forall (fun w => by simp [h40SecondNumerator,div_eq_mul_inv]))
+
+theorem h40_second_analytic (J : PeriodPair) (a z : ℂ) (hz : z ∉ J.lattice) :
+    AnalyticAt ℂ (h40HermiteSecond J a) z :=
+  (h40_second_numerator_analytic J a z).div ((h26_sigma_entire J).analyticAt z)
+    (h32_sigma_nonzero_off_lattice J z hz)
+
+/-- The product expression is used only where the zeta argument is regular;
+the entire numerator above supplies the actual values at its zeros. -/
+theorem h40_second_factor (J : PeriodPair) (a z : ℂ)
+    (ha : a ∉ J.lattice) (hz : z ∉ J.lattice) (hza : z+a ∉ J.lattice) :
+    h40HermiteSecond J a z = h37Hermite J a z*
+      (h25Zeta J (z+a)-h25Zeta J a+z*J.weierstrassP a) := by
+  unfold h40HermiteSecond h40SecondNumerator h37Hermite
+  rw [(h33_sigma_deriv J (z+a) hza).deriv]
+  field_simp [h32_sigma_nonzero_off_lattice J a ha,h32_sigma_nonzero_off_lattice J z hz]
+  ring
+
+set_option maxHeartbeats 3000000 in
+/-- The parameter derivative solves the homogeneous equation precisely when
+wp' at the parameter vanishes. The half-period condition proves this. -/
+theorem h40_second_ode_regular (J : PeriodPair) (a z : ℂ)
+    (ha : a ∉ J.lattice) (h2 : 2*a ∈ J.lattice)
+    (hz : z ∉ J.lattice) (hza : z+a ∉ J.lattice) :
+    HasDerivAt (deriv (h40HermiteSecond J a))
+      ((2*J.weierstrassP z+J.weierstrassP a)*h40HermiteSecond J a z) z := by
+  let F := h37Hermite J a
+  let G := h40HermiteSecond J a
+  let H := fun w : ℂ => h25Zeta J (w+a)-h25Zeta J a+w*J.weierstrassP a
+  let B := fun w : ℂ => J.weierstrassP a-J.weierstrassP (w+a)
+  have hH (w : ℂ) (hwa : w+a ∉ J.lattice) : HasDerivAt H (B w) w := by
+    have h := (((h26_zeta_deriv J (w+a) hwa).comp w ((hasDerivAt_id w).add_const a)).sub_const (h25Zeta J a)).add
+      ((hasDerivAt_id w).mul_const (J.weierstrassP a))
+    change HasDerivAt H _ w at h
+    exact h.congr_deriv (by simp only [B,mul_one,one_mul]; ring)
+  have hB : HasDerivAt B (-deriv J.weierstrassP (z+a)) z := by
+    have h := (hasDerivAt_const z (J.weierstrassP a)).sub
+      (((J.analyticOnNhd_weierstrassP (z+a) hza).differentiableAt.hasDerivAt).comp z ((hasDerivAt_id z).add_const a))
+    change HasDerivAt B _ z at h
+    simpa using h
+  let U : Set ℂ := {w | w ∉ J.lattice ∧ w+a ∉ J.lattice}
+  have hshift : Continuous (fun w : ℂ => w+a) := by fun_prop
+  have hUo : IsOpen U := J.isClosed_lattice.isOpen_compl.inter
+    (hshift.isOpen_preimage _ J.isClosed_lattice.isOpen_compl)
+  have hzU : z ∈ U := ⟨hz,hza⟩
+  have hfirst (w : ℂ) (hw : w ∈ U) : HasDerivAt G (deriv F w*H w+F w*B w) w := by
+    have he : G =ᶠ[𝓝 w] (fun x => F x*H x) := by
+      filter_upwards [hUo.mem_nhds hw] with x hx
+      exact h40_second_factor J a x ha hx.1 hx.2
+    exact (((h37_hermite_analytic J a w ha hw.1).differentiableAt.hasDerivAt).mul (hH w hw.2)).congr_of_eventuallyEq he
+  have he : deriv G =ᶠ[𝓝 z] (fun w => deriv F w*H w+F w*B w) := by
+    filter_upwards [hUo.mem_nhds hzU] with w hw
+    exact (hfirst w hw).deriv
+  have hF := h37_hermite_deriv_regular J a z ha hz hza
+  have hF2 := h37_hermite_ode J a z ha hz
+  have h := ((hF2.mul (hH z hza)).add (((h37_hermite_analytic J a z ha hz).differentiableAt.hasDerivAt).mul hB)).congr_of_eventuallyEq he
+  apply h.congr_deriv
+  change ((2*J.weierstrassP z+J.weierstrassP a)*F z)*H z+deriv F z*B z+
+    (deriv F z*B z+F z*(-deriv J.weierstrassP (z+a))) = _
+  rw [hF.deriv, h40_second_factor J a z ha hz hza]
+  have hp := h40_addition_parameter_deriv J a z ha hz hza
+  rw [h40_wp_half_deriv_zero J a ha h2,zero_add] at hp
+  change 2*h36AddKernel J a z*B z=deriv J.weierstrassP (z+a) at hp
+  change _ = (2*J.weierstrassP z+J.weierstrassP a)*(F z*H z)
+  linear_combination F z*hp
+
+/-- Global equation on the full pole complement, including the first solution's zeros. -/
+theorem h40_second_ode (J : PeriodPair) (a z : ℂ)
+    (ha : a ∉ J.lattice) (h2 : 2*a ∈ J.lattice) (hz : z ∉ J.lattice) :
+    HasDerivAt (deriv (h40HermiteSecond J a))
+      ((2*J.weierstrassP z+J.weierstrassP a)*h40HermiteSecond J a z) z := by
+  let U : Set ℂ := (↑J.lattice : Set ℂ)ᶜ
+  let G := h40HermiteSecond J a
+  let V := fun w : ℂ => 2*J.weierstrassP w+J.weierstrassP a
+  have hG : AnalyticOnNhd ℂ G U := fun w hw => h40_second_analytic J a w hw
+  have hV : AnalyticOnNhd ℂ V U := fun w hw =>
+    (analyticAt_const.mul (J.analyticOnNhd_weierstrassP w hw)).add analyticAt_const
+  obtain ⟨s,hs,hsa⟩ := h37_regular_pair_exists J a ha
+  have he : deriv (deriv G) =ᶠ[𝓝 s] (fun w => V w*G w) := by
+    have h1 := J.isClosed_lattice.isOpen_compl.mem_nhds hs
+    have h3 : ∀ᶠ w in 𝓝 s, w+a ∉ J.lattice :=
+      (continuous_id.add continuous_const).continuousAt.tendsto.eventually (J.isClosed_lattice.isOpen_compl.mem_nhds hsa)
+    filter_upwards [h1,h3] with w hw hwa
+    exact (h40_second_ode_regular J a w ha h2 hw hwa).deriv
+  have hEq := hG.deriv.deriv.eqOn_of_preconnected_of_eventuallyEq (hV.mul hG) (h36_regular_connected J).isPreconnected hs he
+  exact (hG.deriv z hz).differentiableAt.hasDerivAt.congr_deriv (hEq hz)
+
+/-- This is a genuine global Wronskian, not just a local reduction of order. -/
+theorem h40_second_wronskian_constant (J : PeriodPair) (a s t : ℂ)
+    (ha : a ∉ J.lattice) (h2 : 2*a ∈ J.lattice) (hs : s ∉ J.lattice) (ht : t ∉ J.lattice) :
+    h37Hermite J a s*deriv (h40HermiteSecond J a) s-deriv (h37Hermite J a) s*h40HermiteSecond J a s =
+    h37Hermite J a t*deriv (h40HermiteSecond J a) t-deriv (h37Hermite J a) t*h40HermiteSecond J a t := by
+  let F := h37Hermite J a
+  let G := h40HermiteSecond J a
+  have h (z : ℂ) (hz : z ∉ J.lattice) : HasDerivAt (fun w => F w*deriv G w-deriv F w*G w) 0 z := by
+    have hF := (h37_hermite_analytic J a z ha hz).differentiableAt.hasDerivAt
+    have hG := (h40_second_analytic J a z hz).differentiableAt.hasDerivAt
+    exact ((hF.mul (h40_second_ode J a z ha h2 hz)).sub ((h37_hermite_ode J a z ha hz).mul hG)).congr_deriv (by ring)
+  exact J.isClosed_lattice.isOpen_compl.is_const_of_deriv_eq_zero (h36_regular_connected J).isPreconnected
+    (fun z hz => (h z hz).differentiableAt.differentiableWithinAt) (fun z hz => (h z hz).deriv) hs ht
+
+theorem h40_second_independent (J : PeriodPair) (a z : ℂ)
+    (ha : a ∉ J.lattice) (h2 : 2*a ∈ J.lattice) (hz : z ∉ J.lattice) :
+    h37Hermite J a z*deriv (h40HermiteSecond J a) z-deriv (h37Hermite J a) z*h40HermiteSecond J a z≠0 := by
+  have hn : -a ∉ J.lattice := fun h => ha (by simpa using J.lattice.neg_mem h)
+  rw [← h40_second_wronskian_constant J a (-a) z ha h2 hn hz]
+  have hF0 : h37Hermite J a (-a)=0 := by
+    unfold h37Hermite
+    rw [neg_add_cancel,h32_sigma_zero_on_lattice J 0 J.lattice.zero_mem]
+    simp
+  have hFd : deriv (h37Hermite J a) (-a)=
+      (h25Sigma J (-a)*h25Sigma J a)⁻¹*Complex.exp (a*h25Zeta J a) := by
+    simpa only [neg_neg] using (h37_hermite_opposite_deriv_at J (-a) hn).deriv
+  have hG : h40HermiteSecond J a (-a)=
+      (h25Sigma J (-a)*h25Sigma J a)⁻¹*Complex.exp (a*h25Zeta J a) := by
+    unfold h40HermiteSecond h40SecondNumerator
+    rw [neg_add_cancel,(h32_sigma_origin_deriv J).deriv,h32_sigma_zero_on_lattice J 0 J.lattice.zero_mem]
+    simp only [zero_mul,add_zero,neg_neg]
+    field_simp [h32_sigma_nonzero_off_lattice J a ha,h32_sigma_nonzero_off_lattice J (-a) hn]
+  have hm : (h25Sigma J (-a)*h25Sigma J a)⁻¹*Complex.exp (a*h25Zeta J a)≠0 :=
+    mul_ne_zero (inv_ne_zero (mul_ne_zero (h32_sigma_nonzero_off_lattice J (-a) hn) (h32_sigma_nonzero_off_lattice J a ha))) (Complex.exp_ne_zero _)
+  rw [hF0,hFd,hG,zero_mul,zero_sub]
+  exact neg_ne_zero.mpr (mul_ne_zero hm hm)
+
+/-- A half-period basis has the exact triangular Bloch action. -/
+theorem h40_second_period (J : PeriodPair) (a : ℂ) (ha : a ∉ J.lattice)
+    (l : J.lattice) (z : ℂ) (hz : z ∉ J.lattice) :
+    h40HermiteSecond J a (z+(l:ℂ))=h37BlochMultiplier J a l*
+      (h40HermiteSecond J a z+(h36Eta J l+(l:ℂ)*J.weierstrassP a)*h37Hermite J a z) := by
+  let F := h37Hermite J a
+  let G := h40HermiteSecond J a
+  let m := h37BlochMultiplier J a l
+  let k := h36Eta J l+(l:ℂ)*J.weierstrassP a
+  let U : Set ℂ := (↑J.lattice : Set ℂ)ᶜ
+  have hG : AnalyticOnNhd ℂ G U := fun w hw => h40_second_analytic J a w hw
+  have hF : AnalyticOnNhd ℂ F U := fun w hw => h37_hermite_analytic J a w ha hw
+  have hL : AnalyticOnNhd ℂ (fun w : ℂ => G (w+(l:ℂ))) U := by
+    intro w hw
+    exact AnalyticAt.comp (f := fun x : ℂ => x+(l:ℂ)) (g := G)
+      (h40_second_analytic J a _ (h35_translate_off_lattice J l w hw)) (analyticAt_id.add analyticAt_const)
+  have hR : AnalyticOnNhd ℂ (fun w : ℂ => m*(G w+k*F w)) U :=
+    fun w hw => analyticAt_const.mul ((hG w hw).add (analyticAt_const.mul (hF w hw)))
+  obtain ⟨s,hs,hsa⟩ := h37_regular_pair_exists J a ha
+  have he : (fun w : ℂ => G (w+(l:ℂ))) =ᶠ[𝓝 s] (fun w => m*(G w+k*F w)) := by
+    have h1 := J.isClosed_lattice.isOpen_compl.mem_nhds hs
+    have h2 : ∀ᶠ w in 𝓝 s, w+a ∉ J.lattice :=
+      (continuous_id.add continuous_const).continuousAt.tendsto.eventually (J.isClosed_lattice.isOpen_compl.mem_nhds hsa)
+    filter_upwards [h1,h2] with w hw hwa
+    have hwl := h35_translate_off_lattice J l w hw
+    have hwal : w+(l:ℂ)+a ∉ J.lattice := by
+      rw [show w+(l:ℂ)+a=w+a+(l:ℂ) by ring]
+      exact h35_translate_off_lattice J l (w+a) hwa
+    change h40HermiteSecond J a (w+(l:ℂ))=m*(h40HermiteSecond J a w+k*h37Hermite J a w)
+    rw [h40_second_factor J a _ ha hwl hwal,h40_second_factor J a w ha hw hwa,
+      h37_hermite_period J a ha l w,show w+(l:ℂ)+a=w+a+(l:ℂ) by ring,h36_zeta_quasi_global J l _ hwa]
+    dsimp [m,k]
+    ring
+  exact (hL.eqOn_of_preconnected_of_eventuallyEq hR (h36_regular_connected J).isPreconnected hs he) hz
+
+theorem h40_second_period_deriv (J : PeriodPair) (a : ℂ) (ha : a ∉ J.lattice)
+    (l : J.lattice) (z : ℂ) (hz : z ∉ J.lattice) :
+    deriv (h40HermiteSecond J a) (z+(l:ℂ))=h37BlochMultiplier J a l*
+      (deriv (h40HermiteSecond J a) z+(h36Eta J l+(l:ℂ)*J.weierstrassP a)*deriv (h37Hermite J a) z) := by
+  let G := h40HermiteSecond J a
+  let F := h37Hermite J a
+  let m := h37BlochMultiplier J a l
+  let k := h36Eta J l+(l:ℂ)*J.weierstrassP a
+  have h1 := ((h40_second_analytic J a _ (h35_translate_off_lattice J l z hz)).differentiableAt.hasDerivAt).comp z
+    ((hasDerivAt_id z).add_const (l:ℂ))
+  have h2 := (((h40_second_analytic J a z hz).differentiableAt.hasDerivAt).add
+    (((h37_hermite_analytic J a z ha hz).differentiableAt.hasDerivAt).const_mul k)).const_mul m
+  have he : (fun w : ℂ => G (w+(l:ℂ))) =ᶠ[𝓝 z] (fun w => m*(G w+k*F w)) := by
+    filter_upwards [J.isClosed_lattice.isOpen_compl.mem_nhds hz] with w hw
+    exact h40_second_period J a ha l w hw
+  change HasDerivAt (fun w : ℂ => G (w+(l:ℂ))) _ z at h1
+  change HasDerivAt (fun w : ℂ => m*(G w+k*F w)) _ z at h2
+  simpa only [mul_one] using h1.unique (h2.congr_of_eventuallyEq he)
+
+theorem h40_half_multiplier_sq (J : PeriodPair) (a : ℂ) (ha : a ∉ J.lattice)
+    (h2 : 2*a ∈ J.lattice) (l : J.lattice) : (h37BlochMultiplier J a l)^2=1 := by
+  obtain ⟨s,hs,hsa⟩ := h37_regular_pair_exists J a ha
+  have hn : -a ∉ J.lattice := fun h => ha (by simpa using J.lattice.neg_mem h)
+  have h1 := h37_hermite_period J a ha l s
+  have h3 := h37_hermite_period J (-a) hn l s
+  rw [h37_hermite_half_coalesce J a ha h2 s,h37_hermite_half_coalesce J a ha h2 (s+(l:ℂ))] at h3
+  have he : h37BlochMultiplier J a l=h37BlochMultiplier J (-a) l :=
+    mul_right_cancel₀ (h37_hermite_nonzero J a s ha hs hsa) (h1.symm.trans h3)
+  calc
+    _ = h37BlochMultiplier J a l*h37BlochMultiplier J a l := pow_two _
+    _ = h37BlochMultiplier J a l*h37BlochMultiplier J (-a) l := congrArg (fun x : ℂ => h37BlochMultiplier J a l*x) he
+    _ = 1 := h37_hermite_multiplier_inverse J a l
+
+end LemScalar
+
+namespace LemScalar
+open Complex Filter Topology
+
+/-! H41. Identify the actual meromorphic solution with the actual canonical
+real continuation. Equality is propagated by analytic germs at each crossing,
+not by assigning matching data on disconnected regular intervals. -/
+
+theorem h41_real_scalar_lattice {C K lam : ℝ} (b : RadiationCycle C K lam)
+    (d : RadiationCycle C (-K) lam) (t : ℝ) :
+    (t:ℂ) ∈ (h24ScalarPeriods b d).lattice ↔ b.a t=0 := by
+  rw [h24_scalar_lattice_cosets]
+  constructor
+  · rintro (hm|hm)
+    · obtain ⟨m,_,hr,_⟩ := (h24_lattice b d (t:ℂ)).1 hm
+      exact (fg9_zero_lattice b t).2 ⟨m,by simpa using hr⟩
+    · exfalso
+      exact h24_half_im_not_lattice b d (-((t:ℂ)-h14Delta b d))
+        (by simp [Complex.sub_im,(h24_delta_coordinates b d).2]) ((h24Periods b d).lattice.neg_mem hm)
+  · intro h
+    obtain ⟨m,hm⟩ := (fg9_zero_lattice b t).1 h
+    exact Or.inl ((h24_lattice b d (t:ℂ)).2 ⟨m,0,by simpa using hm,by simp⟩)
+
+/-- Extend the actual potential identification from a fundamental interval
+to every regular real point, using the certified meromorphic identity. -/
+theorem h41_real_scalar_potential {C K lam E : ℝ} (b : RadiationCycle C K lam)
+    (d : RadiationCycle C (-K) lam) (a : ℂ)
+    (hE : (h24ScalarPeriods b d).weierstrassP a=2*(K:ℂ)/3-(E:ℂ))
+    (t : ℝ) (ht : b.a t≠0) :
+    2*(h24ScalarPeriods b d).weierstrassP (t:ℂ)+(h24ScalarPeriods b d).weierstrassP a=
+      (scalarV C lam E (b.a t):ℂ) := by
+  let J := h24ScalarPeriods b d
+  let A := h4A b d
+  let P := fun z : ℂ => (C:ℂ)/(A z)^2-(lam:ℂ)*(A z)^2-(K:ℂ)/3
+  have hn : (t:ℂ) ∉ J.lattice := fun h => ht ((h41_real_scalar_lattice b d t).1 h)
+  have hA := h24_A_analytic_real b d t
+  have hAn : A (t:ℂ)≠0 := by
+    change h4A b d (t:ℂ)≠0
+    rw [h4_real_restriction b d t]
+    exact_mod_cast ht
+  have hP : AnalyticAt ℂ P (t:ℂ) :=
+    ((analyticAt_const.div (hA.pow 2) (pow_ne_zero 2 hAn)).sub (analyticAt_const.mul (hA.pow 2))).sub analyticAt_const
+  have he : J.weierstrassP =ᶠ[𝓝[≠] (t:ℂ)] P := h24_scalar_weierstrass_global b d (t:ℂ)
+  have h1 : Tendsto J.weierstrassP (𝓝[≠] (t:ℂ)) (𝓝 (J.weierstrassP (t:ℂ))) :=
+    (J.analyticOnNhd_weierstrassP (t:ℂ) hn).continuousAt.tendsto.mono_left nhdsWithin_le_nhds
+  have h2 : Tendsto P (𝓝[≠] (t:ℂ)) (𝓝 (P (t:ℂ))) :=
+    hP.continuousAt.tendsto.mono_left nhdsWithin_le_nhds
+  have hv : J.weierstrassP (t:ℂ)=P (t:ℂ) := tendsto_nhds_unique h1 (h2.congr' he.symm)
+  change 2*J.weierstrassP (t:ℂ)+J.weierstrassP a= _
+  rw [hv,hE]
+  dsimp [P,A]
+  rw [h4_real_restriction b d t]
+  unfold scalarV
+  push_cast
+  ring
+
+/-- Arbitrary meromorphic numerator over sigma: regular real restrictions of
+its actual complex Lamé equation have the actual cosmological potential. -/
+theorem h41_real_solution_jet {C K lam E : ℝ} (b : RadiationCycle C K lam)
+    (d : RadiationCycle C (-K) lam) (a : ℂ) (F : ℂ → ℂ)
+    (hE : (h24ScalarPeriods b d).weierstrassP a=2*(K:ℂ)/3-(E:ℂ))
+    (hF : ∀ z, z ∉ (h24ScalarPeriods b d).lattice → AnalyticAt ℂ F z)
+    (hode : ∀ z, z ∉ (h24ScalarPeriods b d).lattice → HasDerivAt (deriv F)
+      ((2*(h24ScalarPeriods b d).weierstrassP z+(h24ScalarPeriods b d).weierstrassP a)*F z) z)
+    (t : ℝ) (ht : b.a t≠0) :
+    HasDerivAt (fun x : ℝ => F (x:ℂ)) (deriv F (t:ℂ)) t ∧
+    HasDerivAt (fun x : ℝ => deriv F (x:ℂ)) ((scalarV C lam E (b.a t):ℂ)*F (t:ℂ)) t := by
+  have hn : (t:ℂ) ∉ (h24ScalarPeriods b d).lattice := fun h => ht ((h41_real_scalar_lattice b d t).1 h)
+  exact ⟨(hF (t:ℂ) hn).differentiableAt.hasDerivAt.comp_ofReal,
+    (hode (t:ℂ) hn).comp_ofReal.congr_deriv (by rw [h41_real_scalar_potential b d a hE t ht])⟩
+
+/-- Complexification of the existing globally regular real frame. -/
+noncomputable def h41Value {C K lam : ℝ} (b : RadiationCycle C K lam)
+    (q₁ q₂ : ℝ → ℝ) (t : ℝ) : ℂ :=
+  (q₁ t/b.a t:ℝ)+I*(q₂ t/b.a t:ℝ)
+
+noncomputable def h41Jet {C K lam : ℝ} (b : RadiationCycle C K lam) (E : ℝ)
+    (q₁ r₁ q₂ r₂ : ℝ → ℝ) (t : ℝ) : ℂ :=
+  (allEnergyW (b.a t) (b.v t) (allEnergyF (b.a t) (b.v t) C K E) (q₁ t) (r₁ t):ℝ)+
+  I*(allEnergyW (b.a t) (b.v t) (allEnergyF (b.a t) (b.v t) C K E) (q₂ t) (r₂ t):ℝ)
+
+theorem h41_canonical_complex_jet {C K lam : ℝ} (b : RadiationCycle C K lam) (E : ℝ)
+    (q₁ r₁ q₂ r₂ : ℝ → ℝ) (h₁ : CycleRegular b E q₁ r₁) (h₂ : CycleRegular b E q₂ r₂)
+    (t : ℝ) (ht : b.a t≠0) :
+    HasDerivAt (h41Value b q₁ q₂) (h41Jet b E q₁ r₁ q₂ r₂ t) t ∧
+    HasDerivAt (h41Jet b E q₁ r₁ q₂ r₂) ((scalarV C lam E (b.a t):ℂ)*h41Value b q₁ q₂ t) t := by
+  have hR := allEnergy_regular_to_scalar b.a b.v q₁ r₁ C K lam E t (ne_of_gt b.C_pos) ht (b.friedmann t) (b.da t) (b.dv t) (h₁.1 t) (h₁.2 t)
+  have hI := allEnergy_regular_to_scalar b.a b.v q₂ r₂ C K lam E t (ne_of_gt b.C_pos) ht (b.friedmann t) (b.da t) (b.dv t) (h₂.1 t) (h₂.2 t)
+  refine ⟨(hR.1.ofReal_comp).add ((hI.1.ofReal_comp).const_mul I),?_⟩
+  have h := (hR.2.ofReal_comp).add ((hI.2.ofReal_comp).const_mul I)
+  change HasDerivAt (h41Jet b E q₁ r₁ q₂ r₂) _ t at h
+  apply h.congr_deriv
+  unfold h41Value
+  push_cast
+  ring
+
+/-- A normalized complex Wronskian for functions of the real variable. -/
+theorem h41_real_complex_wronskian (V : ℝ → ℝ) (f g u w : ℝ → ℂ) (U : Set ℝ)
+    (ho : IsOpen U) (hc : IsPreconnected U) (s t : ℝ) (hs : s ∈ U) (ht : t ∈ U)
+    (hf : ∀ x ∈ U, HasDerivAt f (g x) x ∧ HasDerivAt g ((V x:ℂ)*f x) x)
+    (hu : ∀ x ∈ U, HasDerivAt u (w x) x ∧ HasDerivAt w ((V x:ℂ)*u x) x) :
+    f s*w s-g s*u s=f t*w t-g t*u t := by
+  have hd (x : ℝ) (hx : x ∈ U) : HasDerivAt (fun y => f y*w y-g y*u y) 0 x :=
+    (((hf x hx).1.mul (hu x hx).2).sub ((hf x hx).2.mul (hu x hx).1)).congr_deriv (by ring)
+  exact ho.is_const_of_deriv_eq_zero hc (fun x hx => (hd x hx).differentiableAt.differentiableWithinAt)
+    (fun x hx => (hd x hx).deriv) hs ht
+
+set_option maxHeartbeats 3000000 in
+/-- Local Cauchy uniqueness for any complex-valued real restriction. The
+normalized comparison basis is obtained from the previously certified frame. -/
+theorem h41_local_cauchy_unique {C K lam : ℝ} (b : RadiationCycle C K lam) (E s : ℝ)
+    (hs : b.a s≠0) (f g u w : ℝ → ℂ)
+    (hf : ∀ t, b.a t≠0 → HasDerivAt f (g t) t ∧ HasDerivAt g ((scalarV C lam E (b.a t):ℂ)*f t) t)
+    (hu : ∀ t, b.a t≠0 → HasDerivAt u (w t) t ∧ HasDerivAt w ((scalarV C lam E (b.a t):ℂ)*u t) t)
+    (h0 : f s=u s) (h1 : g s=w s) :
+    ∀ᶠ t in 𝓝 s, f t=u t ∧ g t=w t := by
+  obtain ⟨e,he,hball⟩ := Metric.mem_nhds_iff.1 ((b.da s).continuousAt.eventually_ne hs)
+  let U : Set ℝ := Metric.ball s e
+  have hU : ∀ t ∈ U, b.a t≠0 := fun t ht => hball ht
+  have hUs : s ∈ U := Metric.mem_ball_self he
+  have hUo : IsOpen U := Metric.isOpen_ball
+  have hUc : IsPreconnected U := (convex_ball s e).isPreconnected
+  obtain ⟨y₁,v₁,hy₁,hv₁,hsol₁⟩ := cycle_scalar_global_cauchy b E s 1 0 hs
+  obtain ⟨y₂,v₂,hy₂,hv₂,hsol₂⟩ := cycle_scalar_global_cauchy b E s 0 1 hs
+  let Y₁ := fun t : ℝ => (y₁ t:ℂ)
+  let V₁ := fun t : ℝ => (v₁ t:ℂ)
+  let Y₂ := fun t : ℝ => (y₂ t:ℂ)
+  let V₂ := fun t : ℝ => (v₂ t:ℂ)
+  let V := fun t : ℝ => scalarV C lam E (b.a t)
+  have hY₁ (t : ℝ) (ht : t ∈ U) : HasDerivAt Y₁ (V₁ t) t ∧ HasDerivAt V₁ ((V t:ℂ)*Y₁ t) t := by
+    exact ⟨(hsol₁ t (hU t ht)).1.ofReal_comp,by simpa [Y₁,V₁,V] using (hsol₁ t (hU t ht)).2.ofReal_comp⟩
+  have hY₂ (t : ℝ) (ht : t ∈ U) : HasDerivAt Y₂ (V₂ t) t ∧ HasDerivAt V₂ ((V t:ℂ)*Y₂ t) t := by
+    exact ⟨(hsol₂ t (hU t ht)).1.ofReal_comp,by simpa [Y₂,V₂,V] using (hsol₂ t (hU t ht)).2.ofReal_comp⟩
+  let F := fun t => f t-u t
+  let G := fun t => g t-w t
+  have hFG (t : ℝ) (ht : t ∈ U) : HasDerivAt F (G t) t ∧ HasDerivAt G ((V t:ℂ)*F t) t := by
+    refine ⟨(hf t (hU t ht)).1.sub (hu t (hU t ht)).1,?_⟩
+    exact ((hf t (hU t ht)).2.sub (hu t (hU t ht)).2).congr_deriv (by dsimp [V,F]; ring)
+  filter_upwards [hUo.mem_nhds hUs] with t ht
+  have hd := h41_real_complex_wronskian V Y₁ V₁ Y₂ V₂ U hUo hUc s t hUs ht hY₁ hY₂
+  have hd' : Y₁ t*V₂ t-V₁ t*Y₂ t=1 := by
+    rw [← hd]
+    simp [Y₁,V₁,Y₂,V₂,hy₁,hv₁,hy₂,hv₂]
+  have hw₁ := h41_real_complex_wronskian V F G Y₁ V₁ U hUo hUc s t hUs ht hFG hY₁
+  have hw₂ := h41_real_complex_wronskian V F G Y₂ V₂ U hUo hUc s t hUs ht hFG hY₂
+  have hF0 : F s=0 := sub_eq_zero.mpr h0
+  have hG0 : G s=0 := sub_eq_zero.mpr h1
+  rw [hF0,hG0,zero_mul,zero_mul,sub_zero] at hw₁ hw₂
+  have hFt : F t=0 := by linear_combination -(F t)*hd' - Y₁ t*hw₂+Y₂ t*hw₁
+  have hGt : G t=0 := by linear_combination -(G t)*hd' - V₁ t*hw₂+V₂ t*hw₁
+  exact ⟨sub_eq_zero.mp hFt,sub_eq_zero.mp hGt⟩
+
+/-- Pull a punctured complex germ back to the actual translated real axis. -/
+theorem h41_pullback_punctured (P : ℂ → Prop) (t : ℝ)
+    (h : ∀ᶠ z in 𝓝[≠] (0:ℂ), P z) :
+    ∀ᶠ x in 𝓝 t, x≠t → P ((x-t:ℝ):ℂ) := by
+  have he := eventually_nhdsWithin_iff.1 h
+  have hc : Continuous (fun x : ℝ => ((x-t:ℝ):ℂ)) := by fun_prop
+  have ht : Tendsto (fun x : ℝ => ((x-t:ℝ):ℂ)) (𝓝 t) (𝓝 (0:ℂ)) := by
+    simpa only [sub_self,ofReal_zero] using (hc.continuousAt (x := t)).tendsto
+  filter_upwards [ht.eventually he] with x hx hxt
+  have hn : ((x-t:ℝ):ℂ)≠0 := by exact_mod_cast sub_ne_zero.mpr hxt
+  exact hx (by simpa using hn)
+
+/-- A real crossing is isolated because the exact scalar lattice is discrete. -/
+theorem h41_crossing_isolated {C K lam : ℝ} (b : RadiationCycle C K lam)
+    (d : RadiationCycle C (-K) lam) (t : ℝ) :
+    ∀ᶠ x in 𝓝 t, x≠t → b.a x≠0 := by
+  let J := h24ScalarPeriods b d
+  have he : ∀ᶠ z in 𝓝 (t:ℂ), z ∈ ((↑J.lattice : Set ℂ) \ {(t:ℂ)})ᶜ :=
+    J.compl_lattice_sdiff_singleton_mem_nhds (t:ℂ)
+  have hc : Tendsto (fun x : ℝ => (x:ℂ)) (𝓝 t) (𝓝 (t:ℂ)) :=
+    Complex.continuous_ofReal.continuousAt.tendsto
+  filter_upwards [hc.eventually he] with x hx hxt hzero
+  have hm : (x:ℂ) ∈ J.lattice := (h41_real_scalar_lattice b d x).2 hzero
+  have hne : (x:ℂ) ≠ (t:ℂ) := by exact_mod_cast hxt
+  exact (show (x:ℂ) ∉ ((↑J.lattice : Set ℂ) \ {(t:ℂ)}) from hx) ⟨hm,by simpa using hne⟩
+
+/-- The real regular frame has a genuinely meromorphic germ at every crossing,
+including for complex Cauchy data (real and imaginary states separately). -/
+theorem h41_canonical_crossing_germ {C K lam : ℝ} (b : RadiationCycle C K lam) (E t : ℝ)
+    (ht : b.a t=0) (q₁ r₁ q₂ r₂ : ℝ → ℝ) (h₁ : CycleRegular b E q₁ r₁) (h₂ : CycleRegular b E q₂ r₂) :
+    ∃ G : ℂ → ℂ, MeromorphicAt G 0 ∧
+      (∀ᶠ x in 𝓝 t, G ((x-t:ℝ):ℂ)=h41Value b q₁ q₂ x) := by
+  obtain ⟨A,Q,hA,hQ,hm,hR⟩ := fg9_all_crossings b E t ht q₁ r₁ h₁
+  obtain ⟨B,P,hB,hP,hn,hI⟩ := fg9_all_crossings b E t ht q₂ r₂ h₂
+  let G := fun z : ℂ => Q z/A z+I*(P z/B z)
+  have hIc : AnalyticAt ℂ (fun _ : ℂ => I) 0 := analyticAt_const
+  refine ⟨G,hm.add (hIc.meromorphicAt.mul hn),?_⟩
+  have hc : Continuous (fun x : ℝ => x-t) := by fun_prop
+  have hsub : Tendsto (fun x : ℝ => x-t) (𝓝 t) (𝓝 (0:ℝ)) := by
+    simpa only [sub_self] using (hc.continuousAt (x := t)).tendsto
+  filter_upwards [hsub.eventually hR,hsub.eventually hI] with x hx hy
+  have hr := hx.2.2
+  have hi := hy.2.2
+  rw [sub_add_cancel] at hr hi
+  change Q ((x-t:ℝ):ℂ)/A ((x-t:ℝ):ℂ)+I*(P ((x-t:ℝ):ℂ)/B ((x-t:ℝ):ℂ))=h41Value b q₁ q₂ x
+  rw [hr,hi]
+  rfl
+
+end LemScalar
+
+namespace LemScalar
+open Complex Filter Topology
+
+/-- A shifted quotient of two actual entire functions is meromorphic. -/
+theorem h41_shifted_sigma_quotient_meromorphic (J : PeriodPair) (F N : ℂ → ℂ)
+    (hN : ∀ z, AnalyticAt ℂ N z) (hF : ∀ z, F z=N z/h25Sigma J z) (c : ℂ) :
+    MeromorphicAt (fun z : ℂ => F (z+c)) 0 := by
+  have hshift : AnalyticAt ℂ (fun z : ℂ => z+c) 0 := analyticAt_id.add analyticAt_const
+  have hn : AnalyticAt ℂ N ((fun z : ℂ => z+c) 0) := hN _
+  have hd : AnalyticAt ℂ (h25Sigma J) ((fun z : ℂ => z+c) 0) := (h26_sigma_entire J).analyticAt _
+  have h1 : AnalyticAt ℂ (fun z : ℂ => N (z+c)) 0 :=
+    AnalyticAt.comp (f := fun z : ℂ => z+c) (g := N) hn hshift
+  have h2 : AnalyticAt ℂ (fun z : ℂ => h25Sigma J (z+c)) 0 :=
+    AnalyticAt.comp (f := fun z : ℂ => z+c) (g := h25Sigma J) hd hshift
+  have he : (fun z : ℂ => F (z+c)) = (fun z => N (z+c)/h25Sigma J (z+c)) := funext (fun z => hF (z+c))
+  rw [he]
+  exact h1.meromorphicAt.div h2.meromorphicAt
+
+set_option maxHeartbeats 5000000 in
+/-- Global equality of the *actual* classical and constructive solutions.
+At a regular point equality of Cauchy data gives local equality. At a zero of
+the background, the meromorphic difference is either identically zero as a
+punctured germ or has no zeros sufficiently close to the crossing. The set
+of points of local equality is therefore clopen in the full real line. -/
+theorem h41_global_canonical_matching {C K lam E : ℝ} (b : RadiationCycle C K lam)
+    (d : RadiationCycle C (-K) lam) (a : ℂ) (F N : ℂ → ℂ)
+    (hE : (h24ScalarPeriods b d).weierstrassP a=2*(K:ℂ)/3-(E:ℂ))
+    (hN : ∀ z, AnalyticAt ℂ N z)
+    (hquot : ∀ z, F z=N z/h25Sigma (h24ScalarPeriods b d) z)
+    (hode : ∀ z, z ∉ (h24ScalarPeriods b d).lattice → HasDerivAt (deriv F)
+      ((2*(h24ScalarPeriods b d).weierstrassP z+(h24ScalarPeriods b d).weierstrassP a)*F z) z)
+    (q₁ r₁ q₂ r₂ : ℝ → ℝ) (h₁ : CycleRegular b E q₁ r₁) (h₂ : CycleRegular b E q₂ r₂)
+    (s : ℝ) (hs : b.a s≠0)
+    (hu0 : F (s:ℂ)=h41Value b q₁ q₂ s) (hw0 : deriv F (s:ℂ)=h41Jet b E q₁ r₁ q₂ r₂ s) :
+    ∀ t, b.a t≠0 → F (t:ℂ)=h41Value b q₁ q₂ t ∧
+      deriv F (t:ℂ)=h41Jet b E q₁ r₁ q₂ r₂ t := by
+  let J := h24ScalarPeriods b d
+  let U := h41Value b q₁ q₂
+  let W := h41Jet b E q₁ r₁ q₂ r₂
+  let f := fun x : ℝ => F (x:ℂ)
+  let g := fun x : ℝ => deriv F (x:ℂ)
+  have hFa (z : ℂ) (hz : z ∉ J.lattice) : AnalyticAt ℂ F z := by
+    have he : F=(fun w => N w/h25Sigma J w) := funext hquot
+    rw [he]
+    exact (hN z).div ((h26_sigma_entire J).analyticAt z) (h32_sigma_nonzero_off_lattice J z hz)
+  have hf (t : ℝ) (ht : b.a t≠0) : HasDerivAt f (g t) t ∧ HasDerivAt g ((scalarV C lam E (b.a t):ℂ)*f t) t :=
+    h41_real_solution_jet b d a F hE hFa hode t ht
+  have hU (t : ℝ) (ht : b.a t≠0) : HasDerivAt U (W t) t ∧ HasDerivAt W ((scalarV C lam E (b.a t):ℂ)*U t) t :=
+    h41_canonical_complex_jet b E q₁ r₁ q₂ r₂ h₁ h₂ t ht
+  let S : Set ℝ := {t | ∀ᶠ x in 𝓝 t, b.a x≠0 → f x=U x}
+  have hSregular (t : ℝ) (ht : b.a t≠0) : t∈S ↔ f t=U t ∧ g t=W t := by
+    constructor
+    · intro h
+      have hreg := (b.da t).continuousAt.eventually_ne ht
+      have he : f =ᶠ[𝓝 t] U := by
+        filter_upwards [show ∀ᶠ x in 𝓝 t, b.a x≠0 → f x=U x from h,hreg] with x hx hxr
+        exact hx hxr
+      exact ⟨he.self_of_nhds,((hf t ht).1.congr_of_eventuallyEq he.symm).unique (hU t ht).1⟩
+    · intro h
+      have he := h41_local_cauchy_unique b E t ht f g U W hf hU h.1 h.2
+      change ∀ᶠ x in 𝓝 t, b.a x≠0 → f x=U x
+      filter_upwards [he] with x hx _
+      exact hx.1
+  have hopen : IsOpen S := by
+    apply isOpen_iff_mem_nhds.mpr
+    intro t ht
+    obtain ⟨V,hV,hVo,htV⟩ := mem_nhds_iff.1 (show {x | b.a x≠0 → f x=U x} ∈ 𝓝 t from ht)
+    apply Filter.mem_of_superset (hVo.mem_nhds htV)
+    intro x hx
+    exact Filter.mem_of_superset (hVo.mem_nhds hx) hV
+  have hcomp : IsOpen Sᶜ := by
+    apply isOpen_iff_mem_nhds.mpr
+    intro t ht
+    change t∉S at ht
+    by_cases hzero : b.a t=0
+    · obtain ⟨G,hG,hGreal⟩ := h41_canonical_crossing_germ b E t hzero q₁ r₁ q₂ r₂ h₁ h₂
+      let P := fun z : ℂ => F (z+(t:ℂ))
+      let D := fun z : ℂ => P z-G z
+      have hP : MeromorphicAt P 0 := h41_shifted_sigma_quotient_meromorphic J F N hN hquot (t:ℂ)
+      have hD : MeromorphicAt D 0 := hP.sub hG
+      by_cases htop : meromorphicOrderAt D 0=⊤
+      · have hpun : ∀ᶠ z in 𝓝[≠] (0:ℂ), D z=0 := meromorphicOrderAt_eq_top_iff.1 htop
+        have hS : t∈S := by
+          change ∀ᶠ x in 𝓝 t, b.a x≠0 → f x=U x
+          filter_upwards [h41_pullback_punctured (fun z => D z=0) t hpun,hGreal] with x hx hg hreg
+          have hxt : x≠t := fun h => hreg (by rw [h]; exact hzero)
+          have hz := hx hxt
+          change F (((x-t:ℝ):ℂ)+(t:ℂ))-G ((x-t:ℝ):ℂ)=0 at hz
+          rw [show ((x-t:ℝ):ℂ)+(t:ℂ)=(x:ℂ) by push_cast; ring,hg] at hz
+          exact sub_eq_zero.mp hz
+        exact (ht hS).elim
+      · have hpun : ∀ᶠ z in 𝓝[≠] (0:ℂ), D z≠0 := (meromorphicOrderAt_ne_top_iff_eventually_ne_zero hD).1 htop
+        filter_upwards [h41_pullback_punctured (fun z => D z≠0) t hpun,hGreal,h41_crossing_isolated b d t] with x hx hg hi
+        change x∉S
+        intro hxS
+        by_cases hxt : x=t
+        · exact ht (hxt ▸ hxS)
+        · have hreg := hi hxt
+          have hh := (hSregular x hreg).1 hxS
+          apply hx hxt
+          change F (((x-t:ℝ):ℂ)+(t:ℂ))-G ((x-t:ℝ):ℂ)=0
+          rw [show ((x-t:ℝ):ℂ)+(t:ℂ)=(x:ℂ) by push_cast; ring,hg]
+          exact sub_eq_zero.mpr hh.1
+    · have hreg := (b.da t).continuousAt.eventually_ne hzero
+      by_cases hval : f t=U t
+      · have hjet : g t≠W t := fun h => ht ((hSregular t hzero).2 ⟨hval,h⟩)
+        have hc : ContinuousAt (fun x => g x-W x) t := (hf t hzero).2.continuousAt.sub (hU t hzero).2.continuousAt
+        filter_upwards [hreg,hc.eventually_ne (sub_ne_zero.mpr hjet)] with x hx hn
+        change x∉S
+        exact fun h => hn (sub_eq_zero.mpr ((hSregular x hx).1 h).2)
+      · have hc : ContinuousAt (fun x => f x-U x) t := (hf t hzero).1.continuousAt.sub (hU t hzero).1.continuousAt
+        filter_upwards [hreg,hc.eventually_ne (sub_ne_zero.mpr hval)] with x hx hn
+        change x∉S
+        exact fun h => hn (sub_eq_zero.mpr ((hSregular x hx).1 h).1)
+  have hclosed : IsClosed S := by simpa only [compl_compl] using hcomp.isClosed_compl
+  have hsS : s∈S := (hSregular s hs).2 ⟨hu0,hw0⟩
+  have hcl : IsClopen S := by constructor; all_goals assumption
+  have hall : S=Set.univ := hcl.eq_univ ⟨s,hsS⟩
+  intro t ht
+  have htS : t∈S := by rw [hall]; exact Set.mem_univ t
+  exact (hSregular t ht).1 htS
+
+/-- Equality across a zero is equality of the punctured complex germs, not
+merely of separately prescribed real values on the two sides. -/
+theorem h41_crossing_germs_equal {C K lam E : ℝ} (b : RadiationCycle C K lam)
+    (d : RadiationCycle C (-K) lam) (F N : ℂ → ℂ)
+    (hN : ∀ z, AnalyticAt ℂ N z) (hquot : ∀ z, F z=N z/h25Sigma (h24ScalarPeriods b d) z)
+    (q₁ r₁ q₂ r₂ : ℝ → ℝ) (h₁ : CycleRegular b E q₁ r₁) (h₂ : CycleRegular b E q₂ r₂)
+    (hmatch : ∀ x, b.a x≠0 → F (x:ℂ)=h41Value b q₁ q₂ x) (t : ℝ) (ht : b.a t=0) :
+    ∃ G : ℂ → ℂ, MeromorphicAt G 0 ∧
+      (∀ᶠ x in 𝓝 t, G ((x-t:ℝ):ℂ)=h41Value b q₁ q₂ x) ∧
+      (fun z : ℂ => F (z+(t:ℂ))) =ᶠ[𝓝[≠] (0:ℂ)] G := by
+  obtain ⟨G,hG,hreal⟩ := h41_canonical_crossing_germ b E t ht q₁ r₁ q₂ r₂ h₁ h₂
+  refine ⟨G,hG,hreal,?_⟩
+  let D := fun z : ℂ => F (z+(t:ℂ))-G z
+  have hD : MeromorphicAt D 0 := (h41_shifted_sigma_quotient_meromorphic _ F N hN hquot (t:ℂ)).sub hG
+  have htop : meromorphicOrderAt D 0=⊤ := by
+    by_contra hn
+    have hpun := (meromorphicOrderAt_ne_top_iff_eventually_ne_zero hD).1 hn
+    have hfalse : ∀ᶠ x in 𝓝[≠] t, False := by
+      filter_upwards [(h41_pullback_punctured (fun z => D z≠0) t hpun).filter_mono nhdsWithin_le_nhds,
+        hreal.filter_mono nhdsWithin_le_nhds,(h41_crossing_isolated b d t).filter_mono nhdsWithin_le_nhds,self_mem_nhdsWithin] with x hx hg hi hxt
+      have hnxt : x≠t := by simpa using hxt
+      apply hx hnxt
+      change F (((x-t:ℝ):ℂ)+(t:ℂ))-G ((x-t:ℝ):ℂ)=0
+      rw [show ((x-t:ℝ):ℂ)+(t:ℂ)=(x:ℂ) by push_cast; ring,hg,hmatch x (hi hnxt),sub_self]
+    obtain ⟨_,h⟩ := hfalse.exists
+    exact h
+  filter_upwards [meromorphicOrderAt_eq_top_iff.1 htop] with z hz
+  exact sub_eq_zero.mp hz
+
+set_option maxHeartbeats 5000000 in
+/-- Actual Cauchy-basis representation for any two genuine entire numerators
+with the same Lamé equation and nonzero Wronskian. All analytic hypotheses
+are discharged below for the explicit Hermite functions. -/
+theorem h41_global_basis_matching {C K lam E : ℝ} (b : RadiationCycle C K lam)
+    (d : RadiationCycle C (-K) lam) (a : ℂ) (F G N M : ℂ → ℂ)
+    (hE : (h24ScalarPeriods b d).weierstrassP a=2*(K:ℂ)/3-(E:ℂ))
+    (hN : ∀ z, AnalyticAt ℂ N z) (hM : ∀ z, AnalyticAt ℂ M z)
+    (hF : ∀ z, F z=N z/h25Sigma (h24ScalarPeriods b d) z)
+    (hG : ∀ z, G z=M z/h25Sigma (h24ScalarPeriods b d) z)
+    (hodeF : ∀ z, z ∉ (h24ScalarPeriods b d).lattice → HasDerivAt (deriv F)
+      ((2*(h24ScalarPeriods b d).weierstrassP z+(h24ScalarPeriods b d).weierstrassP a)*F z) z)
+    (hodeG : ∀ z, z ∉ (h24ScalarPeriods b d).lattice → HasDerivAt (deriv G)
+      ((2*(h24ScalarPeriods b d).weierstrassP z+(h24ScalarPeriods b d).weierstrassP a)*G z) z)
+    (q₁ r₁ q₂ r₂ : ℝ → ℝ) (h₁ : CycleRegular b E q₁ r₁) (h₂ : CycleRegular b E q₂ r₂)
+    (s : ℝ) (hs : b.a s≠0)
+    (hdet : F (s:ℂ)*deriv G (s:ℂ)-deriv F (s:ℂ)*G (s:ℂ)≠0) :
+    ∃ A B : ℂ, (∀ t, b.a t≠0 →
+      h41Value b q₁ q₂ t=A*F (t:ℂ)+B*G (t:ℂ) ∧
+      h41Jet b E q₁ r₁ q₂ r₂ t=A*deriv F (t:ℂ)+B*deriv G (t:ℂ)) ∧
+      (∀ t, b.a t=0 → ∃ H : ℂ → ℂ, MeromorphicAt H 0 ∧
+        (∀ᶠ x in 𝓝 t, H ((x-t:ℝ):ℂ)=h41Value b q₁ q₂ x) ∧
+        (fun z : ℂ => A*F (z+(t:ℂ))+B*G (z+(t:ℂ))) =ᶠ[𝓝[≠] (0:ℂ)] H) := by
+  let J := h24ScalarPeriods b d
+  let u := h41Value b q₁ q₂ s
+  let v := h41Jet b E q₁ r₁ q₂ r₂ s
+  let D := F (s:ℂ)*deriv G (s:ℂ)-deriv F (s:ℂ)*G (s:ℂ)
+  let A := (u*deriv G (s:ℂ)-v*G (s:ℂ))/D
+  let B := (F (s:ℂ)*v-deriv F (s:ℂ)*u)/D
+  let H := fun z : ℂ => A*F z+B*G z
+  let P := fun z : ℂ => A*N z+B*M z
+  have hDn : D≠0 := hdet
+  have h0 : H (s:ℂ)=u := by
+    change (u*deriv G (s:ℂ)-v*G (s:ℂ))/D*F (s:ℂ)+(F (s:ℂ)*v-deriv F (s:ℂ)*u)/D*G (s:ℂ)=u
+    field_simp [hDn]
+    dsimp [D]
+    ring
+  have h1' : A*deriv F (s:ℂ)+B*deriv G (s:ℂ)=v := by
+    change (u*deriv G (s:ℂ)-v*G (s:ℂ))/D*deriv F (s:ℂ)+(F (s:ℂ)*v-deriv F (s:ℂ)*u)/D*deriv G (s:ℂ)=v
+    field_simp [hDn]
+    dsimp [D]
+    ring
+  have hFa (z : ℂ) (hz : z ∉ J.lattice) : AnalyticAt ℂ F z := by
+    rw [show F=(fun w => N w/h25Sigma J w) from funext hF]
+    exact (hN z).div ((h26_sigma_entire J).analyticAt z) (h32_sigma_nonzero_off_lattice J z hz)
+  have hGa (z : ℂ) (hz : z ∉ J.lattice) : AnalyticAt ℂ G z := by
+    rw [show G=(fun w => M w/h25Sigma J w) from funext hG]
+    exact (hM z).div ((h26_sigma_entire J).analyticAt z) (h32_sigma_nonzero_off_lattice J z hz)
+  have hP (z : ℂ) : AnalyticAt ℂ P z := (analyticAt_const.mul (hN z)).add (analyticAt_const.mul (hM z))
+  have hquot (z : ℂ) : H z=P z/h25Sigma J z := by
+    change A*F z+B*G z=(A*N z+B*M z)/h25Sigma J z
+    rw [hF z,hG z]
+    simp only [div_eq_mul_inv]
+    ring
+  have hHd (z : ℂ) (hz : z ∉ J.lattice) : deriv H z=A*deriv F z+B*deriv G z :=
+    ((((hFa z hz).differentiableAt.hasDerivAt).const_mul A).add (((hGa z hz).differentiableAt.hasDerivAt).const_mul B)).deriv
+  have hode (z : ℂ) (hz : z ∉ J.lattice) : HasDerivAt (deriv H) ((2*J.weierstrassP z+J.weierstrassP a)*H z) z := by
+    have he : deriv H =ᶠ[𝓝 z] (fun w => A*deriv F w+B*deriv G w) := by
+      filter_upwards [J.isClosed_lattice.isOpen_compl.mem_nhds hz] with w hw
+      exact hHd w hw
+    have hh := (((hodeF z hz).const_mul A).add ((hodeG z hz).const_mul B)).congr_of_eventuallyEq he
+    exact hh.congr_deriv (by dsimp [H]; ring)
+  have hsJ : (s:ℂ) ∉ J.lattice := fun h => hs ((h41_real_scalar_lattice b d s).1 h)
+  have hmatch := h41_global_canonical_matching b d a H P hE hP hquot hode q₁ r₁ q₂ r₂ h₁ h₂ s hs h0 ((hHd _ hsJ).trans h1')
+  refine ⟨A,B,?_,?_⟩
+  · intro t ht
+    have htJ : (t:ℂ) ∉ J.lattice := fun h => ht ((h41_real_scalar_lattice b d t).1 h)
+    exact ⟨(hmatch t ht).1.symm,((hmatch t ht).2.symm).trans (hHd _ htJ)⟩
+  · intro t ht
+    exact h41_crossing_germs_equal b d H P hP hquot q₁ r₁ q₂ r₂ h₁ h₂ (fun x hx => (hmatch x hx).1) t ht
+
+end LemScalar
+
+namespace LemScalar
+open Complex Filter Topology
+
+/-! The two cases are unified at the level of actual meromorphic functions,
+not by a formal assignment of a second independent solution. -/
+noncomputable def h41Companion (J : PeriodPair) (a : ℂ) : ℂ → ℂ := by
+  classical
+  exact if 2*a ∈ J.lattice then h40HermiteSecond J a else h37Hermite J (-a)
+
+noncomputable def h41CompanionNumerator (J : PeriodPair) (a : ℂ) : ℂ → ℂ := by
+  classical
+  exact if 2*a ∈ J.lattice then h40SecondNumerator J a else h40HermiteNumerator J (-a)
+
+noncomputable def h41SecondMultiplier (J : PeriodPair) (a : ℂ) (l : J.lattice) : ℂ := by
+  classical
+  exact if 2*a ∈ J.lattice then h37BlochMultiplier J a l else h37BlochMultiplier J (-a) l
+
+noncomputable def h41Shear (J : PeriodPair) (a : ℂ) (l : J.lattice) : ℂ := by
+  classical
+  exact if 2*a ∈ J.lattice then h37BlochMultiplier J a l*(h36Eta J l+(l:ℂ)*J.weierstrassP a) else 0
+
+theorem h41_companion_numerator_analytic (J : PeriodPair) (a z : ℂ) :
+    AnalyticAt ℂ (h41CompanionNumerator J a) z := by
+  classical
+  unfold h41CompanionNumerator
+  split
+  · exact h40_second_numerator_analytic J a z
+  · exact h40_hermite_numerator_analytic J (-a) z
+
+theorem h41_companion_quotient (J : PeriodPair) (a z : ℂ) :
+    h41Companion J a z=h41CompanionNumerator J a z/h25Sigma J z := by
+  classical
+  by_cases h : 2*a ∈ J.lattice
+  · simp only [h41Companion,h41CompanionNumerator,ite_eq_left h,h40HermiteSecond]
+  · simp only [h41Companion,h41CompanionNumerator,ite_eq_right h,h40_hermite_quotient]
+
+theorem h41_companion_ode (J : PeriodPair) (a z : ℂ) (ha : a ∉ J.lattice) (hz : z ∉ J.lattice) :
+    HasDerivAt (deriv (h41Companion J a)) ((2*J.weierstrassP z+J.weierstrassP a)*h41Companion J a z) z := by
+  classical
+  by_cases h : 2*a ∈ J.lattice
+  · simpa only [h41Companion,ite_eq_left h] using h40_second_ode J a z ha h hz
+  · have hn : -a ∉ J.lattice := fun hm => ha (by simpa using J.lattice.neg_mem hm)
+    simpa only [h41Companion,ite_eq_right h,J.weierstrassP_neg] using h37_hermite_ode J (-a) z hn hz
+
+theorem h41_companion_independent (J : PeriodPair) (a z : ℂ) (ha : a ∉ J.lattice) (hz : z ∉ J.lattice) :
+    h37Hermite J a z*deriv (h41Companion J a) z-deriv (h37Hermite J a) z*h41Companion J a z≠0 := by
+  classical
+  by_cases h : 2*a ∈ J.lattice
+  · simpa only [h41Companion,ite_eq_left h] using h40_second_independent J a z ha h hz
+  · simpa only [h41Companion,ite_eq_right h] using h37_hermite_pair_independent J a z ha h hz
+
+theorem h41_companion_period (J : PeriodPair) (a z : ℂ) (ha : a ∉ J.lattice) (l : J.lattice) (hz : z ∉ J.lattice) :
+    h41Companion J a (z+(l:ℂ))=h41SecondMultiplier J a l*h41Companion J a z+h41Shear J a l*h37Hermite J a z := by
+  classical
+  by_cases h : 2*a ∈ J.lattice
+  · simp only [h41Companion,h41SecondMultiplier,h41Shear,ite_eq_left h]
+    rw [h40_second_period J a ha l z hz]
+    ring
+  · have hn : -a ∉ J.lattice := fun hm => ha (by simpa using J.lattice.neg_mem hm)
+    simpa only [h41Companion,h41SecondMultiplier,h41Shear,ite_eq_right h,zero_mul,add_zero] using h37_hermite_period J (-a) hn l z
+
+theorem h41_companion_period_deriv (J : PeriodPair) (a z : ℂ) (ha : a ∉ J.lattice) (l : J.lattice) (hz : z ∉ J.lattice) :
+    deriv (h41Companion J a) (z+(l:ℂ))=h41SecondMultiplier J a l*deriv (h41Companion J a) z+h41Shear J a l*deriv (h37Hermite J a) z := by
+  classical
+  by_cases h : 2*a ∈ J.lattice
+  · simp only [h41Companion,h41SecondMultiplier,h41Shear,ite_eq_left h]
+    rw [h40_second_period_deriv J a ha l z hz]
+    ring
+  · have hn : -a ∉ J.lattice := fun hm => ha (by simpa using J.lattice.neg_mem hm)
+    simpa only [h41Companion,h41SecondMultiplier,h41Shear,ite_eq_right h,zero_mul,add_zero] using h37_hermite_period_deriv J (-a) hn l z hz
+
+theorem h41_multiplier_determinant (J : PeriodPair) (a : ℂ) (ha : a ∉ J.lattice) (l : J.lattice) :
+    h37BlochMultiplier J a l*h41SecondMultiplier J a l=1 := by
+  classical
+  by_cases h : 2*a ∈ J.lattice
+  · simpa only [h41SecondMultiplier,ite_eq_left h,pow_two] using h40_half_multiplier_sq J a ha h l
+  · simpa only [h41SecondMultiplier,ite_eq_right h] using h37_hermite_multiplier_inverse J a l
+
+set_option maxHeartbeats 3000000 in
+/-- Every finite spectral value has an actual preimage off the lattice.
+If a value were omitted, the reciprocal of wp minus that value, filled
+with zero at its double poles, would be a nonzero entire elliptic function
+vanishing at zero. Liouville rules this out. -/
+theorem h41_wp_attains_off_lattice (J : PeriodPair) (c : ℂ) :
+    ∃ a : ℂ, a ∉ J.lattice ∧ J.weierstrassP a=c := by
+  classical
+  by_contra hn
+  have hne (z : ℂ) (hz : z ∉ J.lattice) : J.weierstrassP z-c≠0 := by
+    intro h
+    exact hn ⟨z,hz,sub_eq_zero.mp h⟩
+  let F : ℂ → ℂ := fun z => if z ∈ J.lattice then 0 else (J.weierstrassP z-c)⁻¹
+  have hp (l : J.lattice) : Function.Periodic F (l:ℂ) := by
+    intro z
+    have hm : z+(l:ℂ) ∈ J.lattice ↔ z ∈ J.lattice :=
+      ⟨fun h => by simpa using J.lattice.sub_mem h l.property,fun h => J.lattice.add_mem h l.property⟩
+    dsimp [F]
+    rw [hm,J.periodic_weierstrassP l z]
+  let R := fun z : ℂ => z^2/(1+z^2*(J.weierstrassPExcept 0 z-c))
+  have hden : AnalyticAt ℂ (fun z : ℂ => 1+z^2*(J.weierstrassPExcept 0 z-c)) 0 :=
+    analyticAt_const.add ((analyticAt_id.pow 2).mul ((J.analyticAt_weierstrassPExcept 0).sub analyticAt_const))
+  have hden0 : 1+(0:ℂ)^2*(J.weierstrassPExcept 0 0-c)≠0 := by simp
+  have hR : AnalyticAt ℂ R 0 := (analyticAt_id.pow 2).div hden hden0
+  have hnear : ∀ᶠ z in 𝓝 (0:ℂ), z ∈ ((↑J.lattice : Set ℂ) \ {0})ᶜ := J.compl_lattice_sdiff_singleton_mem_nhds (0:ℂ)
+  have he : F =ᶠ[𝓝 (0:ℂ)] R := by
+    filter_upwards [hnear] with z hz
+    by_cases h0 : z=0
+    · subst z
+      simp [F,R,J.lattice.zero_mem]
+    · have hnot : z ∉ J.lattice := fun h => (show z ∉ ((↑J.lattice : Set ℂ) \ {0}) from hz) ⟨h,by simpa using h0⟩
+      have hP := (h24_classical_regular_part J).2.2 z
+      have hh : J.weierstrassP z-c=(1+z^2*(J.weierstrassPExcept 0 z-c))/z^2 := by
+        field_simp [h0] at hP ⊢
+        linear_combination hP
+      change (if z ∈ J.lattice then 0 else (J.weierstrassP z-c)⁻¹)=R z
+      rw [ite_eq_right hnot,hh,inv_div]
+  have hF0 : DifferentiableAt ℂ F 0 := (hR.congr he.symm).differentiableAt
+  have hd : Differentiable ℂ F := by
+    intro z
+    by_cases hz : z ∈ J.lattice
+    · let l : J.lattice := ⟨z,hz⟩
+      have heq : (fun w : ℂ => F (w-z))=F := by
+        funext w
+        have hh := hp l (w-z)
+        change F (w-z+z)=F (w-z) at hh
+        simpa only [sub_add_cancel] using hh.symm
+      have hfun : DifferentiableAt ℂ F (z-z) := by rw [sub_self]; exact hF0
+      have hg : DifferentiableAt ℂ (fun w : ℂ => w-z) z := ((hasDerivAt_id z).sub_const z).differentiableAt
+      have hh := DifferentiableAt.comp (f := fun w : ℂ => w-z) (g := F) z hfun hg
+      change DifferentiableAt ℂ (fun w : ℂ => F (w-z)) z at hh
+      rwa [heq] at hh
+    · have heq : F =ᶠ[𝓝 z] (fun w => (J.weierstrassP w-c)⁻¹) := by
+        filter_upwards [J.isClosed_lattice.isOpen_compl.mem_nhds hz] with w hw
+        exact ite_eq_right hw
+      have hh := (((J.analyticOnNhd_weierstrassP z hz).sub analyticAt_const).inv (hne z hz)).differentiableAt.hasDerivAt
+      exact (hh.congr_of_eventuallyEq heq).differentiableAt
+  let a := h36Base J
+  have ha : a ∉ J.lattice := h36_base_regular J
+  have hf := h36_entire_elliptic_constant J F hd hp a
+  have hFz : F 0=0 := by simp [F,J.lattice.zero_mem]
+  have hFa : F a≠0 := by simpa only [F,ite_eq_right ha] using inv_ne_zero (hne a ha)
+  exact hFa (hf.trans hFz)
+
+/-- The actual classical parameter at zero energy is the real half period. -/
+theorem h41_zero_energy_parameter {C K lam : ℝ} (b : RadiationCycle C K lam)
+    (d : RadiationCycle C (-K) lam) :
+    let J := h24ScalarPeriods b d
+    let a : ℂ := ((b.L/2:ℝ):ℂ)
+    a ∉ J.lattice ∧ 2*a ∈ J.lattice ∧ J.weierstrassP a=2*(K:ℂ)/3 := by
+  dsimp only
+  let J := h24ScalarPeriods b d
+  have ht : b.L/2 ∈ Set.Ioo 0 b.L := ⟨half_pos b.L_pos,by linarith [b.L_pos]⟩
+  have hn := (h24_real_off_lattices b d (b.L/2) ht).2.1
+  refine ⟨hn,?_,?_⟩
+  · have he : (2:ℂ)*((b.L/2:ℝ):ℂ)=(b.L:ℂ) := by push_cast; ring
+    rw [he]
+    exact J.ω₁_mem_lattice
+  · rw [(h24_real_lattice_values b d (b.L/2) ht).2]
+    have hA : (b.a (b.L/2))^2=b.M := by rw [(h4_cycle_quarter_shift b).2.2,Real.sq_sqrt b.M_pos.le]
+    rw [hA]
+    have hC : C/b.M=K+lam*b.M := (div_eq_iff (ne_of_gt b.M_pos)).2 (by rw [b.turning]; ring)
+    rw [hC]
+    push_cast
+    ring
+
+/-- No real nonzero energy can have a half-period spectral parameter. -/
+theorem h41_half_parameter_real_zero {C K lam E : ℝ} (b : RadiationCycle C K lam)
+    (d : RadiationCycle C (-K) lam) (a : ℂ)
+    (ha : a ∉ (h24ScalarPeriods b d).lattice) (h2 : 2*a ∈ (h24ScalarPeriods b d).lattice)
+    (hE : (h24ScalarPeriods b d).weierstrassP a=2*(K:ℂ)/3-(E:ℂ)) : E=0 := by
+  let J := h24ScalarPeriods b d
+  have hD : J.derivWeierstrassP a=0 := by
+    rw [← J.deriv_weierstrassP]
+    exact h40_wp_half_deriv_zero J a ha h2
+  have hp := J.derivWeierstrassP_sq a ha
+  rw [hD,hE,(h24_actual_lattice_invariants b d).2.2.1,(h24_actual_lattice_invariants b d).2.2.2] at hp
+  have hr : (0:ℝ)=4*(2*K/3-E)^3-g2 C K lam*(2*K/3-E)-g3 C K lam := by
+    exact_mod_cast (show (0:ℂ)=4*(2*(K:ℂ)/3-(E:ℂ))^3-(g2 C K lam:ℂ)*(2*(K:ℂ)/3-(E:ℂ))-(g3 C K lam:ℂ) from by simpa only [zero_pow (by decide : (2:ℕ)≠0)] using hp)
+  rw [cubic_factor] at hr
+  have hpos : 0 < (2*K/3-E+K/3)^2+4*C*lam := by nlinarith [sq_nonneg (2*K/3-E+K/3),mul_pos b.C_pos b.lam_pos]
+  have h := (mul_eq_zero.mp hr.symm).resolve_right (ne_of_gt hpos)
+  linarith
+
+/-- Every real energy is covered by a genuine classical basis, with the
+half-period branch chosen at zero energy and no half-period at E ≠ 0. -/
+theorem h41_all_real_energy_parameters {C K lam : ℝ} (b : RadiationCycle C K lam)
+    (d : RadiationCycle C (-K) lam) (E : ℝ) :
+    ∃ a : ℂ, a ∉ (h24ScalarPeriods b d).lattice ∧
+      (h24ScalarPeriods b d).weierstrassP a=2*(K:ℂ)/3-(E:ℂ) ∧
+      (2*a ∈ (h24ScalarPeriods b d).lattice ↔ E=0) := by
+  by_cases h : E=0
+  · subst E
+    obtain ⟨hn,h2,hp⟩ := h41_zero_energy_parameter b d
+    exact ⟨((b.L/2:ℝ):ℂ),hn,by simpa using hp,⟨fun _ => rfl,fun _ => h2⟩⟩
+  · obtain ⟨a,ha,hp⟩ := h41_wp_attains_off_lattice (h24ScalarPeriods b d) (2*(K:ℂ)/3-(E:ℂ))
+    exact ⟨a,ha,hp,⟨fun h2 => h41_half_parameter_real_zero b d a ha h2 hp,fun hz => (h hz).elim⟩⟩
+
+/-- The actual period lattice vector along the real cosmological cycle. -/
+noncomputable def h41RealPeriod {C K lam : ℝ} (b : RadiationCycle C K lam)
+    (d : RadiationCycle C (-K) lam) : (h24ScalarPeriods b d).lattice :=
+  ⟨(b.L:ℂ),(h24ScalarPeriods b d).ω₁_mem_lattice⟩
+
+/-- Every complex Cauchy datum is attained by a pair of real globally regular
+solutions. There is no spectral or initial-data restriction here. -/
+theorem h41_complex_canonical_exists {C K lam : ℝ} (b : RadiationCycle C K lam) (E s : ℝ)
+    (hs : b.a s≠0) (u w : ℂ) :
+    ∃ q₁ r₁ q₂ r₂ : ℝ → ℝ, CycleRegular b E q₁ r₁ ∧ CycleRegular b E q₂ r₂ ∧
+      h41Value b q₁ q₂ s=u ∧ h41Jet b E q₁ r₁ q₂ r₂ s=w := by
+  obtain ⟨q₁,r₁,h₁,hu₁,hw₁,_,_⟩ := fg9_scalar_canonical_cauchy b E s u.re w.re hs
+  obtain ⟨q₂,r₂,h₂,hu₂,hw₂,_,_⟩ := fg9_scalar_canonical_cauchy b E s u.im w.im hs
+  refine ⟨q₁,r₁,q₂,r₂,h₁,h₂,?_,?_⟩
+  · unfold h41Value
+    rw [hu₁,hu₂]
+    apply Complex.ext
+    · simp [Complex.add_re,Complex.mul_re]
+    · simp [Complex.add_im,Complex.mul_im]
+  · unfold h41Jet
+    rw [hw₁,hw₂]
+    apply Complex.ext
+    · simp [Complex.add_re,Complex.mul_re]
+    · simp [Complex.add_im,Complex.mul_im]
+
+/-- Actual global classical basis and its canonical crossing continuation,
+for any regular spectral parameter with the stated physical energy. -/
+theorem h41_canonical_hermite_basis {C K lam E : ℝ} (b : RadiationCycle C K lam)
+    (d : RadiationCycle C (-K) lam) (a : ℂ)
+    (ha : a ∉ (h24ScalarPeriods b d).lattice)
+    (hE : (h24ScalarPeriods b d).weierstrassP a=2*(K:ℂ)/3-(E:ℂ))
+    (q₁ r₁ q₂ r₂ : ℝ → ℝ) (h₁ : CycleRegular b E q₁ r₁) (h₂ : CycleRegular b E q₂ r₂)
+    (s : ℝ) (hs : b.a s≠0) :
+    let J := h24ScalarPeriods b d
+    let F := h37Hermite J a
+    let G := h41Companion J a
+    ∃ A B : ℂ, (∀ t, b.a t≠0 →
+      h41Value b q₁ q₂ t=A*F (t:ℂ)+B*G (t:ℂ) ∧
+      h41Jet b E q₁ r₁ q₂ r₂ t=A*deriv F (t:ℂ)+B*deriv G (t:ℂ)) ∧
+      (∀ t, b.a t=0 → ∃ H : ℂ → ℂ, MeromorphicAt H 0 ∧
+        (∀ᶠ x in 𝓝 t, H ((x-t:ℝ):ℂ)=h41Value b q₁ q₂ x) ∧
+        (fun z : ℂ => A*F (z+(t:ℂ))+B*G (z+(t:ℂ))) =ᶠ[𝓝[≠] (0:ℂ)] H) := by
+  dsimp only
+  let J := h24ScalarPeriods b d
+  have hsJ : (s:ℂ) ∉ J.lattice := fun h => hs ((h41_real_scalar_lattice b d s).1 h)
+  exact h41_global_basis_matching b d a (h37Hermite J a) (h41Companion J a)
+    (h40HermiteNumerator J a) (h41CompanionNumerator J a) hE
+    (h40_hermite_numerator_analytic J a) (h41_companion_numerator_analytic J a)
+    (h40_hermite_quotient J a) (h41_companion_quotient J a)
+    (fun z hz => h37_hermite_ode J a z ha hz) (fun z hz => h41_companion_ode J a z ha hz)
+    q₁ r₁ q₂ r₂ h₁ h₂ s hs (h41_companion_independent J a (s:ℂ) ha hsJ)
+
+set_option maxHeartbeats 5000000 in
+/-- This is the full actual period action for arbitrary complexified canonical
+Cauchy trajectories. In the nonbranch case it is diagonal in the Hermite
+basis, even at a repeated multiplier; at the half period it is triangular.
+The same fixed coefficients represent the trajectory on EVERY regular
+interval, and every crossing has the same punctured meromorphic germ. -/
+theorem h41_canonical_hermite_monodromy {C K lam E : ℝ} (b : RadiationCycle C K lam)
+    (d : RadiationCycle C (-K) lam) (a : ℂ)
+    (ha : a ∉ (h24ScalarPeriods b d).lattice)
+    (hE : (h24ScalarPeriods b d).weierstrassP a=2*(K:ℂ)/3-(E:ℂ))
+    (q₁ r₁ q₂ r₂ : ℝ → ℝ) (h₁ : CycleRegular b E q₁ r₁) (h₂ : CycleRegular b E q₂ r₂)
+    (s : ℝ) (hs : b.a s≠0) :
+    let J := h24ScalarPeriods b d
+    let F := h37Hermite J a
+    let G := h41Companion J a
+    let l := h41RealPeriod b d
+    let m := h37BlochMultiplier J a l
+    let n := h41SecondMultiplier J a l
+    let k := h41Shear J a l
+    ∃ A B : ℂ, (∀ t, b.a t≠0 →
+      h41Value b q₁ q₂ t=A*F (t:ℂ)+B*G (t:ℂ) ∧
+      h41Jet b E q₁ r₁ q₂ r₂ t=A*deriv F (t:ℂ)+B*deriv G (t:ℂ) ∧
+      h41Value b q₁ q₂ (t+b.L)=(A*m+B*k)*F (t:ℂ)+(B*n)*G (t:ℂ) ∧
+      h41Jet b E q₁ r₁ q₂ r₂ (t+b.L)=(A*m+B*k)*deriv F (t:ℂ)+(B*n)*deriv G (t:ℂ)) ∧
+      (∀ t, b.a t=0 → ∃ H : ℂ → ℂ, MeromorphicAt H 0 ∧
+        (∀ᶠ x in 𝓝 t, H ((x-t:ℝ):ℂ)=h41Value b q₁ q₂ x) ∧
+        (fun z : ℂ => A*F (z+(t:ℂ))+B*G (z+(t:ℂ))) =ᶠ[𝓝[≠] (0:ℂ)] H) := by
+  dsimp only
+  let J := h24ScalarPeriods b d
+  let l := h41RealPeriod b d
+  obtain ⟨A,B,hglobal,hcross⟩ := h41_canonical_hermite_basis b d a ha hE q₁ r₁ q₂ r₂ h₁ h₂ s hs
+  refine ⟨A,B,?_,hcross⟩
+  intro t ht
+  have htJ : (t:ℂ) ∉ J.lattice := fun h => ht ((h41_real_scalar_lattice b d t).1 h)
+  have htp : b.a (t+b.L)≠0 := by rw [b.anti]; exact neg_ne_zero.mpr ht
+  have he : ((t+b.L:ℝ):ℂ)=(t:ℂ)+(l:ℂ) := by simp [l,h41RealPeriod]
+  have hp := hglobal (t+b.L) htp
+  rw [he,h37_hermite_period J a ha l (t:ℂ),h41_companion_period J a (t:ℂ) ha l htJ,
+    h37_hermite_period_deriv J a ha l (t:ℂ) htJ,h41_companion_period_deriv J a (t:ℂ) ha l htJ] at hp
+  refine ⟨(hglobal t ht).1,(hglobal t ht).2,?_,?_⟩
+  · rw [hp.1]; ring
+  · rw [hp.2]; ring
+
+end LemScalar
+
+namespace LemScalar
+open Complex Filter Topology
+open scoped Matrix
+
+/-- The globally regular system is linear over the real scalars, including
+at the crossings; no new local integration constants are introduced. -/
+theorem h41_regular_linear {C K lam : ℝ} (b : RadiationCycle C K lam) (E A B : ℝ)
+    (q₁ r₁ q₂ r₂ : ℝ → ℝ) (h₁ : CycleRegular b E q₁ r₁) (h₂ : CycleRegular b E q₂ r₂) :
+    CycleRegular b E (fun t => A*q₁ t+B*q₂ t) (fun t => A*r₁ t+B*r₂ t) := by
+  constructor
+  · intro t
+    exact (((h₁.1 t).const_mul A).add ((h₂.1 t).const_mul B)).congr_deriv (by ring)
+  · intro t
+    exact (((h₁.2 t).const_mul A).add ((h₂.2 t).const_mul B)).congr_deriv (by ring)
+
+set_option maxHeartbeats 4000000 in
+/-- The normalized *real* canonical Cauchy fundamental matrix acts on the
+actual classical complex solutions by complexification, including after
+crossing arbitrarily many zeros. -/
+theorem h41_constructive_action_on_classical {C K lam E : ℝ} (b : RadiationCycle C K lam)
+    (d : RadiationCycle C (-K) lam) (a : ℂ) (F N : ℂ → ℂ)
+    (hE : (h24ScalarPeriods b d).weierstrassP a=2*(K:ℂ)/3-(E:ℂ))
+    (hN : ∀ z, AnalyticAt ℂ N z) (hquot : ∀ z, F z=N z/h25Sigma (h24ScalarPeriods b d) z)
+    (hode : ∀ z, z ∉ (h24ScalarPeriods b d).lattice → HasDerivAt (deriv F)
+      ((2*(h24ScalarPeriods b d).weierstrassP z+(h24ScalarPeriods b d).weierstrassP a)*F z) z)
+    (q₁ r₁ q₂ r₂ : ℝ → ℝ) (h₁ : CycleRegular b E q₁ r₁) (h₂ : CycleRegular b E q₂ r₂)
+    (s : ℝ) (hs : b.a s≠0)
+    (hu₁ : q₁ s/b.a s=1) (hw₁ : allEnergyW (b.a s) (b.v s) (allEnergyF (b.a s) (b.v s) C K E) (q₁ s) (r₁ s)=0)
+    (hu₂ : q₂ s/b.a s=0) (hw₂ : allEnergyW (b.a s) (b.v s) (allEnergyF (b.a s) (b.v s) C K E) (q₂ s) (r₂ s)=1) :
+    ∀ t, b.a t≠0 →
+      F (t:ℂ)=F (s:ℂ)*(q₁ t/b.a t:ℝ)+deriv F (s:ℂ)*(q₂ t/b.a t:ℝ) ∧
+      deriv F (t:ℂ)=F (s:ℂ)*(allEnergyW (b.a t) (b.v t) (allEnergyF (b.a t) (b.v t) C K E) (q₁ t) (r₁ t):ℝ)+
+        deriv F (s:ℂ)*(allEnergyW (b.a t) (b.v t) (allEnergyF (b.a t) (b.v t) C K E) (q₂ t) (r₂ t):ℝ) := by
+  let u := F (s:ℂ)
+  let w := deriv F (s:ℂ)
+  let Qr := fun t => u.re*q₁ t+w.re*q₂ t
+  let Rr := fun t => u.re*r₁ t+w.re*r₂ t
+  let Qi := fun t => u.im*q₁ t+w.im*q₂ t
+  let Ri := fun t => u.im*r₁ t+w.im*r₂ t
+  have hR : CycleRegular b E Qr Rr := h41_regular_linear b E u.re w.re q₁ r₁ q₂ r₂ h₁ h₂
+  have hI : CycleRegular b E Qi Ri := h41_regular_linear b E u.im w.im q₁ r₁ q₂ r₂ h₁ h₂
+  have hv (t : ℝ) : h41Value b Qr Qi t=u*(q₁ t/b.a t:ℝ)+w*(q₂ t/b.a t:ℝ) := by
+    apply Complex.ext
+    all_goals
+      simp only [h41Value,Qr,Qi,Complex.add_re,Complex.add_im,Complex.mul_re,Complex.mul_im,Complex.ofReal_re,Complex.ofReal_im,Complex.I_re,Complex.I_im,div_eq_mul_inv]
+      ring
+  have hj (t : ℝ) : h41Jet b E Qr Rr Qi Ri t=
+      u*(allEnergyW (b.a t) (b.v t) (allEnergyF (b.a t) (b.v t) C K E) (q₁ t) (r₁ t):ℝ)+
+        w*(allEnergyW (b.a t) (b.v t) (allEnergyF (b.a t) (b.v t) C K E) (q₂ t) (r₂ t):ℝ) := by
+    apply Complex.ext
+    all_goals
+      simp only [h41Jet,Qr,Rr,Qi,Ri,allEnergyW,Complex.add_re,Complex.add_im,Complex.mul_re,Complex.mul_im,Complex.ofReal_re,Complex.ofReal_im,Complex.I_re,Complex.I_im,div_eq_mul_inv]
+      ring
+  have hu0 : F (s:ℂ)=h41Value b Qr Qi s := by rw [hv,hu₁,hu₂]; simp [u]
+  have hw0 : deriv F (s:ℂ)=h41Jet b E Qr Rr Qi Ri s := by rw [hj,hw₁,hw₂]; simp [w]
+  intro t ht
+  have hm := h41_global_canonical_matching b d a F N hE hN hquot hode Qr Rr Qi Ri hR hI s hs hu0 hw0 t ht
+  exact ⟨hm.1.trans (hv t),hm.2.trans (hj t)⟩
+
+noncomputable def h41HermiteMatrix (J : PeriodPair) (a z : ℂ) : Matrix (Fin 2) (Fin 2) ℂ :=
+  !![h37Hermite J a z, h41Companion J a z; deriv (h37Hermite J a) z, deriv (h41Companion J a) z]
+
+noncomputable def h41BlochMatrix (J : PeriodPair) (a : ℂ) (l : J.lattice) : Matrix (Fin 2) (Fin 2) ℂ :=
+  !![h37BlochMultiplier J a l, h41Shear J a l; 0, h41SecondMultiplier J a l]
+
+noncomputable def h41CanonicalMatrix {C K lam : ℝ} (b : RadiationCycle C K lam) (E : ℝ)
+    (q₁ r₁ q₂ r₂ : ℝ → ℝ) (t : ℝ) : Matrix (Fin 2) (Fin 2) ℂ :=
+  !![((q₁ t/b.a t:ℝ):ℂ), ((q₂ t/b.a t:ℝ):ℂ);
+    (allEnergyW (b.a t) (b.v t) (allEnergyF (b.a t) (b.v t) C K E) (q₁ t) (r₁ t):ℝ),
+    (allEnergyW (b.a t) (b.v t) (allEnergyF (b.a t) (b.v t) C K E) (q₂ t) (r₂ t):ℝ)]
+
+set_option maxHeartbeats 5000000 in
+/-- Exact conjugacy of the actual constructive Cauchy monodromy and the
+classical Bloch matrix. The transition matrix is invertible, by the global
+Wronskian theorem. This is an identity of actual matrices, not just traces. -/
+theorem h41_canonical_cauchy_conjugacy {C K lam E : ℝ} (b : RadiationCycle C K lam)
+    (d : RadiationCycle C (-K) lam) (a : ℂ)
+    (ha : a ∉ (h24ScalarPeriods b d).lattice)
+    (hE : (h24ScalarPeriods b d).weierstrassP a=2*(K:ℂ)/3-(E:ℂ))
+    (q₁ r₁ q₂ r₂ : ℝ → ℝ) (h₁ : CycleRegular b E q₁ r₁) (h₂ : CycleRegular b E q₂ r₂)
+    (s : ℝ) (hs : b.a s≠0)
+    (hu₁ : q₁ s/b.a s=1) (hw₁ : allEnergyW (b.a s) (b.v s) (allEnergyF (b.a s) (b.v s) C K E) (q₁ s) (r₁ s)=0)
+    (hu₂ : q₂ s/b.a s=0) (hw₂ : allEnergyW (b.a s) (b.v s) (allEnergyF (b.a s) (b.v s) C K E) (q₂ s) (r₂ s)=1) :
+    let J := h24ScalarPeriods b d
+    let S := h41HermiteMatrix J a (s:ℂ)
+    let B := h41BlochMatrix J a (h41RealPeriod b d)
+    let T := h41CanonicalMatrix b E q₁ r₁ q₂ r₂ (s+b.L)
+    Matrix.det S≠0 ∧ T*S=S*B := by
+  dsimp only
+  let J := h24ScalarPeriods b d
+  let l := h41RealPeriod b d
+  let F := h37Hermite J a
+  let G := h41Companion J a
+  have hsJ : (s:ℂ) ∉ J.lattice := fun h => hs ((h41_real_scalar_lattice b d s).1 h)
+  have hsp : b.a (s+b.L)≠0 := by rw [b.anti]; exact neg_ne_zero.mpr hs
+  have hF := h41_constructive_action_on_classical b d a F (h40HermiteNumerator J a) hE
+    (h40_hermite_numerator_analytic J a) (h40_hermite_quotient J a) (fun z hz => h37_hermite_ode J a z ha hz)
+    q₁ r₁ q₂ r₂ h₁ h₂ s hs hu₁ hw₁ hu₂ hw₂ (s+b.L) hsp
+  have hG := h41_constructive_action_on_classical b d a G (h41CompanionNumerator J a) hE
+    (h41_companion_numerator_analytic J a) (h41_companion_quotient J a) (fun z hz => h41_companion_ode J a z ha hz)
+    q₁ r₁ q₂ r₂ h₁ h₂ s hs hu₁ hw₁ hu₂ hw₂ (s+b.L) hsp
+  have he : ((s+b.L:ℝ):ℂ)=(s:ℂ)+(l:ℂ) := by simp [l,h41RealPeriod]
+  dsimp only [F] at hF
+  dsimp only [G] at hG
+  rw [he,h37_hermite_period J a ha l (s:ℂ),h37_hermite_period_deriv J a ha l (s:ℂ) hsJ] at hF
+  rw [he,h41_companion_period J a (s:ℂ) ha l hsJ,h41_companion_period_deriv J a (s:ℂ) ha l hsJ] at hG
+  constructor
+  · simpa [h41HermiteMatrix,Matrix.det_fin_two,mul_comm] using h41_companion_independent J a (s:ℂ) ha hsJ
+  · ext i j
+    fin_cases i <;> fin_cases j
+    all_goals simp [h41CanonicalMatrix,h41HermiteMatrix,h41BlochMatrix,Matrix.mul_apply,Fin.sum_univ_two]
+    · linear_combination -hF.1
+    · linear_combination -hG.1
+    · linear_combination -hF.2
+    · linear_combination -hG.2
+
+/-- The actual Bloch matrix has determinant one at every energy, including
+half-period branch points and nonbranch multiplier resonances. -/
+theorem h41_bloch_matrix_det (J : PeriodPair) (a : ℂ) (ha : a ∉ J.lattice) (l : J.lattice) :
+    Matrix.det (h41BlochMatrix J a l)=1 := by
+  simpa [h41BlochMatrix,Matrix.det_fin_two] using h41_multiplier_determinant J a ha l
+
+/-- The zero-energy drift coefficient can be read from the same classical
+quasiperiod. The odd primitive follows from parity and the actual derivative. -/
+theorem h41_squared_primitive_odd {C K lam : ℝ} (b : RadiationCycle C K lam) (t : ℝ) :
+    squaredPrimitive b.a (-t)= -squaredPrimitive b.a t := by
+  let F := fun x => squaredPrimitive b.a (-x)+squaredPrimitive b.a x
+  have h (x : ℝ) : HasDerivAt F 0 x := by
+    have h₁ := (squaredPrimitive_deriv b.a (-x) (cycle_continuous b)).comp x (hasDerivAt_id x).neg
+    have h₂ := squaredPrimitive_deriv b.a x (cycle_continuous b)
+    have hh := h₁.add h₂
+    change HasDerivAt F _ x at hh
+    apply hh.congr_deriv
+    rw [(h4_background_parity b x).1]
+    ring
+  have hconst := isOpen_univ.is_const_of_deriv_eq_zero isPreconnected_univ
+    (fun x _ => (h x).differentiableAt.differentiableWithinAt) (fun x _ => (h x).deriv) (Set.mem_univ t) (Set.mem_univ (0:ℝ))
+  have hzero : F 0=0 := by simp [F,squaredPrimitive]
+  rw [hzero] at hconst
+  change squaredPrimitive b.a (-t)+squaredPrimitive b.a t=0 at hconst
+  linarith
+
+theorem h41_real_zeta_odd {C K lam : ℝ} (b : RadiationCycle C K lam) (t : ℝ) :
+    h1RealZeta b (-t)= -h1RealZeta b t := by
+  unfold h1RealZeta
+  rw [(h4_background_parity b t).1,(h4_background_parity b t).2,h41_squared_primitive_odd b t,div_neg]
+  ring
+
+/-- The degenerate Hermite multiplier is one for the real half period and its
+shear is exactly the independently certified cosmological zero-mode drift
+criterion, not a new fitted constant. -/
+theorem h41_zero_energy_shear {C K lam : ℝ} (b : RadiationCycle C K lam)
+    (d : RadiationCycle C (-K) lam) :
+    let J := h24ScalarPeriods b d
+    let a : ℂ := ((b.L/2:ℝ):ℂ)
+    let l := h41RealPeriod b d
+    h37BlochMultiplier J a l=1 ∧ h41SecondMultiplier J a l=1 ∧
+      h41Shear J a l=((K*b.L+2*lam*squaredPrimitive b.a b.L:ℝ):ℂ) := by
+  classical
+  dsimp only
+  let J := h24ScalarPeriods b d
+  let a : ℂ := ((b.L/2:ℝ):ℂ)
+  let l := h41RealPeriod b d
+  obtain ⟨ha,h2,hp⟩ := h41_zero_energy_parameter b d
+  have hl : (l:ℂ)=2*a := by dsimp [l,h41RealPeriod,a]; push_cast; ring
+  have hh : (l:ℂ)/2=a := by rw [hl]; ring
+  have hη : h36Eta J l=2*h25Zeta J a := by
+    rw [h36_eta_half J l (by rwa [hh]),hh]
+  have hm : h37BlochMultiplier J a l=1 := by
+    unfold h37BlochMultiplier
+    rw [hη,hl,show 2*h25Zeta J a*a-2*a*h25Zeta J a=0 by ring,Complex.exp_zero]
+  have hinc := h1_zeta_period_increment b (-(b.L/2))
+  rw [show -(b.L/2)+b.L=b.L/2 by ring,h41_real_zeta_odd b (b.L/2)] at hinc
+  have hζ : h25Zeta J a=(h1RealZeta b (b.L/2):ℂ) := h36_scalar_real_half_zeta b d
+  have hcast : (2:ℂ)*(h1RealZeta b (b.L/2):ℂ)=((K*b.L/3+2*lam*squaredPrimitive b.a b.L:ℝ):ℂ) := by
+    exact_mod_cast (show 2*h1RealZeta b (b.L/2)=K*b.L/3+2*lam*squaredPrimitive b.a b.L by linarith)
+  refine ⟨hm,?_,?_⟩
+  · simp only [h41SecondMultiplier,ite_eq_left h2,hm]
+  · simp only [h41Shear,ite_eq_left h2,hm,one_mul]
+    rw [hη,hζ,hcast,hp]
+    change ((K*b.L/3+2*lam*squaredPrimitive b.a b.L:ℝ):ℂ)+(b.L:ℂ)*(2*(K:ℂ)/3)=_
+    push_cast
+    ring
+
+end LemScalar
+
+#print axioms LemScalar.h40_wp_half_deriv_zero
+#print axioms LemScalar.h40_addition_parameter_deriv
+#print axioms LemScalar.h40_hermite_quotient
+#print axioms LemScalar.h40_hermite_numerator_analytic
+#print axioms LemScalar.h40_second_numerator_analytic
+#print axioms LemScalar.h40_second_analytic
+#print axioms LemScalar.h40_second_factor
+#print axioms LemScalar.h40_second_ode_regular
+#print axioms LemScalar.h40_second_ode
+#print axioms LemScalar.h40_second_wronskian_constant
+#print axioms LemScalar.h40_second_independent
+#print axioms LemScalar.h40_second_period
+#print axioms LemScalar.h40_second_period_deriv
+#print axioms LemScalar.h40_half_multiplier_sq
+#print axioms LemScalar.h41_real_scalar_lattice
+#print axioms LemScalar.h41_real_scalar_potential
+#print axioms LemScalar.h41_real_solution_jet
+#print axioms LemScalar.h41_canonical_complex_jet
+#print axioms LemScalar.h41_real_complex_wronskian
+#print axioms LemScalar.h41_local_cauchy_unique
+#print axioms LemScalar.h41_pullback_punctured
+#print axioms LemScalar.h41_crossing_isolated
+#print axioms LemScalar.h41_canonical_crossing_germ
+#print axioms LemScalar.h41_shifted_sigma_quotient_meromorphic
+#print axioms LemScalar.h41_global_canonical_matching
+#print axioms LemScalar.h41_crossing_germs_equal
+#print axioms LemScalar.h41_global_basis_matching
+#print axioms LemScalar.h41_companion_numerator_analytic
+#print axioms LemScalar.h41_companion_quotient
+#print axioms LemScalar.h41_companion_ode
+#print axioms LemScalar.h41_companion_independent
+#print axioms LemScalar.h41_companion_period
+#print axioms LemScalar.h41_companion_period_deriv
+#print axioms LemScalar.h41_multiplier_determinant
+#print axioms LemScalar.h41_wp_attains_off_lattice
+#print axioms LemScalar.h41_zero_energy_parameter
+#print axioms LemScalar.h41_half_parameter_real_zero
+#print axioms LemScalar.h41_all_real_energy_parameters
+#print axioms LemScalar.h41_complex_canonical_exists
+#print axioms LemScalar.h41_canonical_hermite_basis
+#print axioms LemScalar.h41_canonical_hermite_monodromy
+#print axioms LemScalar.h41_regular_linear
+#print axioms LemScalar.h41_constructive_action_on_classical
+#print axioms LemScalar.h41_canonical_cauchy_conjugacy
+#print axioms LemScalar.h41_bloch_matrix_det
+#print axioms LemScalar.h41_squared_primitive_odd
+#print axioms LemScalar.h41_real_zeta_odd
+#print axioms LemScalar.h41_zero_energy_shear
