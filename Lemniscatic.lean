@@ -9048,8 +9048,8 @@ open Complex Filter Topology
 /-- The pole complement is connected: the lattice is countable in the real plane. -/
 theorem h36_regular_connected (J : PeriodPair) :
     IsConnected (↑J.lattice : Set ℂ)ᶜ := by
-  have hc : Countable J.lattice := Countable.of_injective
-    J.latticeEquivProd J.latticeEquivProd.injective
+  have hc : Countable J.lattice := by
+    first | exact J.latticeEquivProd.injective.countable | exact Countable.of_equiv _ J.latticeEquivProd.symm | infer_instance
   have hs : (↑J.lattice : Set ℂ).Countable := hc
   exact hs.isConnected_compl_of_one_lt_rank (by rw [Complex.rank_real_complex]; norm_num)
 
@@ -9070,7 +9070,9 @@ theorem h36_zeta_odd (J : PeriodPair) (z : ℂ) :
       intro w
       simpa using h36_zeta_term_neg (w:ℂ) z
     _ = -(∑' w : J.lattice, h25ZetaTerm ((-w:J.lattice):ℂ) z) := by rw [tsum_neg]
-    _ = _ := by rw [tsum_comp_neg]
+    _ = _ := by
+      congr 1
+      exact tsum_comp_neg (fun w : J.lattice => h25ZetaTerm (w:ℂ) z)
 
 theorem h36_sigma_factor_neg (w z : ℂ) :
     h25SigmaFactor w (-z) = h25SigmaFactor (-w) z := by
@@ -9088,7 +9090,7 @@ theorem h36_sigma_odd (J : PeriodPair) (z : ℂ) :
       apply tprod_congr
       intro w
       simpa using h36_sigma_factor_neg (w:ℂ) z
-    _ = _ := tprod_comp_neg _
+    _ = _ := tprod_comp_neg (fun w : J.lattice => h25SigmaFactor (w:ℂ) z)
 
 /-- A distinguished regular point is available without a choice of contour. -/
 noncomputable def h36Base (J : PeriodPair) : ℂ := J.ω₁/2
@@ -9131,7 +9133,7 @@ theorem h36_sigma_quasi_global (J : PeriodPair) (l : J.lattice) (z : ℂ) :
     change h36Multiplier J l = h25Sigma J (z+(l:ℂ))/h25Sigma J z *
       Complex.exp (-h36Eta J l*z) at h
     have hh := congrArg (fun u : ℂ => u*Complex.exp (h36Eta J l*z)*h25Sigma J z) h
-    simp only at hh
+    dsimp only at hh
     rw [mul_assoc (h25Sigma J (z+(l:ℂ))/h25Sigma J z), ← Complex.exp_add] at hh
     have he : -h36Eta J l*z+h36Eta J l*z=0 := by ring
     rw [he,Complex.exp_zero,mul_one,div_mul_cancel₀ _ (h32_sigma_nonzero_off_lattice J z hz)] at hh
@@ -9151,7 +9153,7 @@ theorem h36_sigma_simple_zero (J : PeriodPair) (l : J.lattice) :
     simpa [h32_sigma_zero_on_lattice J 0 J.lattice.zero_mem] using hh
   have hs' : HasDerivAt (fun z : ℂ => h25Sigma J (z+(l:ℂ))) (h36Multiplier J l) ((l:ℂ)-(l:ℂ)) := by
     simpa only [sub_self] using hs
-  have hh := hs'.comp (l:ℂ) ((hasDerivAt_id (l:ℂ)).sub_const (l:ℂ))
+  have hh := HasDerivAt.comp (f := fun z : ℂ => z-(l:ℂ)) (g := fun z : ℂ => h25Sigma J (z+(l:ℂ))) (l:ℂ) hs' ((hasDerivAt_id (l:ℂ)).sub_const (l:ℂ))
   have hfun : ((fun z : ℂ => h25Sigma J (z+(l:ℂ))) ∘ (fun z : ℂ => z-(l:ℂ))) = h25Sigma J := by
     funext z; simp
   rw [hfun] at hh
@@ -9185,7 +9187,7 @@ theorem h36_sigma_quasi_half (J : PeriodPair) (l : J.lattice) (h : (l:ℂ)/2 ∉
     linear_combination he
   have hc' : h36Multiplier J l = -Complex.exp (h36Eta J l*u) := by
     have hh := congrArg (fun x : ℂ => x*Complex.exp (h36Eta J l*u)) hc
-    simp only at hh
+    dsimp only at hh
     rw [mul_assoc,← Complex.exp_add,show h36Eta J l*(-u)+h36Eta J l*u=0 by ring,Complex.exp_zero,mul_one] at hh
     simpa using hh
   rw [h36_sigma_quasi_global J l z,hc']
@@ -9345,7 +9347,9 @@ theorem h36_zeta_regular_deriv_zero (J : PeriodPair) :
         · have he : h33ReducedTerm (w:ℂ)=h25ZetaTerm (w:ℂ) := by funext x; simp [h33ReducedTerm,hw0]
           rw [he]
           simpa using h25_zeta_term_deriv (w:ℂ) 0 (Ne.symm hw0)
-      simpa only [zero_add] using hh.add ih
+      have hsum := hh.add ih
+      change HasDerivAt (fun x => h33ReducedTerm (w:ℂ) x + ∑ v ∈ s, h33ReducedTerm (v:ℂ) x) (0+0) 0 at hsum
+      simpa only [zero_add] using hsum
   have hzlim : Tendsto (fun s : Finset J.lattice => deriv (fun x => ∑ w ∈ s, h33ReducedTerm (w:ℂ) x) 0) atTop (𝓝 0) := by
     apply tendsto_const_nhds.congr'
     filter_upwards with s
@@ -9374,7 +9378,8 @@ theorem h36_real_zeta_principal_limit {C K lam : ℝ} (b : RadiationCycle C K la
   have hp : Tendsto P (𝓝 (0:ℝ)) (𝓝 (0:ℂ)) := by
     have h1 : Tendsto (fun t : ℝ => deriv B (t:ℂ)/B (t:ℂ)) (𝓝 0) (𝓝 (0:ℂ)) := by
       have hh := (hB.deriv.continuousAt.tendsto.div hB.continuousAt.tendsto hBn).comp hcast
-      simpa only [Function.comp_apply,hBd0,zero_div] using hh
+      change Tendsto (fun t : ℝ => deriv B (t:ℂ)/B (t:ℂ)) (𝓝 0) (𝓝 (deriv B 0/B 0)) at hh
+      simpa only [hBd0,zero_div] using hh
     have h2c : Continuous (fun t : ℝ => (K:ℂ)*(t:ℂ)/3) := by fun_prop
     have h2 : Tendsto (fun t : ℝ => (K:ℂ)*(t:ℂ)/3) (𝓝 0) (𝓝 (0:ℂ)) := by
       simpa using (h2c.continuousAt (x := (0:ℝ))).tendsto
@@ -9459,10 +9464,14 @@ theorem h36_entire_elliptic_constant (J : PeriodPair) (F : ℂ → ℂ)
       rw [hrepr]
       simp only [l,sub_smul,Complex.real_smul,Complex.ofReal_intCast]
       ring
-    have hr0 : 0≤r-(m:ℝ) := by dsimp [m]; linarith [Int.floor_le r]
-    have hr1 : r-(m:ℝ)≤1 := by dsimp [m]; linarith [Int.lt_floor_add_one r]
-    have hs0 : 0≤s-(n:ℝ) := by dsimp [n]; linarith [Int.floor_le s]
-    have hs1 : s-(n:ℝ)≤1 := by dsimp [n]; linarith [Int.lt_floor_add_one s]
+    have hr0 : (0:ℝ) ≤ r-(m:ℝ) := sub_nonneg.mpr (Int.floor_le r)
+    have hr1 : r-(m:ℝ)≤1 := by
+      have hh : r < (m:ℝ)+1 := Int.lt_floor_add_one r
+      linarith
+    have hs0 : (0:ℝ) ≤ s-(n:ℝ) := sub_nonneg.mpr (Int.floor_le s)
+    have hs1 : s-(n:ℝ)≤1 := by
+      have hh : s < (n:ℝ)+1 := Int.lt_floor_add_one s
+      linarith
     have hball : w-l ∈ Metric.closedBall (0:ℂ) (‖J.ω₁‖+‖J.ω₂‖) := by
       rw [Metric.mem_closedBall,dist_zero_right,hsub]
       calc
@@ -9523,11 +9532,12 @@ theorem h36_addition_defect_analytic_zero (J : PeriodPair) (a : ℂ) (ha : a ∉
   have hshift : AnalyticAt ℂ (fun z : ℂ => z+a) 0 := analyticAt_id.add analyticAt_const
   have hza : AnalyticAt ℂ (fun z : ℂ => h25Zeta J (z+a)) 0 := by
     have hzeta' : AnalyticAt ℂ (h25Zeta J) ((fun z : ℂ => z+a) 0) := by simpa using hzeta
-    exact hzeta'.comp hshift
+    exact AnalyticAt.comp (f := fun z : ℂ => z+a) (g := h25Zeta J) hzeta' hshift
   have hA : AnalyticAt ℂ A 0 := (hza.sub analyticAt_const).sub (h36_zeta_regular_analytic J)
   have hA0 : A 0=0 := by simp [A,h36_zeta_regular_zero J]
   have hAd : deriv A 0 = -J.weierstrassP a := by
-    have hh := (h26_zeta_deriv J a ha).comp (0:ℂ) ((hasDerivAt_id (0:ℂ)).add_const a)
+    have hd : HasDerivAt (h25Zeta J) (-J.weierstrassP a) ((fun z : ℂ => z+a) 0) := by simpa using h26_zeta_deriv J a ha
+    have hh := HasDerivAt.comp (f := fun z : ℂ => z+a) (g := h25Zeta J) (0:ℂ) hd ((hasDerivAt_id (0:ℂ)).add_const a)
     have hr := (h36_zeta_regular_analytic J).differentiableAt.hasDerivAt
     rw [h36_zeta_regular_deriv_zero J] at hr
     have h := (hh.sub_const (h25Zeta J a)).sub hr
@@ -9538,7 +9548,7 @@ theorem h36_addition_defect_analytic_zero (J : PeriodPair) (a : ℂ) (ha : a ∉
   have hp : AnalyticAt ℂ (fun z : ℂ => J.weierstrassP (z+a)) 0 := by
     have hh : AnalyticAt ℂ J.weierstrassP ((fun z : ℂ => z+a) 0) := by
       simpa using J.analyticOnNhd_weierstrassP a ha
-    exact hh.comp hshift
+    exact AnalyticAt.comp (f := fun z : ℂ => z+a) (g := J.weierstrassP) hh hshift
   have hF : AnalyticAt ℂ F 0 := ((((analyticAt_const.mul hB).add (hA.pow 2)).sub (J.analyticAt_weierstrassPExcept 0)).sub hp).sub analyticAt_const
   have hF0 : F 0=0 := by
     dsimp [F]
@@ -9551,7 +9561,8 @@ theorem h36_addition_defect_analytic_zero (J : PeriodPair) (a : ℂ) (ha : a ∉
     exact hz ⟨hm,by simpa using hn⟩
   have hloc' : ∀ᶠ z in 𝓝 (0:ℂ), z+a ∉ J.lattice := by
     have h : Tendsto (fun z : ℂ => z+a) (𝓝 0) (𝓝 a) := by
-      simpa using (continuous_id.add continuous_const).continuousAt.tendsto (x := (0:ℂ))
+      have hc : Continuous (fun z : ℂ => z+a) := by fun_prop
+      simpa using (hc.continuousAt (x := (0:ℂ))).tendsto
     exact h.eventually (J.isClosed_lattice.isOpen_compl.mem_nhds ha)
   have he : h36AdditionDefect J a =ᶠ[𝓝 (0:ℂ)] F := by
     filter_upwards [hloc,hloc'] with z hz hza
@@ -9710,10 +9721,11 @@ theorem h37_hermite_analytic (J : PeriodPair) (a z : ℂ)
     (ha : a ∉ J.lattice) (hz : z ∉ J.lattice) : AnalyticAt ℂ (h37Hermite J a) z := by
   have hs := h26_sigma_entire J
   have hshift : AnalyticAt ℂ (fun w : ℂ => w+a) z := analyticAt_id.add analyticAt_const
-  have hn : AnalyticAt ℂ (fun w : ℂ => h25Sigma J (w+a)) z := (hs.analyticAt (z+a)).comp hshift
+  have hn : AnalyticAt ℂ (fun w : ℂ => h25Sigma J (w+a)) z := AnalyticAt.comp (f := fun w : ℂ => w+a) (g := h25Sigma J) (hs.analyticAt (z+a)) hshift
   have hd : AnalyticAt ℂ (fun w : ℂ => h25Sigma J w*h25Sigma J a) z := (hs.analyticAt z).mul analyticAt_const
   have he : AnalyticAt ℂ (fun w : ℂ => Complex.exp (-w*h25Zeta J a)) z :=
-    Complex.analyticAt_exp.comp (analyticAt_id.neg.mul analyticAt_const)
+    AnalyticAt.comp (f := fun w : ℂ => -w*h25Zeta J a) (g := Complex.exp)
+      ((Complex.differentiable_exp.analyticAt _)) (analyticAt_id.neg.mul analyticAt_const)
   exact (hn.div hd (mul_ne_zero (h32_sigma_nonzero_off_lattice J z hz) (h32_sigma_nonzero_off_lattice J a ha))).mul he
 
 theorem h37_hermite_nonzero (J : PeriodPair) (a z : ℂ)
@@ -9732,7 +9744,7 @@ theorem h37_hermite_deriv_regular (J : PeriodPair) (a z : ℂ)
   change HasDerivAt (h37Hermite J a) _ z at hh
   apply hh.congr_deriv
   unfold h37Hermite h36AddKernel
-  simp only [Function.comp_apply,Pi.div_apply,id_eq,mul_one,neg_one_mul]
+  simp only [Function.comp_apply,Pi.div_apply,Pi.neg_apply,id_eq,mul_one,neg_one_mul]
   field_simp [h32_sigma_nonzero_off_lattice J z hz,h32_sigma_nonzero_off_lattice J a ha]
   ring
 
@@ -9763,10 +9775,11 @@ theorem h37_hermite_ode_regular (J : PeriodPair) (a z : ℂ)
 /-- A point where both zeta arguments are regular exists arbitrarily near zero. -/
 theorem h37_regular_pair_exists (J : PeriodPair) (a : ℂ) (ha : a ∉ J.lattice) :
     ∃ z : ℂ, z ∉ J.lattice ∧ z+a ∉ J.lattice := by
-  have h1 := J.compl_lattice_sdiff_singleton_mem_nhds (0:ℂ)
+  have h1 : ∀ᶠ z in 𝓝 (0:ℂ), z ∈ (↑J.lattice \ {0})ᶜ := J.compl_lattice_sdiff_singleton_mem_nhds (0:ℂ)
   have h2 : ∀ᶠ z in 𝓝 (0:ℂ), z+a ∉ J.lattice := by
     have h : Tendsto (fun z : ℂ => z+a) (𝓝 0) (𝓝 a) := by
-      simpa using (continuous_id.add continuous_const).continuousAt.tendsto (x := (0:ℂ))
+      have hc : Continuous (fun z : ℂ => z+a) := by fun_prop
+      simpa using (hc.continuousAt (x := (0:ℂ))).tendsto
     exact h.eventually (J.isClosed_lattice.isOpen_compl.mem_nhds ha)
   have he : ∀ᶠ z in 𝓝[≠] (0:ℂ), z ∉ J.lattice ∧ z+a ∉ J.lattice := by
     filter_upwards [h1.filter_mono nhdsWithin_le_nhds,h2.filter_mono nhdsWithin_le_nhds,self_mem_nhdsWithin] with z hz hza hn
@@ -9806,8 +9819,7 @@ theorem h37_hermite_period (J : PeriodPair) (a : ℂ) (ha : a ∉ J.lattice) (l 
     rw [show z+(l:ℂ)+a=z+a+(l:ℂ) by ring,h36_sigma_quasi_global J l (z+a),h36_sigma_quasi_global J l z]
     rw [show h36Eta J l*(z+a)=h36Eta J l*z+h36Eta J l*a by ring,Complex.exp_add]
     rw [show -(z+(l:ℂ))*h25Zeta J a=-z*h25Zeta J a-(l:ℂ)*h25Zeta J a by ring,Complex.exp_sub,Complex.exp_sub]
-    field_simp [h36_multiplier_nonzero J l,Complex.exp_ne_zero,h32_sigma_nonzero_off_lattice J z hz,h32_sigma_nonzero_off_lattice J a ha]
-    ring
+    field_simp [h36_multiplier_nonzero J l,Complex.exp_ne_zero,h32_sigma_nonzero_off_lattice J z hz,h32_sigma_nonzero_off_lattice J a ha] <;> ring
 
 theorem h37_hermite_period_deriv (J : PeriodPair) (a : ℂ) (ha : a ∉ J.lattice) (l : J.lattice) (z : ℂ) (hz : z ∉ J.lattice) :
     deriv (h37Hermite J a) (z+(l:ℂ)) = h37BlochMultiplier J a l*deriv (h37Hermite J a) z := by
@@ -9831,8 +9843,7 @@ theorem h37_hermite_parameter_period (J : PeriodPair) (a : ℂ) (ha : a ∉ J.la
       h36_zeta_quasi_global J l a ha]
     rw [show h36Eta J l*(z+a)=h36Eta J l*z+h36Eta J l*a by ring,Complex.exp_add,
       show -z*(h25Zeta J a+h36Eta J l)=-z*h25Zeta J a-h36Eta J l*z by ring,Complex.exp_sub]
-    field_simp [h36_multiplier_nonzero J l,Complex.exp_ne_zero,h32_sigma_nonzero_off_lattice J z hz,h32_sigma_nonzero_off_lattice J a ha]
-    ring
+    field_simp [h36_multiplier_nonzero J l,Complex.exp_ne_zero,h32_sigma_nonzero_off_lattice J z hz,h32_sigma_nonzero_off_lattice J a ha] <;> ring
 
 /-- Opposite parameters have reciprocal multipliers, including resonances. -/
 theorem h37_hermite_multiplier_inverse (J : PeriodPair) (a : ℂ) (l : J.lattice) :
@@ -9878,7 +9889,7 @@ theorem h37_hermite_opposite_deriv_at (J : PeriodPair) (a : ℂ) (ha : a ∉ J.l
   have hh := (h1.div h2 (mul_ne_zero (h32_sigma_nonzero_off_lattice J a ha) (h32_sigma_nonzero_off_lattice J (-a) hn))).mul h3
   change HasDerivAt (h37Hermite J (-a)) _ a at hh
   apply hh.congr_deriv
-  simp only [Function.comp_apply,Pi.div_apply,id_eq,add_neg_cancel,h32_sigma_zero_on_lattice J 0 J.lattice.zero_mem,mul_one,one_mul,zero_mul,sub_zero,zero_div,add_zero]
+  simp only [Function.comp_apply,Pi.div_apply,Pi.neg_apply,id_eq,add_neg_cancel,h32_sigma_zero_on_lattice J 0 J.lattice.zero_mem,mul_one,one_mul,zero_mul,sub_zero,zero_div,add_zero]
   field_simp [h32_sigma_nonzero_off_lattice J a ha,h32_sigma_nonzero_off_lattice J (-a) hn]
 
 theorem h37_hermite_pair_independent (J : PeriodPair) (a z : ℂ) (ha : a ∉ J.lattice)
@@ -9918,6 +9929,7 @@ theorem h37_hermite_reduction_of_order (J : PeriodPair) (a s : ℂ)
   · change HasDerivAt G _ s at hGd
     rw [hGd.deriv]
     simp only [hP0,mul_zero,zero_add]
+    change F s * (F s * (1 / F s ^ 2)) = 1
     field_simp [hn]
   · have hopen := J.isClosed_lattice.isOpen_compl.mem_nhds hs
     have hnn := hf.continuousAt.eventually_ne hn
@@ -9931,8 +9943,10 @@ theorem h37_hermite_reduction_of_order (J : PeriodPair) (a s : ℂ)
     have h2 := hd.mul ((hasDerivAt_const z (1:ℂ)).div (hd.pow 2) (pow_ne_zero 2 hFz))
     have h3 := (h1.add h2).congr_of_eventuallyEq (Filter.mem_of_superset (hUo.mem_nhds hUz) hU)
     apply h3.congr_deriv
-    simp only [G]
-    field_simp [hFz]
+    change (2*J.weierstrassP z+J.weierstrassP a)*F z*P z + deriv F z*(1/F z^2) + (deriv F z*(1/F z^2)+F z*((0*F z^2-1*((2:ℂ)*F z^(2-1)*deriv F z))/(F z^2)^2)) = _
+    simp only [G, zero_mul, one_mul, zero_sub, Nat.reduceSub, pow_one]
+    have hnz : F z ≠ 0 := hFz
+    field_simp [hnz]
     ring
 
 /-! H38: the actual classical Cauchy data and their exact Floquet action. -/
@@ -9974,7 +9988,7 @@ theorem h38_hermite_cosmological_period {C K lam : ℝ} (b : RadiationCycle C K 
     unfold h37BlochMultiplier
     rw [h36_eta_half J l hl]
     change Complex.exp (2*h25Zeta J ((b.L:ℂ)/2)*a-(b.L:ℂ)*h25Zeta J a)=_
-    push_cast
+    push_cast <;> rfl
   have h := h37_hermite_period J a ha l (t:ℂ)
   have hd := h37_hermite_period_deriv J a ha l (t:ℂ) (h24_real_off_lattices b d t ht).2.1
   rw [hm] at h hd
@@ -10015,8 +10029,9 @@ theorem h38_classical_cauchy_trace (J : PeriodPair) (a z : ℂ) (l : J.lattice)
   have hn : -a ∉ J.lattice := fun h => ha (by simpa using J.lattice.neg_mem h)
   rw [h37_hermite_period J a ha l z,h37_hermite_period J (-a) hn l z,
       h37_hermite_period_deriv J a ha l z hz,h37_hermite_period_deriv J (-a) hn l z hz]
-  field_simp [h37_hermite_pair_independent J a z ha h2 hz]
-  ring
+  have hD : h37Hermite J a z * deriv (h37Hermite J (-a)) z - h37Hermite J (-a) z * deriv (h37Hermite J a) z ≠ 0 := by
+    simpa only [mul_comm (h37Hermite J (-a) z)] using h37_hermite_pair_independent J a z ha h2 hz
+  field_simp [hD, h37_hermite_pair_independent J a z ha h2 hz] <;> ring
 
 end LemScalar
 
