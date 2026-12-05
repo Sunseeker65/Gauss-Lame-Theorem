@@ -10142,7 +10142,6 @@ theorem h40_addition_parameter_deriv (J : PeriodPair) (a z : ℂ)
     ring
   rw [hk,add_comm a z] at h
   simp only [Nat.reduceSub,pow_one,mul_one] at h
-  try push_cast at h
   linear_combination h
 
 noncomputable def h40HermiteNumerator (J : PeriodPair) (a z : ℂ) : ℂ :=
@@ -10967,7 +10966,7 @@ theorem h41_zero_energy_parameter {C K lam : ℝ} (b : RadiationCycle C K lam)
   · rw [(h24_real_lattice_values b d (b.L/2) ht).2]
     have hA : (b.a (b.L/2))^2=b.M := by rw [(h4_cycle_quarter_shift b).2.2,Real.sq_sqrt b.M_pos.le]
     rw [hA]
-    have hC : C/b.M=K+lam*b.M := (div_eq_iff (ne_of_gt b.M_pos)).2 (by rw [b.turning]; ring)
+    have hC : C/b.M=K+lam*b.M := (div_eq_iff (ne_of_gt b.M_pos)).2 (by nlinarith [b.turning])
     rw [hC]
     push_cast
     ring
@@ -11212,8 +11211,10 @@ theorem h41_canonical_cauchy_conjugacy {C K lam E : ℝ} (b : RadiationCycle C K
   · ext i j
     fin_cases i <;> fin_cases j
     all_goals simp [h41CanonicalMatrix,h41HermiteMatrix,h41BlochMatrix,Matrix.mul_apply,Fin.sum_univ_two]
-    · linear_combination -hF.1
-    · linear_combination -hG.1
+    · push_cast at hF
+      linear_combination -hF.1
+    · push_cast at hG
+      linear_combination -hG.1
     · linear_combination -hF.2
     · linear_combination -hG.2
 
@@ -11278,9 +11279,11 @@ theorem h41_zero_energy_shear {C K lam : ℝ} (b : RadiationCycle C K lam)
   have hcast : (2:ℂ)*(h1RealZeta b (b.L/2):ℂ)=((K*b.L/3+2*lam*squaredPrimitive b.a b.L:ℝ):ℂ) := by
     exact_mod_cast (show 2*h1RealZeta b (b.L/2)=K*b.L/3+2*lam*squaredPrimitive b.a b.L by linarith)
   refine ⟨hm,?_,?_⟩
-  · simp only [h41SecondMultiplier,ite_eq_left h2,hm]
-  · simp only [h41Shear,ite_eq_left h2,hm,one_mul]
-    rw [hη,hζ,hcast,hp]
+  · simp only [h41SecondMultiplier,ite_eq_left h2]
+    exact hm
+  · simp only [h41Shear,ite_eq_left h2]
+    change h37BlochMultiplier J a l * (h36Eta J l + (l:ℂ) * J.weierstrassP a) = _
+    rw [hm,one_mul,hη,hζ,hcast,hp]
     change ((K*b.L/3+2*lam*squaredPrimitive b.a b.L:ℝ):ℂ)+(b.L:ℂ)*(2*(K:ℂ)/3)=_
     push_cast
     ring
