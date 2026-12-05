@@ -37,18 +37,33 @@ jobs:
         shell: bash
         run: |
           set -uo pipefail
-          export EXPECTED_THEOREMS=405
-          export FHT_LOG="lemniscatic-verification-${GITHUB_SHA:0:7}.log"
-          printf 'Commit: %s\nExpected theorem reports: %s\n' "$GITHUB_SHA" "$EXPECTED_THEOREMS" > "$FHT_LOG"
+          export GLT_LOG="lemniscatic-verification-${GITHUB_SHA:0:7}.log"
+          printf 'Commit: %s\n' "$GITHUB_SHA" > "$GLT_LOG"
+          set -e
+          EXPECTED_THEOREMS=$(python3 - <<'PY'
+          import re
+          from pathlib import Path
+          source = Path('Lemniscatic.lean').read_text()
+          declarations = ['LemScalar.' + n for n in re.findall(r'^theorem\s+(\w+)', source, re.M)]
+          audits = re.findall(r'^#print axioms (LemScalar\.\w+)\s*$', source, re.M)
+          assert len(declarations) == len(set(declarations)), 'Duplicate theorem declarations'
+          assert len(audits) == len(set(audits)), 'Duplicate axiom audits'
+          assert set(declarations) == set(audits), (set(declarations) - set(audits), set(audits) - set(declarations))
+          assert len(declarations) >= 405, 'Certified baseline count of 405 not preserved'
+          print(len(declarations))
+          PY
+          )
+          export EXPECTED_THEOREMS
+          printf 'Expected theorem reports: %s\n' "$EXPECTED_THEOREMS" | tee -a "$GLT_LOG"
           set +e
-          lake env lean Lemniscatic.lean 2>&1 | tee -a "$FHT_LOG"
+          lake env lean Lemniscatic.lean 2>&1 | tee -a "$GLT_LOG"
           lean_status=${PIPESTATUS[0]}
           set -e
           export LEAN_STATUS="$lean_status"
           python3 - <<'PY'
           import os, re
           from pathlib import Path
-          log = Path(os.environ['FHT_LOG']).read_text()
+          log = Path(os.environ['GLT_LOG']).read_text()
           expected = set(re.findall(r'^#print axioms (LemScalar\.\w+)$', Path('Lemniscatic.lean').read_text(), re.M))
           declarations = {'LemScalar.' + n for n in re.findall(r'^theorem\s+(\w+)', Path('Lemniscatic.lean').read_text(), re.M)}
           assert expected == declarations, (declarations - expected, expected - declarations)
@@ -70,7 +85,7 @@ jobs:
           assert os.environ["LEAN_STATUS"] == "0", "Lean compilation failed; see archived log"
           assert checked == expected, (expected - checked, checked - expected)
           assert len(reports) == target, f"Expected {target} reports, got {len(reports)}"
-          with Path(os.environ['FHT_LOG']).open('a') as out:
+          with Path(os.environ['GLT_LOG']).open('a') as out:
               out.write(f'\nAll {target} theorem dependency reports accepted.\n')
           print(f'All {target} theorem dependency reports accepted.')
           PY
