@@ -267,7 +267,7 @@ theorem wronskian_zero_at_common_boundary (a r v u : ℝ)
     (ha : a = 0) (hr : r = 0) : a*u-v*r = 0 := by
   simp [ha, hr]
 
-theorem wronskian_zero_ratio_jet (a r v u : ℝ) (hr : r ≠ 0)
+theorem wronskian_zero_ratio_jet (a r v u : ℝ) (_hr : r ≠ 0)
     (h : a*u-v*r = 0) : (v*r-a*u)/r^2 = 0 := by
   have hn : v*r-a*u = 0 := by linarith
   rw [hn, zero_div]
@@ -275,7 +275,7 @@ theorem wronskian_zero_ratio_jet (a r v u : ℝ) (hr : r ≠ 0)
 theorem proportional_root_forces_potential (a r q s c : ℝ) (hc : c ≠ 0)
     (ha : a = c*r) (hq : q = s*r^2) : q = (s/c^2)*a^2 := by
   rw [ha, hq]
-  field_simp [hc] <;> ring
+  field_simp [hc]
 
 theorem spectral_root_simple_boundary (s P u z : ℝ) (hs : s ≠ 0)
     (hz : z = 2*s*u^2) (hp : z = -4*P) : u^2 = -2*P/s := by
@@ -296,7 +296,8 @@ theorem wronskian_hasDerivAt_zero (a r v u : ℝ → ℝ) (t q K : ℝ)
     (hu : HasDerivAt u ((q-K)*r t) t) :
     HasDerivAt (fun x => a x*u x-v x*r x) 0 t := by
   have h := (ha.mul hu).sub (hv.mul hr)
-  convert h using 1 <;> ring
+  convert h using 1
+  ring
 
 /-- Actual quotient differentiation on the nonzero-root region. -/
 theorem ratio_hasDerivAt_zero (a r : ℝ → ℝ) (t v u : ℝ)
@@ -306,6 +307,73 @@ theorem ratio_hasDerivAt_zero (a r : ℝ → ℝ) (t v u : ℝ)
   have h := ha.div hr hn
   rw [wronskian_zero_ratio_jet (a t) (r t) v u hn hw] at h
   exact h
+
+/-- A zero derivative on a closed interval forces equal endpoint values. -/
+theorem rigidity_interval_const (f : ℝ → ℝ) (x y : ℝ) (hxy : x < y)
+    (hc : ContinuousOn f (Set.Icc x y))
+    (hd : ∀ t ∈ Set.Ioo x y, HasDerivAt f 0 t) : f x = f y := by
+  have hdiff : DifferentiableOn ℝ f (Set.Ioo x y) := by
+    intro t ht
+    exact (hd t ht).differentiableAt.differentiableWithinAt
+  obtain ⟨t, ht, he⟩ := exists_deriv_eq_slope f hxy hc hdiff
+  rw [(hd t ht).deriv] at he
+  have hz : f y - f x = 0 := by
+    apply (div_eq_zero_iff.mp he.symm).resolve_right
+    exact sub_ne_zero.mpr (ne_of_gt hxy)
+  linarith
+
+/-- Global constancy of a differentiable scalar function with zero derivative. -/
+theorem rigidity_global_const (f : ℝ → ℝ)
+    (hd : ∀ t, HasDerivAt f 0 t) (x y : ℝ) : f x = f y := by
+  have hc : Continuous f := continuous_iff_continuousAt.mpr
+    (fun t => (hd t).continuousAt)
+  rcases lt_trichotomy x y with h | h | h
+  · exact rigidity_interval_const f x y h hc.continuousOn (fun t _ => hd t)
+  · rw [h]
+  · exact (rigidity_interval_const f y x h hc.continuousOn (fun t _ => hd t)).symm
+
+/-- The Wronskian is globally constant for two solutions of the same equation. -/
+theorem wronskian_global_const (a r v u q : ℝ → ℝ) (K : ℝ)
+    (ha : ∀ t, HasDerivAt a (v t) t) (hr : ∀ t, HasDerivAt r (u t) t)
+    (hv : ∀ t, HasDerivAt v ((q t-K)*a t) t)
+    (hu : ∀ t, HasDerivAt u ((q t-K)*r t) t) (x y : ℝ) :
+    a x*u x-v x*r x = a y*u y-v y*r y := by
+  exact rigidity_global_const (fun t => a t*u t-v t*r t)
+    (fun t => wronskian_hasDerivAt_zero a r v u t (q t) K (ha t) (hr t) (hv t) (hu t)) x y
+
+/-- A common zero fixes the Wronskian on the entire domain. -/
+theorem wronskian_global_zero (a r v u q : ℝ → ℝ) (K b : ℝ)
+    (ha : ∀ t, HasDerivAt a (v t) t) (hr : ∀ t, HasDerivAt r (u t) t)
+    (hv : ∀ t, HasDerivAt v ((q t-K)*a t) t)
+    (hu : ∀ t, HasDerivAt u ((q t-K)*r t) t)
+    (hab : a b = 0) (hrb : r b = 0) (t : ℝ) : a t*u t-v t*r t = 0 := by
+  rw [wronskian_global_const a r v u q K ha hr hv hu t b, hab, hrb]
+  ring
+
+/-- Proportionality on any interval on which the spectral root does not vanish. -/
+theorem ratio_interval_const (a r v u : ℝ → ℝ) (x y : ℝ) (hxy : x < y)
+    (ha : ∀ t, HasDerivAt a (v t) t) (hr : ∀ t, HasDerivAt r (u t) t)
+    (hn : ∀ t ∈ Set.Icc x y, r t ≠ 0)
+    (hw : ∀ t ∈ Set.Ioo x y, a t*u t-v t*r t = 0) :
+    a x/r x = a y/r y := by
+  apply rigidity_interval_const (fun t => a t/r t) x y hxy
+  · intro t ht
+    exact ((ha t).div (hr t) (hn t ht)).continuousAt.continuousWithinAt
+  · intro t ht
+    exact ratio_hasDerivAt_zero a r t (v t) (u t) (ha t) (hr t)
+      (hn t ⟨le_of_lt ht.1, le_of_lt ht.2⟩) (hw t ht)
+
+/-- Cross multiplication removes the quotient from the proportionality result. -/
+theorem ratio_cross_rigidity (a b r s : ℝ) (hr : r ≠ 0) (hs : s ≠ 0)
+    (h : a/r = b/s) : a*s = b*r := by
+  exact (div_eq_div_iff hr hs).mp h
+
+/-- The proportionality coefficient is fixed by a nondegenerate boundary jet. -/
+theorem boundary_scale_unique (v u c d : ℝ) (hu : u ≠ 0)
+    (hc : v = c*u) (hd : v = d*u) : c = d := by
+  have h : (c-d)*u = 0 := by linear_combination hd-hc
+  exact sub_eq_zero.mp ((mul_eq_zero.mp h).resolve_right hu)
+
 
 end GLTRigidity
 
@@ -348,3 +416,11 @@ end GLTRigidity
 #print axioms GLTRigidity.spectral_nondegenerate_root_boundary
 #print axioms GLTRigidity.wronskian_hasDerivAt_zero
 #print axioms GLTRigidity.ratio_hasDerivAt_zero
+
+#print axioms GLTRigidity.rigidity_interval_const
+#print axioms GLTRigidity.rigidity_global_const
+#print axioms GLTRigidity.wronskian_global_const
+#print axioms GLTRigidity.wronskian_global_zero
+#print axioms GLTRigidity.ratio_interval_const
+#print axioms GLTRigidity.ratio_cross_rigidity
+#print axioms GLTRigidity.boundary_scale_unique
