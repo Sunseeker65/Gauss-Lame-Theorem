@@ -375,6 +375,251 @@ theorem boundary_scale_unique (v u c d : ℝ) (hu : u ≠ 0)
   exact sub_eq_zero.mp ((mul_eq_zero.mp h).resolve_right hu)
 
 
+/-! R07: phase-space normalization removes division by the root itself.
+The nonvanishing phase-space jet is an explicit hypothesis. -/
+
+theorem phase_norm_nonzero (r u : ℝ) (h : r ≠ 0 ∨ u ≠ 0) :
+    r^2+u^2 ≠ 0 := by
+  rcases h with hr | hu
+  · have hp := sq_pos_of_ne_zero hr
+    nlinarith [sq_nonneg u]
+  · have hp := sq_pos_of_ne_zero hu
+    nlinarith [sq_nonneg r]
+
+theorem phase_projection_identity (a r v u : ℝ)
+    (hw : a*u-v*r = 0) :
+    a*(r^2+u^2) = (a*r+v*u)*r := by
+  linear_combination u*hw
+
+theorem phase_projection_velocity (a r v u : ℝ)
+    (hw : a*u-v*r = 0) :
+    v*(r^2+u^2) = (a*r+v*u)*u := by
+  linear_combination -r*hw
+
+theorem phase_quotient_jet (a r v u Q : ℝ)
+    (hw : a*u-v*r = 0) :
+    ((1+Q)*(v*r+a*u))*(r^2+u^2) -
+      (a*r+v*u)*(2*(1+Q)*r*u) = 0 := by
+  linear_combination ((1+Q)*(u^2-r^2))*hw
+
+theorem phase_quotient_hasDerivAt_zero (a r v u : ℝ → ℝ) (t Q : ℝ)
+    (ha : HasDerivAt a (v t) t) (hr : HasDerivAt r (u t) t)
+    (hv : HasDerivAt v (Q*a t) t) (hu : HasDerivAt u (Q*r t) t)
+    (hn : r t^2+u t^2 ≠ 0) (hw : a t*u t-v t*r t = 0) :
+    HasDerivAt (fun x => (a x*r x+v x*u x)/(r x^2+u x^2)) 0 t := by
+  have hnum : HasDerivAt (fun x => a x*r x+v x*u x)
+      ((1+Q)*(v t*r t+a t*u t)) t := by
+    convert (ha.mul hr).add (hv.mul hu) using 1
+    ring
+  have hden : HasDerivAt (fun x => r x^2+u x^2)
+      (2*(1+Q)*r t*u t) t := by
+    convert (hr.pow 2).add (hu.pow 2) using 1
+    ring
+  have h := hnum.div hden hn
+  rw [phase_quotient_jet (a t) (r t) (v t) (u t) Q hw, zero_div] at h
+  exact h
+
+theorem phase_global_proportionality (a r v u q : ℝ → ℝ) (K b : ℝ)
+    (ha : ∀ t, HasDerivAt a (v t) t) (hr : ∀ t, HasDerivAt r (u t) t)
+    (hv : ∀ t, HasDerivAt v ((q t-K)*a t) t)
+    (hu : ∀ t, HasDerivAt u ((q t-K)*r t) t)
+    (hn : ∀ t, r t ≠ 0 ∨ u t ≠ 0)
+    (hab : a b = 0) (hrb : r b = 0) :
+    ∃ c : ℝ, ∀ t, a t = c*r t ∧ v t = c*u t := by
+  let f : ℝ → ℝ := fun t => (a t*r t+v t*u t)/(r t^2+u t^2)
+  have hw := wronskian_global_zero a r v u q K b ha hr hv hu hab hrb
+  have hd : ∀ t, HasDerivAt f 0 t := fun t =>
+    phase_quotient_hasDerivAt_zero a r v u t (q t-K) (ha t) (hr t)
+      (hv t) (hu t) (phase_norm_nonzero _ _ (hn t)) (hw t)
+  refine ⟨f b, fun t => ?_⟩
+  rw [← rigidity_global_const f hd t b]
+  dsimp [f]
+  constructor
+  · have h := phase_projection_identity (a t) (r t) (v t) (u t) (hw t)
+    field_simp [phase_norm_nonzero _ _ (hn t)]
+    linear_combination h
+  · have h := phase_projection_velocity (a t) (r t) (v t) (u t) (hw t)
+    field_simp [phase_norm_nonzero _ _ (hn t)]
+    linear_combination h
+
+/-- Nonzero spectral product excludes a simultaneous zero of root and velocity. -/
+theorem spectral_phase_nondegenerate (r u d s P K : ℝ)
+    (hP : P ≠ 0)
+    (hz : 2*s*(u^2+r*d) = 3*(s*r^2)^2-4*K*(s*r^2)-4*P) :
+    r ≠ 0 ∨ u ≠ 0 := by
+  by_cases hr : r = 0
+  · right
+    intro hu
+    rw [hr, hu] at hz
+    apply hP
+    linarith
+  · exact Or.inl hr
+
+/-- Global quadratic rigidity, including zeros, given a regular spectral root. -/
+theorem global_quadratic_rigidity (a r v u q : ℝ → ℝ) (K b s : ℝ)
+    (ha : ∀ t, HasDerivAt a (v t) t) (hr : ∀ t, HasDerivAt r (u t) t)
+    (hv : ∀ t, HasDerivAt v ((q t-K)*a t) t)
+    (hu : ∀ t, HasDerivAt u ((q t-K)*r t) t)
+    (hn : ∀ t, r t ≠ 0 ∨ u t ≠ 0)
+    (hab : a b = 0) (hrb : r b = 0) (hvb : v b ≠ 0)
+    (hq : ∀ t, q t = s*(r t)^2) :
+    ∃ c : ℝ, c ≠ 0 ∧ ∀ t, q t = (s/c^2)*(a t)^2 := by
+  obtain ⟨c, hc⟩ := phase_global_proportionality a r v u q K b ha hr hv hu hn hab hrb
+  have hcn : c ≠ 0 := by
+    intro hzero
+    apply hvb
+    rw [(hc b).2, hzero, zero_mul]
+  refine ⟨c, hcn, fun t => ?_⟩
+  exact proportional_root_forces_potential (a t) (r t) (q t) s c hcn (hc t).1 (hq t)
+
+/-! R08: square-root-free rigidity via a conserved symmetric-square form. -/
+
+def spectralB (q K P : ℝ) : ℝ := q^2/2-K*q-2*P
+
+def rigidityInvariant (a v q w K P : ℝ) : ℝ :=
+  q*v^2-w*a*v+spectralB q K P*a^2
+
+theorem spectralB_energy (q w K P : ℝ) (h : w^2 = spectralCubic K P q) :
+    w^2 = 4*q*spectralB q K P := by
+  unfold spectralCubic at h
+  unfold spectralB
+  linear_combination h
+
+theorem spectralB_deriv (q : ℝ → ℝ) (t w K P : ℝ)
+    (h : HasDerivAt q w t) :
+    HasDerivAt (fun x => spectralB (q x) K P) ((q t-K)*w) t := by
+  unfold spectralB
+  convert (((h.pow 2).div_const 2).sub (h.const_mul K)).sub_const (2*P) using 1
+  ring
+
+theorem invariant_jet (a v q w K P : ℝ) :
+    w*v^2+q*(2*v*((q-K)*a))-
+      ((3*q^2-4*K*q-4*P)*a*v+w*v*v+w*a*((q-K)*a))+
+      ((q-K)*w*a^2+spectralB q K P*(2*a*v)) = 0 := by
+  unfold spectralB
+  ring
+
+theorem invariant_hasDerivAt_zero (a v q w : ℝ → ℝ) (t K P : ℝ)
+    (ha : HasDerivAt a (v t) t) (hv : HasDerivAt v ((q t-K)*a t) t)
+    (hq : HasDerivAt q (w t) t)
+    (hw : HasDerivAt w (3*q t^2-4*K*q t-4*P) t) :
+    HasDerivAt (fun x => rigidityInvariant (a x) (v x) (q x) (w x) K P) 0 t := by
+  have hb := spectralB_deriv q t (w t) K P hq
+  have h := ((hq.mul (hv.pow 2)).sub ((hw.mul ha).mul hv)).add (hb.mul (ha.pow 2))
+  convert h using 1
+  symm
+  calc
+    _ = w t*(v t)^2+q t*(2*v t*((q t-K)*a t))-
+      ((3*q t^2-4*K*q t-4*P)*a t*v t+w t*v t*v t+w t*a t*((q t-K)*a t))+
+      ((q t-K)*w t*(a t)^2+spectralB (q t) K P*(2*a t*v t)) := by ring
+    _ = 0 := invariant_jet (a t) (v t) (q t) (w t) K P
+
+theorem invariant_global_zero (a v q w : ℝ → ℝ) (K P b : ℝ)
+    (ha : ∀ t, HasDerivAt a (v t) t) (hv : ∀ t, HasDerivAt v ((q t-K)*a t) t)
+    (hq : ∀ t, HasDerivAt q (w t) t)
+    (hw : ∀ t, HasDerivAt w (3*q t^2-4*K*q t-4*P) t)
+    (hab : a b = 0) (hqb : q b = 0) (t : ℝ) :
+    rigidityInvariant (a t) (v t) (q t) (w t) K P = 0 := by
+  rw [rigidity_global_const (fun x => rigidityInvariant (a x) (v x) (q x) (w x) K P)
+    (fun x => invariant_hasDerivAt_zero a v q w x K P (ha x) (hv x) (hq x) (hw x)) t b]
+  simp [rigidityInvariant, hab, hqb]
+
+theorem invariant_square_identity (a v q w K P : ℝ)
+    (he : w^2 = spectralCubic K P q) :
+    (a*w-2*v*q)^2 = 4*q*rigidityInvariant a v q w K P := by
+  have h := spectralB_energy q w K P he
+  unfold rigidityInvariant
+  linear_combination a^2*h
+
+theorem invariant_alignment (a v q w K P : ℝ)
+    (he : w^2 = spectralCubic K P q)
+    (hi : rigidityInvariant a v q w K P = 0) : a*w = 2*v*q := by
+  have h := invariant_square_identity a v q w K P he
+  rw [hi, mul_zero] at h
+  nlinarith
+
+theorem invariant_second_alignment (a v q w K P : ℝ)
+    (he : w^2 = spectralCubic K P q)
+    (hi : rigidityInvariant a v q w K P = 0)
+    (hn : a ≠ 0 ∨ v ≠ 0) : 2*a*spectralB q K P = w*v := by
+  have h := invariant_alignment a v q w K P he hi
+  by_cases ha : a = 0
+  · have hv := hn.resolve_left ha
+    have hq : q = 0 := by
+      rw [ha, zero_mul] at h
+      exact (mul_eq_zero.mp h.symm).resolve_left (mul_ne_zero (by norm_num) hv)
+    have hw : w = 0 := by
+      rw [hq] at he
+      unfold spectralCubic at he
+      nlinarith
+    simp [ha, hw]
+  · unfold rigidityInvariant at hi
+    have hz : a*(2*a*spectralB q K P-w*v) = 0 := by
+      linear_combination 2*hi+v*h
+    exact sub_eq_zero.mp ((mul_eq_zero.mp hz).resolve_left ha)
+
+theorem invariant_projection (a v q w K P : ℝ)
+    (he : w^2 = spectralCubic K P q)
+    (hi : rigidityInvariant a v q w K P = 0)
+    (hn : a ≠ 0 ∨ v ≠ 0) :
+    q*(a^2+v^2) = (q+spectralB q K P)*a^2 := by
+  have h1 := invariant_alignment a v q w K P he hi
+  have h2 := invariant_second_alignment a v q w K P he hi hn
+  linear_combination -(v/2)*h1-(a/2)*h2
+
+theorem invariant_trace_alignment (a v q w K P : ℝ)
+    (he : w^2 = spectralCubic K P q)
+    (hi : rigidityInvariant a v q w K P = 0)
+    (hn : a ≠ 0 ∨ v ≠ 0) :
+    w*(a^2+v^2) = 2*a*v*(q+spectralB q K P) := by
+  have h1 := invariant_alignment a v q w K P he hi
+  have h2 := invariant_second_alignment a v q w K P he hi hn
+  linear_combination a*h1-v*h2
+
+theorem invariant_trace_ratio_deriv (a v q w : ℝ → ℝ) (t K P : ℝ)
+    (ha : HasDerivAt a (v t) t) (hv : HasDerivAt v ((q t-K)*a t) t)
+    (hq : HasDerivAt q (w t) t)
+    (he : w t^2 = spectralCubic K P (q t))
+    (hi : rigidityInvariant (a t) (v t) (q t) (w t) K P = 0)
+    (hn : a t ≠ 0 ∨ v t ≠ 0) :
+    HasDerivAt (fun x => (q x+spectralB (q x) K P)/(a x^2+v x^2)) 0 t := by
+  have hnum := hq.add (spectralB_deriv q t (w t) K P hq)
+  have hden : HasDerivAt (fun x => a x^2+v x^2)
+      (2*a t*v t+2*v t*((q t-K)*a t)) t := by
+    convert (ha.pow 2).add (hv.pow 2) using 1
+    ring
+  have h := hnum.div hden (phase_norm_nonzero _ _ hn)
+  have hz : (w t+(q t-K)*w t)*(a t^2+v t^2)-
+      (q t+spectralB (q t) K P)*
+        (2*a t*v t+2*v t*((q t-K)*a t)) = 0 := by
+    linear_combination (1+q t-K)*invariant_trace_alignment (a t) (v t) (q t) (w t) K P he hi hn
+  rw [hz, zero_div] at h
+  exact h
+
+theorem square_root_free_global_rigidity (a v q w : ℝ → ℝ) (K P b : ℝ)
+    (ha : ∀ t, HasDerivAt a (v t) t) (hv : ∀ t, HasDerivAt v ((q t-K)*a t) t)
+    (hq : ∀ t, HasDerivAt q (w t) t)
+    (hw : ∀ t, HasDerivAt w (3*q t^2-4*K*q t-4*P) t)
+    (he : ∀ t, w t^2 = spectralCubic K P (q t))
+    (hn : ∀ t, a t ≠ 0 ∨ v t ≠ 0)
+    (hab : a b = 0) (hqb : q b = 0) :
+    ∃ s : ℝ, ∀ t, q t = s*a t^2 := by
+  let f : ℝ → ℝ := fun t => (q t+spectralB (q t) K P)/(a t^2+v t^2)
+  have hi := invariant_global_zero a v q w K P b ha hv hq hw hab hqb
+  have hd : ∀ t, HasDerivAt f 0 t := fun t =>
+    invariant_trace_ratio_deriv a v q w t K P (ha t) (hv t) (hq t) (he t) (hi t) (hn t)
+  refine ⟨f b, fun t => ?_⟩
+  rw [← rigidity_global_const f hd t b]
+  dsimp [f]
+  have h := invariant_projection (a t) (v t) (q t) (w t) K P (he t) (hi t) (hn t)
+  field_simp [phase_norm_nonzero _ _ (hn t)]
+  linear_combination h
+
+theorem square_root_free_boundary_coefficient (v K P : ℝ) (_hv : v ≠ 0) :
+    (0+spectralB 0 K P)/(0^2+v^2) = -2*P/v^2 := by
+  simp [spectralB]
+
+
 end GLTRigidity
 
 #print axioms GLTRigidity.kdv_energy_forward
@@ -424,3 +669,26 @@ end GLTRigidity
 #print axioms GLTRigidity.ratio_interval_const
 #print axioms GLTRigidity.ratio_cross_rigidity
 #print axioms GLTRigidity.boundary_scale_unique
+
+#print axioms GLTRigidity.phase_norm_nonzero
+#print axioms GLTRigidity.phase_projection_identity
+#print axioms GLTRigidity.phase_projection_velocity
+#print axioms GLTRigidity.phase_quotient_jet
+#print axioms GLTRigidity.phase_quotient_hasDerivAt_zero
+#print axioms GLTRigidity.phase_global_proportionality
+#print axioms GLTRigidity.spectral_phase_nondegenerate
+#print axioms GLTRigidity.global_quadratic_rigidity
+
+#print axioms GLTRigidity.spectralB_energy
+#print axioms GLTRigidity.spectralB_deriv
+#print axioms GLTRigidity.invariant_jet
+#print axioms GLTRigidity.invariant_hasDerivAt_zero
+#print axioms GLTRigidity.invariant_global_zero
+#print axioms GLTRigidity.invariant_square_identity
+#print axioms GLTRigidity.invariant_alignment
+#print axioms GLTRigidity.invariant_second_alignment
+#print axioms GLTRigidity.invariant_projection
+#print axioms GLTRigidity.invariant_trace_alignment
+#print axioms GLTRigidity.invariant_trace_ratio_deriv
+#print axioms GLTRigidity.square_root_free_global_rigidity
+#print axioms GLTRigidity.square_root_free_boundary_coefficient
