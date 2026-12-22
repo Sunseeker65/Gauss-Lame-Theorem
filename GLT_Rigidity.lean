@@ -174,6 +174,63 @@ theorem potential_acceleration_iff (a v b C K lam : ℝ)
   exact ⟨potential_acceleration_reconstruction a v b C K lam ha hl he,
     friedmann_acceleration_forward a v b C K lam he⟩
 
+/-! R04: inverse square-root jets and independent scalar-curvature coupling.
+These are pointwise identities, not assertions of analytic existence or uniqueness.
+The geometric coupling q = a''/a + K is specific to the relevant mode potential.
+The constant scalar curvature condition is an independent geometric hypothesis. -/
+
+theorem curvature_coupling_forces_potential (a b K lam q : ℝ)
+    (hgeom : b + K*a = -2*lam*a^3)
+    (hmode : a*q = b + K*a) (ha : a ≠ 0) :
+    q = -2*lam*a^2 := by
+  have hz : a*(q+2*lam*a^2) = 0 := by
+    linear_combination hmode + hgeom
+  have h := (mul_eq_zero.mp hz).resolve_left ha
+  linarith
+
+theorem inverse_square_root_energy (a v q w K P lam : ℝ)
+    (ha : a ≠ 0) (hl : lam ≠ 0)
+    (hq : q = -2*lam*a^2) (hw : w = -4*lam*a*v)
+    (he : w^2 = spectralCubic K P q) :
+    lam*v^2 = P-lam*K*a^2-lam^2*a^4 := by
+  rw [hq, hw] at he
+  unfold spectralCubic at he
+  have hz : (16*lam*a^2)*(lam*v^2-(P-lam*K*a^2-lam^2*a^4)) = 0 := by
+    linear_combination he
+  have hn : (16:ℝ)*lam*a^2 ≠ 0 :=
+    mul_ne_zero (mul_ne_zero (by norm_num) hl) (pow_ne_zero 2 ha)
+  exact sub_eq_zero.mp ((mul_eq_zero.mp hz).resolve_left hn)
+
+theorem inverse_square_root_acceleration (a v b q z K P lam : ℝ)
+    (ha : a ≠ 0) (hl : lam ≠ 0)
+    (hq : q = -2*lam*a^2) (hz : z = -4*lam*(v^2+a*b))
+    (he : lam*v^2 = P-lam*K*a^2-lam^2*a^4)
+    (hk : z = 3*q^2-4*K*q-4*P) :
+    b = -K*a-2*lam*a^3 := by
+  rw [hq, hz] at hk
+  have hzero : (lam*a)*(b+K*a+2*lam*a^3) = 0 := by
+    linear_combination -hk/4 - he
+  have h := (mul_eq_zero.mp hzero).resolve_left (mul_ne_zero hl ha)
+  linarith
+
+theorem boundary_normalization_from_jet (v z P lam : ℝ)
+    (hz : z = -4*lam*v^2) (hp : z = -4*P) : P = lam*v^2 := by
+  linarith
+
+theorem energy_identity_alone_not_acceleration :
+    ∃ q w z K P : ℝ, w^2 = spectralCubic K P q ∧
+      z ≠ 3*q^2-4*K*q-4*P := by
+  refine ⟨0, 0, 0, 0, 1, ?_, ?_⟩
+  · norm_num [spectralCubic]
+  · norm_num
+
+theorem stationary_kdv_zero_boundary_not_quadratic_for_arbitrary_geometry :
+    ∃ a q w z K P lam : ℝ, a ≠ 0 ∧ lam ≠ 0 ∧
+      w^2 = spectralCubic K P q ∧ z = 3*q^2-4*K*q-4*P ∧
+      q ≠ -2*lam*a^2 := by
+  refine ⟨1, 0, 0, 0, 0, 0, 1, ?_⟩
+  norm_num [spectralCubic]
+
 end GLTRigidity
 
 #print axioms GLTRigidity.kdv_energy_forward
@@ -197,3 +254,10 @@ end GLTRigidity
 #print axioms GLTRigidity.potential_acceleration_reconstruction
 #print axioms GLTRigidity.friedmann_acceleration_forward
 #print axioms GLTRigidity.potential_acceleration_iff
+
+#print axioms GLTRigidity.curvature_coupling_forces_potential
+#print axioms GLTRigidity.inverse_square_root_energy
+#print axioms GLTRigidity.inverse_square_root_acceleration
+#print axioms GLTRigidity.boundary_normalization_from_jet
+#print axioms GLTRigidity.energy_identity_alone_not_acceleration
+#print axioms GLTRigidity.stationary_kdv_zero_boundary_not_quadratic_for_arbitrary_geometry
