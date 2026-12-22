@@ -889,6 +889,226 @@ theorem normalized_geometry_from_spectral_ode (a v q w : ℝ → ℝ) (K P b : �
   exact normalized_geometry_reconstruction a v q w K P b ha hv hq hw
     (spectral_energy_from_boundary q w K P b hq hw hqb hwb) hn hab hqb
 
+/-! R17: remove the global geometric nondegeneracy hypothesis using the spectral trace. -/
+theorem invariant_dual_square (a v q w K P : ℝ)
+    (he : w^2 = spectralCubic K P q) :
+    (w*v-2*a*spectralB q K P)^2 = 4*spectralB q K P*rigidityInvariant a v q w K P := by
+  unfold rigidityInvariant
+  linear_combination v^2*spectralB_energy q w K P he
+
+theorem invariant_dual_alignment (a v q w K P : ℝ)
+    (he : w^2 = spectralCubic K P q) (hi : rigidityInvariant a v q w K P = 0) :
+    w*v = 2*a*spectralB q K P := by
+  have h := invariant_dual_square a v q w K P he
+  rw [hi, mul_zero] at h
+  nlinarith
+
+theorem invariant_projection_unconditional (a v q w K P : ℝ)
+    (he : w^2 = spectralCubic K P q) (hi : rigidityInvariant a v q w K P = 0) :
+    q*v^2 = spectralB q K P*a^2 := by
+  linear_combination -(v/2)*invariant_alignment a v q w K P he hi +
+    (a/2)*invariant_dual_alignment a v q w K P he hi
+
+theorem invariant_trace_unconditional (a v q w K P : ℝ)
+    (he : w^2 = spectralCubic K P q) (hi : rigidityInvariant a v q w K P = 0) :
+    w*(a^2+v^2) = 2*a*v*(q+spectralB q K P) := by
+  linear_combination a*invariant_alignment a v q w K P he hi +
+    v*invariant_dual_alignment a v q w K P he hi
+
+theorem inverse_trace_ratio_deriv (a v q w : ℝ → ℝ) (t K P : ℝ)
+    (ha : HasDerivAt a (v t) t) (hv : HasDerivAt v ((q t-K)*a t) t)
+    (hq : HasDerivAt q (w t) t) (hP : P ≠ 0)
+    (he : w t^2 = spectralCubic K P (q t))
+    (hi : rigidityInvariant (a t) (v t) (q t) (w t) K P = 0) :
+    HasDerivAt (fun x => (a x^2+v x^2)/(q x+spectralB (q x) K P)) 0 t := by
+  have hn : HasDerivAt (fun x => a x^2+v x^2)
+      (2*a t*v t+2*v t*((q t-K)*a t)) t := by
+    convert (ha.pow 2).add (hv.pow 2) using 1
+    ring
+  have hd := hq.add (spectralB_deriv q t (w t) K P hq)
+  have h := hn.div hd (spectral_trace_nonzero (q t) (w t) K P hP he)
+  have hz : (2*a t*v t+2*v t*((q t-K)*a t))*(q t+spectralB (q t) K P)-
+      (a t^2+v t^2)*(w t+(q t-K)*w t) = 0 := by
+    linear_combination -(1+q t-K)*invariant_trace_unconditional (a t) (v t) (q t) (w t) K P he hi
+  convert h using 1
+  simp [hz]
+
+theorem inverse_trace_global (a v q w : ℝ → ℝ) (K P b : ℝ)
+    (ha : ∀ t, HasDerivAt a (v t) t) (hv : ∀ t, HasDerivAt v ((q t-K)*a t) t)
+    (hq : ∀ t, HasDerivAt q (w t) t)
+    (hw : ∀ t, HasDerivAt w (3*q t^2-4*K*q t-4*P) t)
+    (he : ∀ t, w t^2 = spectralCubic K P (q t)) (hP : P ≠ 0)
+    (hab : a b = 0) (hqb : q b = 0) (t : ℝ) :
+    (a t^2+v t^2)/(q t+spectralB (q t) K P) = (v b)^2/(-2*P) := by
+  have hi := invariant_global_zero a v q w K P b ha hv hq hw hab hqb
+  have hd := fun x => inverse_trace_ratio_deriv a v q w x K P (ha x) (hv x) (hq x) hP (he x) (hi x)
+  rw [rigidity_global_const _ hd t b]
+  simp [hab, hqb, spectralB]
+
+theorem boundary_implies_global_nondegeneracy (a v q w : ℝ → ℝ) (K P b : ℝ)
+    (ha : ∀ t, HasDerivAt a (v t) t) (hv : ∀ t, HasDerivAt v ((q t-K)*a t) t)
+    (hq : ∀ t, HasDerivAt q (w t) t)
+    (hw : ∀ t, HasDerivAt w (3*q t^2-4*K*q t-4*P) t)
+    (he : ∀ t, w t^2 = spectralCubic K P (q t)) (hP : P ≠ 0)
+    (hab : a b = 0) (hqb : q b = 0) (hvb : v b ≠ 0) (t : ℝ) : a t ≠ 0 ∨ v t ≠ 0 := by
+  by_cases h : a t = 0
+  · right
+    intro hv0
+    have ht := inverse_trace_global a v q w K P b ha hv hq hw he hP hab hqb t
+    rw [h, hv0] at ht
+    have hz : (v b)^2/(-2*P) = 0 := by simpa using ht.symm
+    exact (div_ne_zero (pow_ne_zero 2 hvb) (mul_ne_zero (by norm_num) hP)) hz
+  · exact Or.inl h
+
+theorem geometry_from_local_boundary_data (a v q w : ℝ → ℝ) (K P b : ℝ)
+    (ha : ∀ t, HasDerivAt a (v t) t) (hv : ∀ t, HasDerivAt v ((q t-K)*a t) t)
+    (hq : ∀ t, HasDerivAt q (w t) t)
+    (hw : ∀ t, HasDerivAt w (3*q t^2-4*K*q t-4*P) t)
+    (hP : P ≠ 0) (hab : a b = 0) (hqb : q b = 0) (hwb : w b = 0) (hvb : v b ≠ 0) :
+    ∀ t, q t = (-2*P/(v b)^2)*a t^2 ∧
+      v t^2 = (v b)^2-K*a t^2-(P/(v b)^2)*a t^4 := by
+  have he := spectral_energy_from_boundary q w K P b hq hw hqb hwb
+  exact normalized_geometry_reconstruction a v q w K P b ha hv hq hw he
+    (boundary_implies_global_nondegeneracy a v q w K P b ha hv hq hw he hP hab hqb hvb) hab hqb
+
+/-! R18: identifiability and scaling from the full rank-one spectral jet. -/
+theorem normalized_jet_matrix (a v q w K P s : ℝ)
+    (hn : a ≠ 0 ∨ v ≠ 0) (he : w^2 = spectralCubic K P q)
+    (hi : rigidityInvariant a v q w K P = 0)
+    (ht : q+spectralB q K P = s*(a^2+v^2)) :
+    q = s*a^2 ∧ w = 2*s*a*v ∧ spectralB q K P = s*v^2 := by
+  have hp := invariant_projection_unconditional a v q w K P he hi
+  have hw := invariant_trace_unconditional a v q w K P he hi
+  rw [ht] at hw
+  have hq0 : (a^2+v^2)*(q-s*a^2) = 0 := by linear_combination hp+a^2*ht
+  have hw0 : (a^2+v^2)*(w-2*s*a*v) = 0 := by linear_combination hw
+  have hq := sub_eq_zero.mp ((mul_eq_zero.mp hq0).resolve_left (phase_norm_nonzero _ _ hn))
+  have hww := sub_eq_zero.mp ((mul_eq_zero.mp hw0).resolve_left (phase_norm_nonzero _ _ hn))
+  exact ⟨hq, hww, by linear_combination ht-hq⟩
+
+theorem normalized_jet_global (a v q w : ℝ → ℝ) (K P b : ℝ)
+    (ha : ∀ t, HasDerivAt a (v t) t) (hv : ∀ t, HasDerivAt v ((q t-K)*a t) t)
+    (hq : ∀ t, HasDerivAt q (w t) t)
+    (hw : ∀ t, HasDerivAt w (3*q t^2-4*K*q t-4*P) t)
+    (he : ∀ t, w t^2 = spectralCubic K P (q t))
+    (hn : ∀ t, a t ≠ 0 ∨ v t ≠ 0) (hab : a b = 0) (hqb : q b = 0) (t : ℝ) :
+    q t = (-2*P/(v b)^2)*a t^2 ∧
+    w t = 2*(-2*P/(v b)^2)*a t*v t ∧
+    spectralB (q t) K P = (-2*P/(v b)^2)*v t^2 := by
+  exact normalized_jet_matrix (a t) (v t) (q t) (w t) K P _ (hn t) (he t)
+    (invariant_global_zero a v q w K P b ha hv hq hw hab hqb t)
+    ((div_eq_iff (phase_norm_nonzero _ _ (hn t))).mp
+      (invariant_normalized_trace a v q w K P b ha hv hq hw he hn hab hqb t))
+
+theorem spectral_scale_velocity (a v L c : ℝ) (hc : c ≠ 0) :
+    -4*(L/c^2)*(c*a)*(c*v) = -4*L*a*v := by field_simp [hc]
+
+theorem spectral_scale_acceleration (a K L c : ℝ) (hc : c ≠ 0) :
+    -K*(c*a)-2*(L/c^2)*(c*a)^3 = c*(-K*a-2*L*a^3) := by field_simp [hc]
+
+theorem normalized_square_identifiability (a1 a2 C1 C2 P : ℝ)
+    (hP : P ≠ 0) (h1 : C1 ≠ 0) (h2 : C2 ≠ 0)
+    (h : (-2*P/C1)*a1^2 = (-2*P/C2)*a2^2) : C2*a1^2 = C1*a2^2 := by
+  have hh := h
+  field_simp [h1,h2] at hh
+  have hz : (-2*P)*(C2*a1^2-C1*a2^2) = 0 := by linear_combination hh
+  exact sub_eq_zero.mp ((mul_eq_zero.mp hz).resolve_left (mul_ne_zero (by norm_num) hP))
+
+theorem normalized_cross_identifiability (a1 a2 v1 v2 C1 C2 P : ℝ)
+    (hP : P ≠ 0) (h1 : C1 ≠ 0) (h2 : C2 ≠ 0)
+    (h : (-2*P/C1)*a1*v1 = (-2*P/C2)*a2*v2) : C2*a1*v1 = C1*a2*v2 := by
+  field_simp [h1,h2] at h
+  have hz : (-2*P)*(C2*a1*v1-C1*a2*v2) = 0 := by linear_combination h
+  exact sub_eq_zero.mp ((mul_eq_zero.mp hz).resolve_left (mul_ne_zero (by norm_num) hP))
+
+/-! R19: boundary jets, sign restrictions and turning points. -/
+theorem spectral_boundary_B (K P : ℝ) : spectralB 0 K P = -2*P := by simp [spectralB]
+
+theorem spectral_boundary_trace (K P : ℝ) : 0+spectralB 0 K P = -2*P := by simp [spectralB]
+
+theorem normalized_potential_sign (a C P q : ℝ) (hC : 0 < C) (hP : 0 < P)
+    (hq : q = (-2*P/C)*a^2) : q ≤ 0 := by
+  rw [hq]
+  exact mul_nonpos_of_nonpos_of_nonneg (div_nonpos_of_nonpos_of_nonneg (by linarith) hC.le) (sq_nonneg a)
+
+theorem normalized_potential_zero_iff (a C P q : ℝ) (hC : C ≠ 0) (hP : P ≠ 0)
+    (hq : q = (-2*P/C)*a^2) : q = 0 ↔ a = 0 := by
+  rw [hq]
+  constructor
+  · intro h
+    have hs := (mul_eq_zero.mp h).resolve_left (div_ne_zero (mul_ne_zero (by norm_num) hP) hC)
+    nlinarith
+  · intro h
+    simp [h]
+
+theorem spectral_turning_factor (q w K P : ℝ) (hq : q ≠ 0) (hw : w = 0)
+    (he : w^2 = spectralCubic K P q) : q^2-2*K*q-4*P = 0 := by
+  rw [hw] at he
+  unfold spectralCubic at he
+  have hz : (2*q)*(q^2-2*K*q-4*P) = 0 := by linear_combination -he
+  exact (mul_eq_zero.mp hz).resolve_left (mul_ne_zero (by norm_num) hq)
+
+theorem spectral_turning_discriminant (q K P : ℝ) (h : q^2-2*K*q-4*P = 0) :
+    (q-K)^2 = K^2+4*P := by linear_combination h
+
+theorem spectral_turning_acceleration (q K P : ℝ) (h : q^2-2*K*q-4*P = 0) :
+    3*q^2-4*K*q-4*P = 2*q*(q-K) := by linear_combination h
+
+theorem geometric_turning_nonzero (a v K L C : ℝ) (hC : C ≠ 0) (hv : v = 0)
+    (he : v^2 = C-K*a^2-L*a^4) : a ≠ 0 := by
+  exact (friedmann_phase_nondegenerate a v K L C hC he).resolve_right (fun h => h hv)
+
+theorem geometric_turning_discriminant (a K L C : ℝ) (he : C-K*a^2-L*a^4 = 0) :
+    (K+2*L*a^2)^2 = K^2+4*L*C := by linear_combination -4*L*he
+
+/-! R20: explicit obstructions to removing the coupling or normalization. -/
+theorem zero_geometry_coupling_counterexample (q K : ℝ) : (q-K)*0 = 0 := by ring
+
+theorem zero_geometry_cannot_reconstruct (q : ℝ) (hq : q ≠ 0) :
+    ¬ ∃ s : ℝ, q = s*(0:ℝ)^2 := by
+  rintro ⟨s,hs⟩
+  apply hq
+  simpa using hs
+
+theorem zero_spectral_product_degeneracy (K : ℝ) :
+    spectralCubic K 0 0 = 0 ∧ spectralB 0 K 0 = 0 := by norm_num [spectralCubic,spectralB]
+
+theorem zero_potential_loses_radiation (C1 C2 : ℝ) :
+    ∀ q : ℝ, spectralCubic 0 (0*C1) q = spectralCubic 0 (0*C2) q := by intro q; simp
+
+theorem distinct_normalizations_same_product :
+    (1:ℝ)*4 = 2*2 ∧ (1:ℝ) ≠ 2 ∧ (4:ℝ) ≠ 2 := by norm_num
+
+theorem stationary_constant_without_boundary :
+    (0:ℝ)^2 = spectralCubic 0 1 2 ∧ 3*(2:ℝ)^2-4*0*2-4*1 ≠ 0 := by norm_num [spectralCubic]
+
+theorem stationary_ode_without_energy_boundary :
+    3*(2:ℝ)^2-4*0*2-4*3 = 0 ∧ (0:ℝ)^2 ≠ spectralCubic 0 3 2 := by norm_num [spectralCubic]
+
+
+/-! R21: local boundary data determine the full normalized spectral jet. -/
+theorem local_boundary_full_jet (a v q w : ℝ → ℝ) (K P b : ℝ)
+    (ha : ∀ t, HasDerivAt a (v t) t) (hv : ∀ t, HasDerivAt v ((q t-K)*a t) t)
+    (hq : ∀ t, HasDerivAt q (w t) t)
+    (hw : ∀ t, HasDerivAt w (3*q t^2-4*K*q t-4*P) t)
+    (hP : P ≠ 0) (hab : a b = 0) (hqb : q b = 0) (hwb : w b = 0)
+    (hvb : v b ≠ 0) (t : ℝ) :
+    q t = (-2*P/(v b)^2)*a t^2 ∧
+    w t = 2*(-2*P/(v b)^2)*a t*v t ∧
+    spectralB (q t) K P = (-2*P/(v b)^2)*v t^2 := by
+  have he := spectral_energy_from_boundary q w K P b hq hw hqb hwb
+  exact normalized_jet_global a v q w K P b ha hv hq hw he
+    (boundary_implies_global_nondegeneracy a v q w K P b ha hv hq hw he hP hab hqb hvb) hab hqb t
+
+theorem local_boundary_zero_equivalence (a v q w : ℝ → ℝ) (K P b : ℝ)
+    (ha : ∀ t, HasDerivAt a (v t) t) (hv : ∀ t, HasDerivAt v ((q t-K)*a t) t)
+    (hq : ∀ t, HasDerivAt q (w t) t)
+    (hw : ∀ t, HasDerivAt w (3*q t^2-4*K*q t-4*P) t)
+    (hP : P ≠ 0) (hab : a b = 0) (hqb : q b = 0) (hwb : w b = 0)
+    (hvb : v b ≠ 0) (t : ℝ) : q t = 0 ↔ a t = 0 := by
+  exact normalized_potential_zero_iff (a t) ((v b)^2) P (q t)
+    (pow_ne_zero 2 hvb) hP (local_boundary_full_jet a v q w K P b ha hv hq hw hP hab hqb hwb hvb t).1
+
 end GLTRigidity
 
 #print axioms GLTRigidity.kdv_energy_forward
@@ -997,3 +1217,37 @@ end GLTRigidity
 #print axioms GLTRigidity.spectral_energy_defect_deriv
 #print axioms GLTRigidity.spectral_energy_from_boundary
 #print axioms GLTRigidity.normalized_geometry_from_spectral_ode
+
+#print axioms GLTRigidity.invariant_dual_square
+#print axioms GLTRigidity.invariant_dual_alignment
+#print axioms GLTRigidity.invariant_projection_unconditional
+#print axioms GLTRigidity.invariant_trace_unconditional
+#print axioms GLTRigidity.inverse_trace_ratio_deriv
+#print axioms GLTRigidity.inverse_trace_global
+#print axioms GLTRigidity.boundary_implies_global_nondegeneracy
+#print axioms GLTRigidity.geometry_from_local_boundary_data
+#print axioms GLTRigidity.normalized_jet_matrix
+#print axioms GLTRigidity.normalized_jet_global
+#print axioms GLTRigidity.spectral_scale_velocity
+#print axioms GLTRigidity.spectral_scale_acceleration
+#print axioms GLTRigidity.normalized_square_identifiability
+#print axioms GLTRigidity.normalized_cross_identifiability
+#print axioms GLTRigidity.spectral_boundary_B
+#print axioms GLTRigidity.spectral_boundary_trace
+#print axioms GLTRigidity.normalized_potential_sign
+#print axioms GLTRigidity.normalized_potential_zero_iff
+#print axioms GLTRigidity.spectral_turning_factor
+#print axioms GLTRigidity.spectral_turning_discriminant
+#print axioms GLTRigidity.spectral_turning_acceleration
+#print axioms GLTRigidity.geometric_turning_nonzero
+#print axioms GLTRigidity.geometric_turning_discriminant
+#print axioms GLTRigidity.zero_geometry_coupling_counterexample
+#print axioms GLTRigidity.zero_geometry_cannot_reconstruct
+#print axioms GLTRigidity.zero_spectral_product_degeneracy
+#print axioms GLTRigidity.zero_potential_loses_radiation
+#print axioms GLTRigidity.distinct_normalizations_same_product
+#print axioms GLTRigidity.stationary_constant_without_boundary
+#print axioms GLTRigidity.stationary_ode_without_energy_boundary
+
+#print axioms GLTRigidity.local_boundary_full_jet
+#print axioms GLTRigidity.local_boundary_zero_equivalence
