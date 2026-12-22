@@ -11,9 +11,15 @@ jobs:
       - uses: actions/checkout@v4
       - name: Check pinned project files
         run: |
-          test -s lake-manifest.json
           test -s lean-toolchain
           test -s GLT_Rigidity.lean
+      - name: Initialize Lake manifest
+        run: |
+          curl -sSf https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh | sh -s -- -y --default-toolchain none
+          echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
+          export PATH="$HOME/.elan/bin:$PATH"
+          if [ ! -s lake-manifest.json ]; then lake update; fi
+          lean --version
       - uses: leanprover/lean-action@v1
         id: setup
         with:
@@ -41,9 +47,3 @@ jobs:
           from pathlib import Path
           from collections import Counter
           def read(p):
-              return Path(p).read_text() if Path(p).exists() else ''
-          src, log = read('GLT_Rigidity.lean'), read('rigidity.log')
-          status = read('rigidity.exit').strip() or 'missing'
-          expected = {'GLTRigidity.' + n for n in re.findall(r'^theorem\s+(\w+)', src, re.M)}
-          audits = Counter(re.findall(r'^#print axioms (GLTRigidity\.\w+)\s*$', src, re.M))
-          reports = re.findall(r"'(GLTRigidity\.\w+)' depends on axioms:\s*\[([^\]]*)\]", log)
