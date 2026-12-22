@@ -42,8 +42,8 @@ jobs:
         shell: bash
         run: |
           set -o pipefail
-          python3 - <<'PY' | tee verification-report.txt
-          import re
+          python3 -c 'import re
           from pathlib import Path
           from collections import Counter
           def read(p):
+              return Path(p).read_text() if Path(p).exists() else '"'"''"'"'
