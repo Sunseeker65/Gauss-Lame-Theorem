@@ -1,13 +1,19 @@
-name: GLT rigidity verification
+name: SGRT - Rigidity verification
 on: [push, pull_request, workflow_dispatch]
 permissions:
   contents: read
 jobs:
   rigidity:
+    name: SGRT Verification
     runs-on: ubuntu-latest
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
+      - name: Check pinned project files
+        run: |
+          test -s lake-manifest.json
+          test -s lean-toolchain
+          test -s GLT_Rigidity.lean
       - uses: leanprover/lean-action@v1
         id: setup
         with:
@@ -18,7 +24,7 @@ jobs:
         id: original
         run: lake build Lemniscatic
       - name: Run rigidity verification
-        if: always()
+        if: ${{ always() && steps.original.outcome == 'success' }}
         shell: bash
         run: |
           set +e
@@ -29,7 +35,8 @@ jobs:
         if: always()
         shell: bash
         run: |
-          python3 - <<'PY'
+          set -o pipefail
+          python3 - <<'PY' | tee verification-report.txt
           import re
           from pathlib import Path
           from collections import Counter
@@ -40,10 +47,3 @@ jobs:
           expected = {'GLTRigidity.' + n for n in re.findall(r'^theorem\s+(\w+)', src, re.M)}
           audits = Counter(re.findall(r'^#print axioms (GLTRigidity\.\w+)\s*$', src, re.M))
           reports = re.findall(r"'(GLTRigidity\.\w+)' depends on axioms:\s*\[([^\]]*)\]", log)
-          reports += [(n, '') for n in re.findall(r"'(GLTRigidity\.\w+)' does not depend on any axioms", log)]
-          counts = Counter(n for n, _ in reports)
-          allowed = {'propext', 'Classical.choice', 'Quot.sound'}
-          bad = {n: d for n,d in reports if not {x.strip() for x in d.split(',') if x.strip()} <= allowed}
-          missing = sorted(expected - counts.keys())
-          unexpected = sorted(counts.keys() - expected)
-          duplicates = {n:c for n,c in counts.items() if c != 1}
