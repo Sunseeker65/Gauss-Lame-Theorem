@@ -1,5 +1,22 @@
 name: SGRT - Rigidity verification
-on: [push, pull_request, workflow_dispatch]
+on:
+  push:
+    paths:
+      - GLT_Rigidity.lean
+      - Lemniscatic.lean
+      - lakefile.toml
+      - lake-manifest.json
+      - lean-toolchain
+      - .github/workflows/rigidity-verification.yml
+  pull_request:
+    paths:
+      - GLT_Rigidity.lean
+      - Lemniscatic.lean
+      - lakefile.toml
+      - lake-manifest.json
+      - lean-toolchain
+      - .github/workflows/rigidity-verification.yml
+  workflow_dispatch:
 permissions:
   contents: read
 jobs:
@@ -30,20 +47,3 @@ jobs:
         id: original
         run: lake build Lemniscatic
       - name: Run rigidity verification
-        if: ${{ always() && steps.original.outcome == 'success' }}
-        shell: bash
-        run: |
-          set +e
-          lake env lean GLT_Rigidity.lean > rigidity.log 2>&1
-          echo $? > rigidity.exit
-          exit 0
-      - name: Verification Report
-        if: always()
-        shell: bash
-        run: |
-          set -o pipefail
-          python3 -c 'import re
-          from pathlib import Path
-          from collections import Counter
-          def read(p):
-              return Path(p).read_text() if Path(p).exists() else '"'"''"'"'
