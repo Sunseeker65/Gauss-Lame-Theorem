@@ -75,6 +75,9 @@ jobs:
         print(f'Duplicate reports: {duplicates}')
         print(f'Error locations: {errors}')
         print(f'Warnings: {warnings}')
+        if status != '0':
+            diagnostic = [l for l in log.splitlines() if not re.search(r"^'GLTRigidity\.\w+' (depends on axioms:|does not depend on any axioms)", l)]
+            print('Non-audit Lean output:', '\n'.join(diagnostic) or '(empty)')
         print(f'Disallowed dependencies: {bad}')
         print(f'Audit declarations match: {audits == Counter(expected)}')
         print('NANODA status: not configured')
