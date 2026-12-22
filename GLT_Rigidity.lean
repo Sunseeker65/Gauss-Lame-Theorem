@@ -509,7 +509,9 @@ theorem invariant_hasDerivAt_zero (a v q w : ℝ → ℝ) (t K P : ℝ)
   have hf : (fun x => rigidityInvariant (a x) (v x) (q x) (w x) K P) =
       (fun x => q x * v x ^ 2 - w x * a x * v x + spectralB (q x) K P * a x ^ 2) := rfl
   rw [hf]
-  convert h using 1 <;> (norm_num [spectralB] <;> ring)
+  convert h using 1
+  norm_num [spectralB]
+  ring
 
 theorem invariant_global_zero (a v q w : ℝ → ℝ) (K P b : ℝ)
     (ha : ∀ t, HasDerivAt a (v t) t) (hv : ∀ t, HasDerivAt v ((q t-K)*a t) t)
@@ -723,8 +725,12 @@ theorem friedmann_spectral_second_deriv (a v : ℝ → ℝ) (K L C t : ℝ)
       (3*(-2*L*a t^2)^2-4*K*(-2*L*a t^2)-4*(L*C)) t := by
   have h := (ha.mul hv).const_mul (-4*L)
   have hj := friedmann_spectral_second_jet (a t) (v t) K L C he
-  rw [← hj]
-  convert h using 1 <;> ring
+  have hf : (fun x => -4*L*a x*v x) = (fun x => (-4*L)*(a x*v x)) := by
+    funext x
+    ring
+  rw [hf, ← hj]
+  convert h using 1
+  ring
 
 theorem friedmann_spectral_global_converse (a v : ℝ → ℝ) (K L C : ℝ)
     (ha : ∀ t, HasDerivAt a (v t) t)
