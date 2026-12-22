@@ -507,8 +507,7 @@ theorem invariant_hasDerivAt_zero (a v q w : ℝ → ℝ) (t K P : ℝ)
   have hb := spectralB_deriv q t (w t) K P hq
   unfold rigidityInvariant
   convert ((hq.mul (hv.pow 2)).sub ((hw.mul ha).mul hv)).add (hb.mul (ha.pow 2)) using 1
-  unfold spectralB
-  ring
+  all_goals first | rfl | (funext x; ring) | (unfold spectralB; ring)
 
 theorem invariant_global_zero (a v q w : ℝ → ℝ) (K P b : ℝ)
     (ha : ∀ t, HasDerivAt a (v t) t) (hv : ∀ t, HasDerivAt v ((q t-K)*a t) t)
@@ -722,10 +721,7 @@ theorem friedmann_spectral_second_deriv (a v : ℝ → ℝ) (K L C t : ℝ)
       (3*(-2*L*a t^2)^2-4*K*(-2*L*a t^2)-4*(L*C)) t := by
   have h := (ha.mul hv).const_mul (-4*L)
   convert h using 1
-  · funext x
-    ring
-  · rw [← friedmann_spectral_second_jet (a t) (v t) K L C he]
-    ring
+  all_goals first | rfl | (funext x; ring) | (rw [← friedmann_spectral_second_jet (a t) (v t) K L C he]; ring)
 
 theorem friedmann_spectral_global_converse (a v : ℝ → ℝ) (K L C : ℝ)
     (ha : ∀ t, HasDerivAt a (v t) t)
@@ -778,12 +774,10 @@ theorem geometric_scale_family (a v K L C c : ℝ) (hc : c ≠ 0)
     (c*v)^2 = c^2*(C-K*a^2-L*a^4) := by rw [mul_pow, he]
     _ = _ := by
       field_simp [hc]
-      all_goals ring
 
 theorem geometric_scale_potential (a L c : ℝ) (hc : c ≠ 0) :
     -2*(L/c^2)*(c*a)^2 = -2*L*a^2 := by
   field_simp [hc]
-  all_goals ring
 
 theorem geometric_scale_product (L C c : ℝ) (hc : c ≠ 0) :
     (L/c^2)*(c^2*C) = L*C := by
@@ -811,6 +805,80 @@ theorem normalized_geometry_curvature (a q K P C : ℝ) (ha : a ≠ 0)
     6*((q-K)*a+K*a)/a^3 = -12*(P/C) := by
   exact geometric_scalar_curvature_reconstruction a ((q-K)*a) K (P/C) ha
     (normalized_potential_acceleration a q K P C hq)
+
+
+/-! R14: spectral rank-one structure and reconstruction of the stationary KdV jet. -/
+theorem spectral_trace_nonzero (q w K P : ℝ) (hP : P ≠ 0)
+    (he : w^2 = spectralCubic K P q) : q+spectralB q K P ≠ 0 := by
+  intro ht
+  have hb := spectralB_energy q w K P he
+  have hB : spectralB q K P = -q := by linarith
+  rw [hB] at hb
+  have hq : q = 0 := by nlinarith [sq_nonneg w, sq_nonneg q]
+  apply hP
+  unfold spectralB at ht
+  rw [hq] at ht
+  linarith
+
+theorem spectral_rank_one_determinant (q w K P : ℝ)
+    (he : w^2 = spectralCubic K P q) :
+    q*spectralB q K P-(w/2)^2 = 0 := by
+  linear_combination -(1/4:ℝ)*spectralB_energy q w K P he
+
+theorem spectral_boundary_velocity (w K P : ℝ)
+    (he : w^2 = spectralCubic K P 0) : w = 0 := by
+  unfold spectralCubic at he
+  nlinarith
+
+theorem spectral_boundary_acceleration (K P : ℝ) :
+    3*(0:ℝ)^2-4*K*0-4*P = -4*P := by ring
+
+theorem spectral_rank_one_evolution (q K P : ℝ) :
+    (3*q^2-4*K*q-4*P)/2 = spectralB q K P+(q-K)*q := by
+  unfold spectralB
+  ring
+
+theorem spectral_third_jet (q w K : ℝ) :
+    3*(2*q*w)-4*K*w = (6*q-4*K)*w := by ring
+
+theorem spectral_stationary_kdv_deriv (q : ℝ → ℝ) (t w K P : ℝ)
+    (hq : HasDerivAt q w t) :
+    HasDerivAt (fun x => 3*q x^2-4*K*q x-4*P) ((6*q t-4*K)*w) t := by
+  convert (((hq.pow 2).const_mul 3).sub (hq.const_mul (4*K))).sub_const (4*P) using 1
+  ring
+
+theorem spectral_energy_defect_jet (q w K P : ℝ) :
+    2*w*(3*q^2-4*K*q-4*P)-(6*q^2*w-8*K*q*w-8*P*w) = 0 := by ring
+
+theorem spectral_energy_defect_deriv (q w : ℝ → ℝ) (K P t : ℝ)
+    (hq : HasDerivAt q (w t) t)
+    (hw : HasDerivAt w (3*q t^2-4*K*q t-4*P) t) :
+    HasDerivAt (fun x => w x^2-spectralCubic K P (q x)) 0 t := by
+  unfold spectralCubic
+  convert (hw.pow 2).sub ((((hq.pow 3).const_mul 2).sub ((hq.pow 2).const_mul (4*K))).sub (hq.const_mul (8*P))) using 1
+  ring
+
+theorem spectral_energy_from_boundary (q w : ℝ → ℝ) (K P b : ℝ)
+    (hq : ∀ t, HasDerivAt q (w t) t)
+    (hw : ∀ t, HasDerivAt w (3*q t^2-4*K*q t-4*P) t)
+    (hqb : q b = 0) (hwb : w b = 0) (t : ℝ) :
+    w t^2 = spectralCubic K P (q t) := by
+  have h := rigidity_global_const (fun x => w x^2-spectralCubic K P (q x))
+    (fun x => spectral_energy_defect_deriv q w K P x (hq x) (hw x)) t b
+  rw [hqb, hwb] at h
+  unfold spectralCubic at h ⊢
+  linear_combination h
+
+theorem normalized_geometry_from_spectral_ode (a v q w : ℝ → ℝ) (K P b : ℝ)
+    (ha : ∀ t, HasDerivAt a (v t) t) (hv : ∀ t, HasDerivAt v ((q t-K)*a t) t)
+    (hq : ∀ t, HasDerivAt q (w t) t)
+    (hw : ∀ t, HasDerivAt w (3*q t^2-4*K*q t-4*P) t)
+    (hn : ∀ t, a t ≠ 0 ∨ v t ≠ 0)
+    (hab : a b = 0) (hqb : q b = 0) (hwb : w b = 0) :
+    ∀ t, q t = (-2*P/(v b)^2)*a t^2 ∧
+      v t^2 = (v b)^2-K*a t^2-(P/(v b)^2)*a t^4 := by
+  exact normalized_geometry_reconstruction a v q w K P b ha hv hq hw
+    (spectral_energy_from_boundary q w K P b hq hw hqb hwb) hn hab hqb
 
 end GLTRigidity
 
@@ -908,3 +976,15 @@ end GLTRigidity
 #print axioms GLTRigidity.normalized_geometry_acceleration
 #print axioms GLTRigidity.normalized_geometry_positive_C
 #print axioms GLTRigidity.normalized_geometry_curvature
+
+#print axioms GLTRigidity.spectral_trace_nonzero
+#print axioms GLTRigidity.spectral_rank_one_determinant
+#print axioms GLTRigidity.spectral_boundary_velocity
+#print axioms GLTRigidity.spectral_boundary_acceleration
+#print axioms GLTRigidity.spectral_rank_one_evolution
+#print axioms GLTRigidity.spectral_third_jet
+#print axioms GLTRigidity.spectral_stationary_kdv_deriv
+#print axioms GLTRigidity.spectral_energy_defect_jet
+#print axioms GLTRigidity.spectral_energy_defect_deriv
+#print axioms GLTRigidity.spectral_energy_from_boundary
+#print axioms GLTRigidity.normalized_geometry_from_spectral_ode
