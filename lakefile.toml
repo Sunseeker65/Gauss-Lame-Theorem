@@ -1,6 +1,6 @@
 name = "Lemniscatic"
 version = "0.1.0"
-defaultTargets = ["Lemniscatic", "GLT_Rigidity"]
+defaultTargets = ["Lemniscatic"]
 
 [[require]]
 name = "mathlib"
