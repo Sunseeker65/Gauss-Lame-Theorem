@@ -1,22 +1,4 @@
 name: SGRT - Rigidity verification
-on:
-  push:
-    paths:
-      - GLT_Rigidity.lean
-      - Lemniscatic.lean
-      - lakefile.toml
-      - lake-manifest.json
-      - lean-toolchain
-      - .github/workflows/rigidity-verification.yml
-  pull_request:
-    paths:
-      - GLT_Rigidity.lean
-      - Lemniscatic.lean
-      - lakefile.toml
-      - lake-manifest.json
-      - lean-toolchain
-      - .github/workflows/rigidity-verification.yml
-  workflow_dispatch:
 permissions:
   contents: read
 jobs:
@@ -25,25 +7,120 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 60
     steps:
-      - uses: actions/checkout@v4
-      - name: Check pinned project files
-        run: |
-          test -s lean-toolchain
-          test -s GLT_Rigidity.lean
-      - name: Initialize Lake manifest
-        run: |
-          curl -sSf https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh | sh -s -- -y --default-toolchain none
-          echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
-          export PATH="$HOME/.elan/bin:$PATH"
-          if [ ! -s lake-manifest.json ]; then lake update; fi
-          lean --version
-      - uses: leanprover/lean-action@v1
-        id: setup
-        with:
-          auto-config: false
-          build: false
-          use-mathlib-cache: true
-      - name: Compile original module
-        id: original
-        run: lake build Lemniscatic
-      - name: Run rigidity verification
+    - uses: actions/checkout@v4
+    - name: Check pinned project files
+      run: |
+        test -s lean-toolchain
+        test -s GLT_Rigidity.lean
+    - name: Initialize Lake manifest
+      run: |
+        curl -sSf https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh | sh -s -- -y --default-toolchain none
+        echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
+        export PATH="$HOME/.elan/bin:$PATH"
+        if [ ! -s lake-manifest.json ]; then lake update; fi
+        lean --version
+    - uses: leanprover/lean-action@v1
+      id: setup
+      with:
+        auto-config: false
+        build: false
+        use-mathlib-cache: true
+    - name: Compile original module
+      id: original
+      run: lake build Lemniscatic
+    - name: Run rigidity verification
+      shell: bash
+      run: |
+        set +e
+        lake env lean GLT_Rigidity.lean > rigidity.log 2>&1
+        echo $? > rigidity.exit
+        exit 0
+    - name: Verification Report
+      if: always()
+      shell: bash
+      env:
+        ORIGINAL_OUTCOME: ${{ steps.original.outcome }}
+        SETUP_OUTCOME: ${{ steps.setup.outcome }}
+      run: |
+        set -o pipefail
+        python3 - <<'PY' | tee verification-report.txt
+        import re, os
+        from pathlib import Path
+        from collections import Counter
+        def read(p):
+            return Path(p).read_text() if Path(p).exists() else ''
+        src, log = read('GLT_Rigidity.lean'), read('rigidity.log')
+        status = read('rigidity.exit').strip() or 'missing'
+        expected = {'GLTRigidity.' + n for n in re.findall(r'^theorem\s+(\w+)', src, re.M)}
+        audits = Counter(re.findall(r'^#print axioms (GLTRigidity\.\w+)\s*$', src, re.M))
+        reports = re.findall(r"'(GLTRigidity\.\w+)' depends on axioms:\s*\[([^\]]*)\]", log)
+        reports += [(n, '') for n in re.findall(r"'(GLTRigidity\.\w+)' does not depend on any axioms", log)]
+        counts = Counter(n for n, _ in reports)
+        allowed = {'propext', 'Classical.choice', 'Quot.sound'}
+        bad = {n: d for n,d in reports if not {x.strip() for x in d.split(',') if x.strip()} <= allowed}
+        missing = sorted(expected - counts.keys())
+        unexpected = sorted(counts.keys() - expected)
+        duplicates = {n:c for n,c in counts.items() if c != 1}
+        errors = [l for l in log.splitlines() if re.search(r'\berror:', l)]
+        warnings = [l for l in log.splitlines() if re.search(r'\bwarning:', l)]
+        accepted = sum(n in expected and counts[n] == 1 and n not in bad for n in counts)
+        original = os.environ.get('ORIGINAL_OUTCOME', 'missing')
+        ok = (len(expected) >= 3 and audits == Counter(expected) and status == '0' and original == 'success' and not (missing or unexpected or duplicates or errors or warnings or bad))
+        print(f'Reports: {len(reports)} / {len(expected)}')
+        print(f'Accepted reports: {accepted} / {len(expected)}')
+        print(f'Active Lean exit status: {status}')
+        print(f'Original module build: {original}')
+        print(f'Missing reports: {missing}')
+        print(f'Unexpected reports: {unexpected}')
+        print(f'Duplicate reports: {duplicates}')
+        print(f'Error locations: {errors}')
+        print(f'Warnings: {warnings}')
+        print(f'Disallowed dependencies: {bad}')
+        print(f'Audit declarations match: {audits == Counter(expected)}')
+        print('NANODA status: not configured')
+        print('Setup status:', os.environ.get('SETUP_OUTCOME', 'missing'))
+        print('Commit:', os.environ.get('GITHUB_SHA', 'missing'))
+        print(f'All {len(expected)} rigidity theorem dependency reports accepted.' if ok else 'Verification incomplete or failed; no full acceptance.')
+        raise SystemExit(0 if ok else 1)
+        PY
+    - name: Publish compact report to run summary
+      if: always()
+      run: |
+        if [ -f verification-report.txt ]; then
+          printf '## SGRT Verification Report\n\n```text\n' >> "$GITHUB_STEP_SUMMARY"
+          cat verification-report.txt >> "$GITHUB_STEP_SUMMARY"
+          printf '```\n' >> "$GITHUB_STEP_SUMMARY"
+        fi
+    - uses: actions/upload-artifact@v4
+      if: always()
+      with:
+        name: rigidity-verification-${{ github.sha }}
+        path: |
+          rigidity.log
+          rigidity.exit
+          verification-report.txt
+          GLT_Rigidity.lean
+          Lemniscatic.lean
+          lakefile.toml
+          lake-manifest.json
+          lean-toolchain
+          .github/workflows/rigidity-verification.yml
+        if-no-files-found: error
+'on':
+  push:
+    paths:
+    - GLT_Rigidity.lean
+    - Lemniscatic.lean
+    - lakefile.toml
+    - lake-manifest.json
+    - lean-toolchain
+    - .github/workflows/rigidity-verification.yml
+  pull_request:
+    paths:
+    - GLT_Rigidity.lean
+    - Lemniscatic.lean
+    - lakefile.toml
+    - lake-manifest.json
+    - lean-toolchain
+    - .github/workflows/rigidity-verification.yml
+  workflow_dispatch: null
