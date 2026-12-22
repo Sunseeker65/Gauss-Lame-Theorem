@@ -505,14 +505,9 @@ theorem invariant_hasDerivAt_zero (a v q w : ℝ → ℝ) (t K P : ℝ)
     (hw : HasDerivAt w (3*q t^2-4*K*q t-4*P) t) :
     HasDerivAt (fun x => rigidityInvariant (a x) (v x) (q x) (w x) K P) 0 t := by
   have hb := spectralB_deriv q t (w t) K P hq
-  have h := ((hq.mul (hv.pow 2)).sub ((hw.mul ha).mul hv)).add (hb.mul (ha.pow 2))
-  convert h using 1
-  symm
-  calc
-    _ = w t*(v t)^2+q t*(2*v t*((q t-K)*a t))-
-      ((3*q t^2-4*K*q t-4*P)*a t*v t+w t*v t*v t+w t*a t*((q t-K)*a t))+
-      ((q t-K)*w t*(a t)^2+spectralB (q t) K P*(2*a t*v t)) := by ring
-    _ = 0 := invariant_jet (a t) (v t) (q t) (w t) K P
+  unfold rigidityInvariant
+  convert ((hq.mul (hv.pow 2)).sub ((hw.mul ha).mul hv)).add (hb.mul (ha.pow 2)) using 1
+  linear_combination -(invariant_jet (a t) (v t) (q t) (w t) K P)
 
 theorem invariant_global_zero (a v q w : ℝ → ℝ) (K P b : ℝ)
     (ha : ∀ t, HasDerivAt a (v t) t) (hv : ∀ t, HasDerivAt v ((q t-K)*a t) t)
@@ -544,7 +539,7 @@ theorem invariant_second_alignment (a v q w K P : ℝ)
     (hn : a ≠ 0 ∨ v ≠ 0) : 2*a*spectralB q K P = w*v := by
   have h := invariant_alignment a v q w K P he hi
   by_cases ha : a = 0
-  · have hv := hn.resolve_left ha
+  · have hv := hn.resolve_left (fun h => h ha)
     have hq : q = 0 := by
       rw [ha, zero_mul] at h
       exact (mul_eq_zero.mp h.symm).resolve_left (mul_ne_zero (by norm_num) hv)
@@ -583,7 +578,9 @@ theorem invariant_trace_ratio_deriv (a v q w : ℝ → ℝ) (t K P : ℝ)
     (hi : rigidityInvariant (a t) (v t) (q t) (w t) K P = 0)
     (hn : a t ≠ 0 ∨ v t ≠ 0) :
     HasDerivAt (fun x => (q x+spectralB (q x) K P)/(a x^2+v x^2)) 0 t := by
-  have hnum := hq.add (spectralB_deriv q t (w t) K P hq)
+  have hnum : HasDerivAt (fun x => q x+spectralB (q x) K P)
+      (w t+(q t-K)*w t) t :=
+    hq.add (spectralB_deriv q t (w t) K P hq)
   have hden : HasDerivAt (fun x => a x^2+v x^2)
       (2*a t*v t+2*v t*((q t-K)*a t)) t := by
     convert (ha.pow 2).add (hv.pow 2) using 1
@@ -593,8 +590,8 @@ theorem invariant_trace_ratio_deriv (a v q w : ℝ → ℝ) (t K P : ℝ)
       (q t+spectralB (q t) K P)*
         (2*a t*v t+2*v t*((q t-K)*a t)) = 0 := by
     linear_combination (1+q t-K)*invariant_trace_alignment (a t) (v t) (q t) (w t) K P he hi hn
-  rw [hz, zero_div] at h
-  exact h
+  convert h using 1
+  simp [hz]
 
 theorem square_root_free_global_rigidity (a v q w : ℝ → ℝ) (K P b : ℝ)
     (ha : ∀ t, HasDerivAt a (v t) t) (hv : ∀ t, HasDerivAt v ((q t-K)*a t) t)
@@ -619,6 +616,44 @@ theorem square_root_free_boundary_coefficient (v K P : ℝ) (_hv : v ≠ 0) :
     (0+spectralB 0 K P)/(0^2+v^2) = -2*P/v^2 := by
   simp [spectralB]
 
+
+/-! R09: normalization and reconstruction of the geometric first integral. -/
+
+theorem invariant_normalized_trace (a v q w : ℝ → ℝ) (K P b : ℝ)
+    (ha : ∀ t, HasDerivAt a (v t) t) (hv : ∀ t, HasDerivAt v ((q t-K)*a t) t)
+    (hq : ∀ t, HasDerivAt q (w t) t)
+    (hw : ∀ t, HasDerivAt w (3*q t^2-4*K*q t-4*P) t)
+    (he : ∀ t, w t^2 = spectralCubic K P (q t))
+    (hn : ∀ t, a t ≠ 0 ∨ v t ≠ 0)
+    (hab : a b = 0) (hqb : q b = 0) (t : ℝ) :
+    (q t+spectralB (q t) K P)/(a t^2+v t^2) = -2*P/(v b)^2 := by
+  have hi := invariant_global_zero a v q w K P b ha hv hq hw hab hqb
+  have hd : ∀ x, HasDerivAt (fun y => (q y+spectralB (q y) K P)/(a y^2+v y^2)) 0 x :=
+    fun x => invariant_trace_ratio_deriv a v q w x K P (ha x) (hv x) (hq x) (he x) (hi x) (hn x)
+  rw [rigidity_global_const _ hd t b]
+  simp [hab, hqb, spectralB]
+
+theorem normalized_trace_energy (a v q K lam C : ℝ)
+    (hl : lam ≠ 0) (hn : a^2+v^2 ≠ 0)
+    (hq : q = -2*lam*a^2)
+    (ht : (q+spectralB q K (lam*C))/(a^2+v^2) = -2*lam) :
+    v^2 = C-K*a^2-lam*a^4 := by
+  have h := (div_eq_iff hn).mp ht
+  rw [hq] at h
+  unfold spectralB at h
+  have hz : (2*lam)*(v^2-(C-K*a^2-lam*a^4)) = 0 := by
+    linear_combination h
+  exact sub_eq_zero.mp ((mul_eq_zero.mp hz).resolve_left (mul_ne_zero (by norm_num) hl))
+
+theorem normalized_potential_acceleration (a q K P C : ℝ)
+    (hq : q = (-2*P/C)*a^2) :
+    (q-K)*a = -K*a-2*(P/C)*a^3 := by
+  rw [hq]
+  ring
+
+theorem normalized_product_recovery (P C : ℝ) (hC : C ≠ 0) :
+    (P/C)*C = P := by
+  exact div_mul_cancel₀ P hC
 
 end GLTRigidity
 
@@ -692,3 +727,8 @@ end GLTRigidity
 #print axioms GLTRigidity.invariant_trace_ratio_deriv
 #print axioms GLTRigidity.square_root_free_global_rigidity
 #print axioms GLTRigidity.square_root_free_boundary_coefficient
+
+#print axioms GLTRigidity.invariant_normalized_trace
+#print axioms GLTRigidity.normalized_trace_energy
+#print axioms GLTRigidity.normalized_potential_acceleration
+#print axioms GLTRigidity.normalized_product_recovery
