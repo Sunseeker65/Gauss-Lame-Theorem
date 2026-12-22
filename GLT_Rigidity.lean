@@ -74,7 +74,7 @@ theorem spectral_cosmological_identifiability (C K lam D J mu : ℝ) :
 
 theorem spectral_scale_invariance (C K lam s : ℝ) (hs : s ≠ 0) (q : ℝ) :
     spectralCubic K ((C/s)* (lam*s)) q = spectralCubic K (C*lam) q := by
-  have h : (C/s)*(lam*s) = C*lam := by field_simp [hs] <;> ring
+  have h : (C/s)*(lam*s) = C*lam := by field_simp [hs]
   rw [h]
 
 theorem spectral_normalized_uniqueness (C K lam D J mu : ℝ) (hC : C ≠ 0)
@@ -105,6 +105,75 @@ theorem spectral_energy_reconstruction (a v C K lam : ℝ) (ha : a ≠ 0) (hl : 
   unfold spectralCubic at h
   linear_combination h
 
+/-! R03: reconstruct the normalization from a nonzero scale-factor
+sample, and remove the zero-constant assumption using a boundary jet.
+All jet identities below are algebraic; no analytic regularity is assumed. -/
+
+theorem potential_normalization_unique (a lam mu : ℝ) (ha : a ≠ 0)
+    (h : -2*lam*a^2 = -2*mu*a^2) : lam = mu := by
+  have hz : a^2*(lam-mu) = 0 := by linear_combination -h/2
+  exact sub_eq_zero.mp ((mul_eq_zero.mp hz).resolve_left (pow_ne_zero 2 ha))
+
+theorem full_parameter_rigidity (C K lam D J mu a : ℝ)
+    (ha : a ≠ 0) (hl : lam ≠ 0)
+    (hpot : -2*lam*a^2 = -2*mu*a^2)
+    (hs : ∀ q : ℝ, spectralCubic K (C*lam) q = spectralCubic J (D*mu) q) :
+    C = D ∧ K = J ∧ lam = mu := by
+  have hm := potential_normalization_unique a lam mu ha hpot
+  obtain ⟨hk, hp⟩ := (spectral_cosmological_identifiability C K lam D J mu).mp hs
+  subst mu
+  have hz : (C-D)*lam = 0 := by linear_combination hp
+  exact ⟨sub_eq_zero.mp ((mul_eq_zero.mp hz).resolve_right hl), hk, rfl⟩
+
+theorem boundary_constant_vanishes (K P B q w : ℝ)
+    (hq : q = 0) (hw : w = 0)
+    (h : w^2 = spectralCubic K P q + B) : B = 0 := by
+  subst q
+  subst w
+  unfold spectralCubic at h
+  linarith
+
+theorem boundary_product_reconstruction (K P z : ℝ)
+    (h : z = 3*(0:ℝ)^2-4*K*0-4*P) : P = -z/4 := by
+  linarith
+
+theorem general_cubic_three_point_rigidity (K P B J Q A : ℝ)
+    (h0 : spectralCubic K P 0 + B = spectralCubic J Q 0 + A)
+    (h1 : spectralCubic K P 1 + B = spectralCubic J Q 1 + A)
+    (h2 : spectralCubic K P 2 + B = spectralCubic J Q 2 + A) :
+    K = J ∧ P = Q ∧ B = A := by
+  unfold spectralCubic at h0 h1 h2
+  constructor
+  · linarith
+  constructor
+  · linarith
+  · linarith
+
+theorem potential_acceleration_reconstruction (a v b C K lam : ℝ)
+    (ha : a ≠ 0) (hl : lam ≠ 0)
+    (he : v^2 = C-K*a^2-lam*a^4)
+    (hj : -4*lam*(v^2+a*b) = 3*(-2*lam*a^2)^2-4*K*(-2*lam*a^2)-4*C*lam) :
+    b = -K*a-2*lam*a^3 := by
+  have hz : (lam*a)*(b+K*a+2*lam*a^3) = 0 := by
+    linear_combination -hj/4 - lam*he
+  have hh := (mul_eq_zero.mp hz).resolve_left (mul_ne_zero hl ha)
+  linarith
+
+theorem friedmann_acceleration_forward (a v b C K lam : ℝ)
+    (he : v^2 = C-K*a^2-lam*a^4)
+    (hb : b = -K*a-2*lam*a^3) :
+    -4*lam*(v^2+a*b) = 3*(-2*lam*a^2)^2-4*K*(-2*lam*a^2)-4*C*lam := by
+  rw [he, hb]
+  ring
+
+theorem potential_acceleration_iff (a v b C K lam : ℝ)
+    (ha : a ≠ 0) (hl : lam ≠ 0)
+    (he : v^2 = C-K*a^2-lam*a^4) :
+    (-4*lam*(v^2+a*b) = 3*(-2*lam*a^2)^2-4*K*(-2*lam*a^2)-4*C*lam) ↔
+    b = -K*a-2*lam*a^3 := by
+  exact ⟨potential_acceleration_reconstruction a v b C K lam ha hl he,
+    friedmann_acceleration_forward a v b C K lam he⟩
+
 end GLTRigidity
 
 #print axioms GLTRigidity.kdv_energy_forward
@@ -119,3 +188,12 @@ end GLTRigidity
 #print axioms GLTRigidity.spectral_reconstruction_from_samples
 #print axioms GLTRigidity.spectral_cubic_crossing_jet
 #print axioms GLTRigidity.spectral_energy_reconstruction
+
+#print axioms GLTRigidity.potential_normalization_unique
+#print axioms GLTRigidity.full_parameter_rigidity
+#print axioms GLTRigidity.boundary_constant_vanishes
+#print axioms GLTRigidity.boundary_product_reconstruction
+#print axioms GLTRigidity.general_cubic_three_point_rigidity
+#print axioms GLTRigidity.potential_acceleration_reconstruction
+#print axioms GLTRigidity.friedmann_acceleration_forward
+#print axioms GLTRigidity.potential_acceleration_iff
