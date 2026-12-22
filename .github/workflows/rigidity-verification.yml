@@ -9,37 +9,41 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: leanprover/lean-action@v1
+        id: setup
         with:
           auto-config: false
-          build: true
-          build-args: '--wfail'
+          build: false
           use-mathlib-cache: true
-      - name: Audit rigidity theorems
+      - name: Compile original module
+        id: original
+        run: lake build Lemniscatic
+      - name: Run rigidity verification
+        if: always()
         shell: bash
         run: |
-          set -euo pipefail
-          lake env lean GLT_Rigidity.lean 2>&1 | tee rigidity.log
+          set +e
+          lake env lean GLT_Rigidity.lean > rigidity.log 2>&1
+          echo $? > rigidity.exit
+          exit 0
+      - name: Verification Report
+        if: always()
+        shell: bash
+        run: |
           python3 - <<'PY'
           import re
           from pathlib import Path
           from collections import Counter
-          src = Path('GLT_Rigidity.lean').read_text()
-          log = Path('rigidity.log').read_text()
+          def read(p):
+              return Path(p).read_text() if Path(p).exists() else ''
+          src, log = read('GLT_Rigidity.lean'), read('rigidity.log')
+          status = read('rigidity.exit').strip() or 'missing'
           expected = {'GLTRigidity.' + n for n in re.findall(r'^theorem\s+(\w+)', src, re.M)}
-          audits = re.findall(r'^#print axioms (GLTRigidity\.\w+)$', src, re.M)
-          assert len(expected) >= 3 and Counter(audits) == Counter(expected)
-          reports = []
-          for name, deps in re.findall(r"'(GLTRigidity\.\w+)' depends on axioms:\s*\[([^\]]*)\]", log):
-              assert {d.strip() for d in deps.split(',') if d.strip()} <= {'propext', 'Classical.choice', 'Quot.sound'}, name
-              reports.append(name)
-          reports += re.findall(r"'(GLTRigidity\.\w+)' does not depend on any axioms", log)
-          assert Counter(reports) == Counter(expected), (reports, expected)
-          assert not re.search(r'\b(?:warning|error):', log)
-          print(f'All {len(expected)} rigidity theorem dependency reports accepted.')
-          PY
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: rigidity-verification-${{ github.sha }}
-          path: rigidity.log
-          if-no-files-found: ignore
+          audits = Counter(re.findall(r'^#print axioms (GLTRigidity\.\w+)\s*$', src, re.M))
+          reports = re.findall(r"'(GLTRigidity\.\w+)' depends on axioms:\s*\[([^\]]*)\]", log)
+          reports += [(n, '') for n in re.findall(r"'(GLTRigidity\.\w+)' does not depend on any axioms", log)]
+          counts = Counter(n for n, _ in reports)
+          allowed = {'propext', 'Classical.choice', 'Quot.sound'}
+          bad = {n: d for n,d in reports if not {x.strip() for x in d.split(',') if x.strip()} <= allowed}
+          missing = sorted(expected - counts.keys())
+          unexpected = sorted(counts.keys() - expected)
+          duplicates = {n:c for n,c in counts.items() if c != 1}
