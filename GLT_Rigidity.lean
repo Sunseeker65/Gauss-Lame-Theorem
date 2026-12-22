@@ -474,9 +474,9 @@ theorem global_quadratic_rigidity (a r v u q : ℝ → ℝ) (K b s : ℝ)
 
 /-! R08: square-root-free rigidity via a conserved symmetric-square form. -/
 
-def spectralB (q K P : ℝ) : ℝ := q^2/2-K*q-2*P
+noncomputable def spectralB (q K P : ℝ) : ℝ := q^2/2-K*q-2*P
 
-def rigidityInvariant (a v q w K P : ℝ) : ℝ :=
+noncomputable def rigidityInvariant (a v q w K P : ℝ) : ℝ :=
   q*v^2-w*a*v+spectralB q K P*a^2
 
 theorem spectralB_energy (q w K P : ℝ) (h : w^2 = spectralCubic K P q) :
@@ -1010,16 +1010,14 @@ theorem normalized_square_identifiability (a1 a2 C1 C2 P : ℝ)
     (hP : P ≠ 0) (h1 : C1 ≠ 0) (h2 : C2 ≠ 0)
     (h : (-2*P/C1)*a1^2 = (-2*P/C2)*a2^2) : C2*a1^2 = C1*a2^2 := by
   have hh := h
-  field_simp [h1,h2] at hh
-  have hz : (-2*P)*(C2*a1^2-C1*a2^2) = 0 := by linear_combination hh
-  exact sub_eq_zero.mp ((mul_eq_zero.mp hz).resolve_left (mul_ne_zero (by norm_num) hP))
+  field_simp [h1,h2,hP] at hh
+  linear_combination -hh
 
 theorem normalized_cross_identifiability (a1 a2 v1 v2 C1 C2 P : ℝ)
     (hP : P ≠ 0) (h1 : C1 ≠ 0) (h2 : C2 ≠ 0)
     (h : (-2*P/C1)*a1*v1 = (-2*P/C2)*a2*v2) : C2*a1*v1 = C1*a2*v2 := by
-  field_simp [h1,h2] at h
-  have hz : (-2*P)*(C2*a1*v1-C1*a2*v2) = 0 := by linear_combination h
-  exact sub_eq_zero.mp ((mul_eq_zero.mp hz).resolve_left (mul_ne_zero (by norm_num) hP))
+  field_simp [h1,h2,hP] at h
+  linear_combination -h
 
 /-! R19: boundary jets, sign restrictions and turning points. -/
 theorem spectral_boundary_B (K P : ℝ) : spectralB 0 K P = -2*P := by simp [spectralB]
@@ -1108,6 +1106,98 @@ theorem local_boundary_zero_equivalence (a v q w : ℝ → ℝ) (K P b : ℝ)
     (hvb : v b ≠ 0) (t : ℝ) : q t = 0 ↔ a t = 0 := by
   exact normalized_potential_zero_iff (a t) ((v b)^2) P (q t)
     (pow_ne_zero 2 hvb) hP (local_boundary_full_jet a v q w K P b ha hv hq hw hP hab hqb hwb hvb t).1
+
+/-! R22–R25: intrinsic spectral amplitude, residual rigidity and limits.
+No identification with an independently specified physical metric is asserted. -/
+theorem intrinsic_log_derivative (q w z K P : ℝ) (hq : q ≠ 0)
+    (he : w^2 = spectralCubic K P q) (hz : z = 3*q^2-4*K*q-4*P) :
+    z/(2*q)-w^2/(4*q^2) = q-K := by
+  have h := spectral_square_root_linear_equation q w z K P he hz
+  field_simp [hq]
+  nlinarith
+
+theorem intrinsic_riccati_jet (q w z K P : ℝ) (hq : q ≠ 0)
+    (he : w^2 = spectralCubic K P q) (hz : z = 3*q^2-4*K*q-4*P) :
+    (z*q-w^2)/(2*q^2)+(w/(2*q))^2 = q-K := by
+  have h := intrinsic_log_derivative q w z K P hq he hz
+  calc
+    _ = z/(2*q)-w^2/(4*q^2) := by field_simp [hq]; ring
+    _ = _ := h
+
+theorem intrinsic_riccati_hasDerivAt (q w : ℝ → ℝ) (K P t : ℝ)
+    (hq : HasDerivAt q (w t) t)
+    (hw : HasDerivAt w (3*q t^2-4*K*q t-4*P) t)
+    (hn : q t ≠ 0) (he : w t^2 = spectralCubic K P (q t)) :
+    HasDerivAt (fun x => w x/(2*q x)) (q t-K-(w t/(2*q t))^2) t := by
+  have hd := hw.div (hq.const_mul 2) (mul_ne_zero (by norm_num) hn)
+  convert hd using 1
+  have h := intrinsic_riccati_jet (q t) (w t) (3*q t^2-4*K*q t-4*P) K P hn he rfl
+  calc
+    _ = ( (3*q t^2-4*K*q t-4*P)*q t-w t^2)/(2*q t^2) := by linarith only [h]
+    _ = _ := by field_simp [hn]; ring
+
+theorem amplitude_residual_identity (a v d q w z s K P : ℝ)
+    (ha : q = s*a^2) (hv : w = 2*s*a*v) (hd : z = 2*s*(v^2+a*d))
+    (he : w^2 = spectralCubic K P q) (hz : z = 3*q^2-4*K*q-4*P) :
+    4*s^2*a^3*(d-(q-K)*a) = 0 := by
+  have h := spectral_square_root_linear_equation q w z K P he hz
+  rw [ha, hv, hd] at h
+  rw [ha]
+  linear_combination h
+
+theorem amplitude_coupling_off_zero (a v d q w z s K P : ℝ)
+    (ha : a ≠ 0) (hs : s ≠ 0) (h : q = s*a^2)
+    (hv : w = 2*s*a*v) (hd : z = 2*s*(v^2+a*d))
+    (he : w^2 = spectralCubic K P q) (hz : z = 3*q^2-4*K*q-4*P) :
+    d = (q-K)*a :=
+  spectral_root_acceleration_without_curvature a v d q w z K P s ha hs h hv hd he hz
+
+theorem amplitude_square_deriv (a : ℝ → ℝ) (s v t : ℝ)
+    (ha : HasDerivAt a v t) :
+    HasDerivAt (fun x => s*a x^2) (2*s*a t*v) t := by
+  convert (ha.pow 2).const_mul s using 1
+  ring
+
+theorem amplitude_square_second_deriv (a v : ℝ → ℝ) (s d t : ℝ)
+    (ha : HasDerivAt a (v t) t) (hv : HasDerivAt v d t) :
+    HasDerivAt (fun x => 2*s*a x*v x) (2*s*(v t^2+a t*d)) t := by
+  convert (ha.mul hv).const_mul (2*s) using 1
+  ring
+
+theorem amplitude_normalization_unique (a q s r : ℝ) (ha : a ≠ 0)
+    (hs : q = s*a^2) (hr : q = r*a^2) : s = r := by
+  have h : (s-r)*a^2 = 0 := by linear_combination hr-hs
+  exact sub_eq_zero.mp ((mul_eq_zero.mp h).resolve_right (pow_ne_zero 2 ha))
+
+theorem intrinsic_boundary_scale_sign (s P v : ℝ) (hv : v ≠ 0)
+    (h : s*v^2 = -2*P) : s*P = -(s*v)^2/2 := by
+  linear_combination -(s/2)*h
+
+theorem intrinsic_boundary_scale_nonzero (s P v : ℝ) (hP : P ≠ 0)
+    (h : s*v^2 = -2*P) : s ≠ 0 := by
+  intro hs
+  rw [hs, zero_mul] at h
+  apply hP
+  linarith
+
+theorem intrinsic_boundary_velocity_nonzero (s P v : ℝ) (hP : P ≠ 0)
+    (h : s*v^2 = -2*P) : v ≠ 0 := by
+  intro hv
+  rw [hv] at h
+  simp at h
+  exact hP h
+
+theorem independent_geometry_not_forced (q K : ℝ) :
+    ∃ a d : ℝ, a ≠ 0 ∧ d ≠ (q-K)*a := by
+  refine ⟨1, q-K+1, one_ne_zero, ?_⟩
+  intro h
+  linarith
+
+theorem independent_geometry_same_spectral_jet (q w K P : ℝ)
+    (he : w^2 = spectralCubic K P q) :
+    ∃ a d : ℝ, w^2 = spectralCubic K P q ∧ a ≠ 0 ∧ d ≠ (q-K)*a := by
+  obtain ⟨a,d,ha,hd⟩ := independent_geometry_not_forced q K
+  exact ⟨a,d,he,ha,hd⟩
 
 end GLTRigidity
 
@@ -1251,3 +1341,17 @@ end GLTRigidity
 
 #print axioms GLTRigidity.local_boundary_full_jet
 #print axioms GLTRigidity.local_boundary_zero_equivalence
+
+#print axioms GLTRigidity.intrinsic_log_derivative
+#print axioms GLTRigidity.intrinsic_riccati_jet
+#print axioms GLTRigidity.intrinsic_riccati_hasDerivAt
+#print axioms GLTRigidity.amplitude_residual_identity
+#print axioms GLTRigidity.amplitude_coupling_off_zero
+#print axioms GLTRigidity.amplitude_square_deriv
+#print axioms GLTRigidity.amplitude_square_second_deriv
+#print axioms GLTRigidity.amplitude_normalization_unique
+#print axioms GLTRigidity.intrinsic_boundary_scale_sign
+#print axioms GLTRigidity.intrinsic_boundary_scale_nonzero
+#print axioms GLTRigidity.intrinsic_boundary_velocity_nonzero
+#print axioms GLTRigidity.independent_geometry_not_forced
+#print axioms GLTRigidity.independent_geometry_same_spectral_jet
