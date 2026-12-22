@@ -507,7 +507,8 @@ theorem invariant_hasDerivAt_zero (a v q w : ℝ → ℝ) (t K P : ℝ)
   have hb := spectralB_deriv q t (w t) K P hq
   unfold rigidityInvariant
   convert ((hq.mul (hv.pow 2)).sub ((hw.mul ha).mul hv)).add (hb.mul (ha.pow 2)) using 1
-  linear_combination -(invariant_jet (a t) (v t) (q t) (w t) K P)
+  unfold spectralB
+  ring
 
 theorem invariant_global_zero (a v q w : ℝ → ℝ) (K P b : ℝ)
     (ha : ∀ t, HasDerivAt a (v t) t) (hv : ∀ t, HasDerivAt v ((q t-K)*a t) t)
@@ -655,6 +656,162 @@ theorem normalized_product_recovery (P C : ℝ) (hC : C ≠ 0) :
     (P/C)*C = P := by
   exact div_mul_cancel₀ P hC
 
+
+/-! R10: independent first-integral closure and normalized reconstruction. -/
+theorem friedmann_first_integral_deriv (a v : ℝ → ℝ) (K L t : ℝ)
+    (ha : HasDerivAt a (v t) t)
+    (hv : HasDerivAt v (-K*a t-2*L*a t^3) t) :
+    HasDerivAt (fun x => v x^2+K*a x^2+L*a x^4) 0 t := by
+  have h := ((hv.pow 2).add ((ha.pow 2).const_mul K)).add ((ha.pow 4).const_mul L)
+  convert h using 1
+  ring
+
+theorem friedmann_first_integral_global (a v : ℝ → ℝ) (K L b : ℝ)
+    (ha : ∀ t, HasDerivAt a (v t) t)
+    (hv : ∀ t, HasDerivAt v (-K*a t-2*L*a t^3) t)
+    (hb : a b = 0) (t : ℝ) : v t^2 = v b^2-K*a t^2-L*a t^4 := by
+  have h := rigidity_global_const (fun x => v x^2+K*a x^2+L*a x^4)
+    (fun x => friedmann_first_integral_deriv a v K L x (ha x) (hv x)) t b
+  rw [hb] at h
+  linear_combination h
+
+theorem normalized_geometry_reconstruction (a v q w : ℝ → ℝ) (K P b : ℝ)
+    (ha : ∀ t, HasDerivAt a (v t) t) (hv : ∀ t, HasDerivAt v ((q t-K)*a t) t)
+    (hq : ∀ t, HasDerivAt q (w t) t)
+    (hw : ∀ t, HasDerivAt w (3*q t^2-4*K*q t-4*P) t)
+    (he : ∀ t, w t^2 = spectralCubic K P (q t))
+    (hn : ∀ t, a t ≠ 0 ∨ v t ≠ 0)
+    (hab : a b = 0) (hqb : q b = 0) :
+    ∀ t, q t = (-2*P/(v b)^2)*a t^2 ∧
+      v t^2 = (v b)^2-K*a t^2-(P/(v b)^2)*a t^4 := by
+  have hi := invariant_global_zero a v q w K P b ha hv hq hw hab hqb
+  have hpot : ∀ t, q t = (-2*P/(v b)^2)*a t^2 := by
+    intro t
+    have hp := invariant_projection (a t) (v t) (q t) (w t) K P (he t) (hi t) (hn t)
+    have ht := invariant_normalized_trace a v q w K P b ha hv hq hw he hn hab hqb t
+    have hh := (div_eq_iff (phase_norm_nonzero _ _ (hn t))).mp ht
+    have hz : (a t^2+v t^2)*(q t-(-2*P/(v b)^2)*a t^2) = 0 := by
+      linear_combination hp + a t^2*hh
+    exact sub_eq_zero.mp ((mul_eq_zero.mp hz).resolve_left (phase_norm_nonzero _ _ (hn t)))
+  have hv' : ∀ t, HasDerivAt v (-K*a t-2*(P/(v b)^2)*a t^3) t := by
+    intro t
+    rw [← normalized_potential_acceleration (a t) (q t) K P ((v b)^2) (hpot t)]
+    exact hv t
+  intro t
+  exact ⟨hpot t, friedmann_first_integral_global a v K (P/(v b)^2) b ha hv' hab t⟩
+
+
+/-! R11: converse spectral construction from geometric dynamics. -/
+theorem friedmann_spectral_second_jet (a v K L C : ℝ)
+    (he : v^2 = C-K*a^2-L*a^4) :
+    -4*L*(v^2+a*(-K*a-2*L*a^3)) =
+      3*(-2*L*a^2)^2-4*K*(-2*L*a^2)-4*(L*C) := by
+  linear_combination -4*L*he
+
+theorem friedmann_spectral_first_deriv (a v : ℝ → ℝ) (L t : ℝ)
+    (ha : HasDerivAt a (v t) t) :
+    HasDerivAt (fun x => -2*L*a x^2) (-4*L*a t*v t) t := by
+  convert (ha.pow 2).const_mul (-2*L) using 1
+  ring
+
+theorem friedmann_spectral_second_deriv (a v : ℝ → ℝ) (K L C t : ℝ)
+    (ha : HasDerivAt a (v t) t)
+    (hv : HasDerivAt v (-K*a t-2*L*a t^3) t)
+    (he : v t^2 = C-K*a t^2-L*a t^4) :
+    HasDerivAt (fun x => -4*L*a x*v x)
+      (3*(-2*L*a t^2)^2-4*K*(-2*L*a t^2)-4*(L*C)) t := by
+  have h := (ha.mul hv).const_mul (-4*L)
+  convert h using 1
+  · funext x
+    ring
+  · rw [← friedmann_spectral_second_jet (a t) (v t) K L C he]
+    ring
+
+theorem friedmann_spectral_global_converse (a v : ℝ → ℝ) (K L C : ℝ)
+    (ha : ∀ t, HasDerivAt a (v t) t)
+    (hv : ∀ t, HasDerivAt v (-K*a t-2*L*a t^3) t)
+    (he : ∀ t, v t^2 = C-K*a t^2-L*a t^4) :
+    ∃ q w : ℝ → ℝ, ∀ t, q t = -2*L*a t^2 ∧
+      HasDerivAt q (w t) t ∧ HasDerivAt w (3*q t^2-4*K*q t-4*(L*C)) t ∧
+      w t^2 = spectralCubic K (L*C) (q t) := by
+  refine ⟨fun t => -2*L*a t^2, fun t => -4*L*a t*v t, fun t => ?_⟩
+  refine ⟨rfl, friedmann_spectral_first_deriv a v L t (ha t),
+    friedmann_spectral_second_deriv a v K L C t (ha t) (hv t) (he t), ?_⟩
+  change (-4*L*a t*v t)^2 = spectralCubic K (L*C) (-2*L*a t^2)
+  unfold spectralCubic
+  linear_combination kdv_energy_forward (a t) (v t) C K L (he t)
+
+
+/-! R12: normalization obstruction and geometric observables. -/
+theorem boundary_velocity_nonzero (a v : ℝ) (ha : a = 0)
+    (hn : a ≠ 0 ∨ v ≠ 0) : v ≠ 0 := by
+  exact hn.resolve_left (fun h => h ha)
+
+theorem friedmann_positive_radiation (a v K L C : ℝ)
+    (ha : a = 0) (hv : v ≠ 0)
+    (he : v^2 = C-K*a^2-L*a^4) : 0 < C := by
+  rw [ha] at he
+  have hp : 0 < v^2 := sq_pos_of_ne_zero hv
+  nlinarith
+
+theorem friedmann_phase_nondegenerate (a v K L C : ℝ) (hC : C ≠ 0)
+    (he : v^2 = C-K*a^2-L*a^4) : a ≠ 0 ∨ v ≠ 0 := by
+  by_cases ha : a = 0
+  · right
+    intro hv
+    apply hC
+    rw [ha, hv] at he
+    nlinarith
+  · exact Or.inl ha
+
+theorem geometric_scalar_curvature_reconstruction (a b K L : ℝ)
+    (ha : a ≠ 0) (hb : b = -K*a-2*L*a^3) :
+    6*(b+K*a)/a^3 = -12*L := by
+  rw [hb]
+  apply (div_eq_iff (pow_ne_zero 3 ha)).2
+  ring
+
+theorem geometric_scale_family (a v K L C c : ℝ) (hc : c ≠ 0)
+    (he : v^2 = C-K*a^2-L*a^4) :
+    (c*v)^2 = c^2*C-K*(c*a)^2-(L/c^2)*(c*a)^4 := by
+  calc
+    (c*v)^2 = c^2*(C-K*a^2-L*a^4) := by rw [mul_pow, he]
+    _ = _ := by
+      field_simp [hc]
+      all_goals ring
+
+theorem geometric_scale_potential (a L c : ℝ) (hc : c ≠ 0) :
+    -2*(L/c^2)*(c*a)^2 = -2*L*a^2 := by
+  field_simp [hc]
+  all_goals ring
+
+theorem geometric_scale_product (L C c : ℝ) (hc : c ≠ 0) :
+    (L/c^2)*(c^2*C) = L*C := by
+  field_simp [hc]
+
+/-! R13: normalized equivalence at a nondegenerate common boundary. -/
+theorem normalized_geometry_acceleration (a v q w : ℝ → ℝ) (K P b : ℝ)
+    (ha : ∀ t, HasDerivAt a (v t) t) (hv : ∀ t, HasDerivAt v ((q t-K)*a t) t)
+    (hq : ∀ t, HasDerivAt q (w t) t)
+    (hw : ∀ t, HasDerivAt w (3*q t^2-4*K*q t-4*P) t)
+    (he : ∀ t, w t^2 = spectralCubic K P (q t))
+    (hn : ∀ t, a t ≠ 0 ∨ v t ≠ 0)
+    (hab : a b = 0) (hqb : q b = 0) (t : ℝ) :
+    HasDerivAt v (-K*a t-2*(P/(v b)^2)*a t^3) t := by
+  rw [← normalized_potential_acceleration (a t) (q t) K P ((v b)^2)
+    (normalized_geometry_reconstruction a v q w K P b ha hv hq hw he hn hab hqb t).1]
+  exact hv t
+
+theorem normalized_geometry_positive_C (a v : ℝ → ℝ) (b : ℝ)
+    (hab : a b = 0) (hn : a b ≠ 0 ∨ v b ≠ 0) : 0 < (v b)^2 := by
+  exact sq_pos_of_ne_zero (boundary_velocity_nonzero (a b) (v b) hab hn)
+
+theorem normalized_geometry_curvature (a q K P C : ℝ) (ha : a ≠ 0)
+    (hq : q = (-2*P/C)*a^2) :
+    6*((q-K)*a+K*a)/a^3 = -12*(P/C) := by
+  exact geometric_scalar_curvature_reconstruction a ((q-K)*a) K (P/C) ha
+    (normalized_potential_acceleration a q K P C hq)
+
 end GLTRigidity
 
 #print axioms GLTRigidity.kdv_energy_forward
@@ -732,3 +889,22 @@ end GLTRigidity
 #print axioms GLTRigidity.normalized_trace_energy
 #print axioms GLTRigidity.normalized_potential_acceleration
 #print axioms GLTRigidity.normalized_product_recovery
+
+#print axioms GLTRigidity.friedmann_first_integral_deriv
+#print axioms GLTRigidity.friedmann_first_integral_global
+#print axioms GLTRigidity.normalized_geometry_reconstruction
+#print axioms GLTRigidity.friedmann_spectral_second_jet
+#print axioms GLTRigidity.friedmann_spectral_first_deriv
+#print axioms GLTRigidity.friedmann_spectral_second_deriv
+#print axioms GLTRigidity.friedmann_spectral_global_converse
+#print axioms GLTRigidity.boundary_velocity_nonzero
+#print axioms GLTRigidity.friedmann_positive_radiation
+#print axioms GLTRigidity.friedmann_phase_nondegenerate
+#print axioms GLTRigidity.geometric_scalar_curvature_reconstruction
+#print axioms GLTRigidity.geometric_scale_family
+#print axioms GLTRigidity.geometric_scale_potential
+#print axioms GLTRigidity.geometric_scale_product
+
+#print axioms GLTRigidity.normalized_geometry_acceleration
+#print axioms GLTRigidity.normalized_geometry_positive_C
+#print axioms GLTRigidity.normalized_geometry_curvature
