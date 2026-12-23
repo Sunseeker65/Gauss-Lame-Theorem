@@ -4219,6 +4219,109 @@ theorem bloch_linear_dynamics {M : ℝ → ℝ} {T : ℝ} (I : RigidityBlochInva
     HasDerivAt (fun u => f (I.R u)) (2*M t*f (I.Q t)) t :=
   ⟨bloch_linear_P_derivative I f t,bloch_linear_Q_derivative I f t,bloch_linear_R_derivative I f t⟩
 
+/-! R88: linear jet transfer and concrete complex translated coefficients. -/
+theorem bloch_linear_jet_system {M : ℝ → ℝ} {T : ℝ} (I : RigidityBlochInvariant M T)
+    (f g : ℕ → Polynomial ℝ →ₗ[ℝ] ℝ) (a b : ℝ)
+    (hr : ∀ n P, f n (Polynomial.X * P) = a*f n P-b*g n P+
+      (if n=0 then 0 else f (n-1) P))
+    (hi : ∀ n P, g n (Polynomial.X * P) = a*g n P+b*f n P+
+      (if n=0 then 0 else g (n-1) P)) :
+    BlochJetSystem M a b
+      (fun n t => f n (I.P t)) (fun n t => f n (I.Q t))
+      (fun n t => f n (I.R t)) (fun n t => g n (I.P t))
+      (fun n t => g n (I.Q t)) (fun n t => g n (I.R t)) := by
+  intro n t
+  have hp := bloch_linear_P_derivative I (f n) t
+  have hq := bloch_linear_Q_derivative I (f n) t
+  have hx := bloch_linear_P_derivative I (g n) t
+  have hy := bloch_linear_Q_derivative I (g n) t
+  rw [hr] at hp hq
+  rw [hi] at hx hy
+  refine ⟨?_, ?_, bloch_linear_R_derivative I (f n) t, ?_, ?_, bloch_linear_R_derivative I (g n) t⟩
+  · convert hp using 1; ring
+  · convert hq using 1; ring
+  · convert hx using 1; ring
+  · convert hy using 1; ring
+
+noncomputable def blochShiftHom (c : ℂ) : Polynomial ℝ →+* Polynomial ℂ :=
+  Polynomial.eval₂RingHom (Polynomial.C.comp Complex.ofRealHom) (Polynomial.X + Polynomial.C c)
+
+theorem bloch_shift_X (c : ℂ) : blochShiftHom c Polynomial.X = Polynomial.X + Polynomial.C c := by
+  simp [blochShiftHom]
+
+theorem bloch_shift_C (c : ℂ) (r : ℝ) : blochShiftHom c (Polynomial.C r) = Polynomial.C (r : ℂ) := by
+  simp [blochShiftHom]
+
+noncomputable def blochJetRe (c : ℂ) (n : ℕ) : Polynomial ℝ →ₗ[ℝ] ℝ where
+  toFun p := ((blochShiftHom c p).coeff n).re
+  map_add' p q := by simp [Polynomial.coeff_add]
+  map_smul' r p := by
+    change ((blochShiftHom c (r • p)).coeff n).re = r * ((blochShiftHom c p).coeff n).re
+    rw [Polynomial.smul_eq_C_mul, map_mul, bloch_shift_C, Polynomial.coeff_C_mul]
+    simp [Complex.mul_re]
+
+noncomputable def blochJetIm (c : ℂ) (n : ℕ) : Polynomial ℝ →ₗ[ℝ] ℝ where
+  toFun p := ((blochShiftHom c p).coeff n).im
+  map_add' p q := by simp [Polynomial.coeff_add]
+  map_smul' r p := by
+    change ((blochShiftHom c (r • p)).coeff n).im = r * ((blochShiftHom c p).coeff n).im
+    rw [Polynomial.smul_eq_C_mul, map_mul, bloch_shift_C, Polynomial.coeff_C_mul]
+    simp [Complex.mul_im]
+
+theorem bloch_shift_coeff_X (c : ℂ) (n : ℕ) (p : Polynomial ℝ) :
+    (blochShiftHom c (Polynomial.X*p)).coeff n =
+      c*(blochShiftHom c p).coeff n + (if n=0 then 0 else (blochShiftHom c p).coeff (n-1)) := by
+  rw [map_mul, bloch_shift_X, add_mul, Polynomial.coeff_add, Polynomial.coeff_C_mul]
+  cases n with
+  | zero => simp
+  | succ n => simp [Polynomial.coeff_X_mul] <;> ring
+
+theorem bloch_jet_re_X (c : ℂ) (n : ℕ) (p : Polynomial ℝ) :
+    blochJetRe c n (Polynomial.X*p) = c.re*blochJetRe c n p-c.im*blochJetIm c n p+
+      (if n=0 then 0 else blochJetRe c (n-1) p) := by
+  change ((blochShiftHom c (Polynomial.X*p)).coeff n).re = _
+  rw [bloch_shift_coeff_X]
+  by_cases h : n=0 <;> simp [h, blochJetRe, blochJetIm, Complex.mul_re]
+
+theorem bloch_jet_im_X (c : ℂ) (n : ℕ) (p : Polynomial ℝ) :
+    blochJetIm c n (Polynomial.X*p) = c.re*blochJetIm c n p+c.im*blochJetRe c n p+
+      (if n=0 then 0 else blochJetIm c (n-1) p) := by
+  change ((blochShiftHom c (Polynomial.X*p)).coeff n).im = _
+  rw [bloch_shift_coeff_X]
+  by_cases h : n=0 <;> simp [h, blochJetRe, blochJetIm, Complex.mul_im, add_comm]
+
+theorem bloch_complex_jet_system {M : ℝ → ℝ} {T : ℝ} (I : RigidityBlochInvariant M T) (c : ℂ) :
+    BlochJetSystem M c.re c.im
+      (fun n t => blochJetRe c n (I.P t)) (fun n t => blochJetRe c n (I.Q t))
+      (fun n t => blochJetRe c n (I.R t)) (fun n t => blochJetIm c n (I.P t))
+      (fun n t => blochJetIm c n (I.Q t)) (fun n t => blochJetIm c n (I.R t)) :=
+  bloch_linear_jet_system I (blochJetRe c) (blochJetIm c) c.re c.im (bloch_jet_re_X c) (bloch_jet_im_X c)
+
+theorem bloch_complex_jet_transport {M : ℝ → ℝ} {T : ℝ} (I : RigidityBlochInvariant M T)
+    (c : ℂ) (s t : ℝ) (N : ℕ) :
+    (∀ n ≤ N, (blochShiftHom c (I.P s)).coeff n=0 ∧ (blochShiftHom c (I.Q s)).coeff n=0 ∧ (blochShiftHom c (I.R s)).coeff n=0) →
+    (∀ n ≤ N, (blochShiftHom c (I.P t)).coeff n=0 ∧ (blochShiftHom c (I.Q t)).coeff n=0 ∧ (blochShiftHom c (I.R t)).coeff n=0) := by
+  intro h
+  have hz : ∀ n ≤ N, BlochJetZero
+      (fun n t => blochJetRe c n (I.P t)) (fun n t => blochJetRe c n (I.Q t))
+      (fun n t => blochJetRe c n (I.R t)) (fun n t => blochJetIm c n (I.P t))
+      (fun n t => blochJetIm c n (I.Q t)) (fun n t => blochJetIm c n (I.R t)) n s := by
+    intro n hn
+    obtain ⟨hp,hq,hr⟩ := h n hn
+    simp [BlochJetZero, blochJetRe, blochJetIm, hp,hq,hr]
+  intro n hn
+  obtain ⟨hp,hq,hr,hx,hy,hz'⟩ := bloch_jet_zero_prefix M c.re c.im s _ _ _ _ _ _ (bloch_complex_jet_system I c) N hz n hn t
+  refine ⟨?_,?_,?_⟩
+  · apply Complex.ext
+    · simpa [blochJetRe] using hp
+    · simpa [blochJetIm] using hx
+  · apply Complex.ext
+    · simpa [blochJetRe] using hq
+    · simpa [blochJetIm] using hy
+  · apply Complex.ext
+    · simpa [blochJetRe] using hr
+    · simpa [blochJetIm] using hz'
+
 end GLTRigidity
 
 #print axioms GLTRigidity.kdv_energy_forward
@@ -4684,3 +4787,12 @@ end GLTRigidity
 #print axioms GLTRigidity.bloch_linear_Q_derivative
 #print axioms GLTRigidity.bloch_linear_R_derivative
 #print axioms GLTRigidity.bloch_linear_dynamics
+
+#print axioms GLTRigidity.bloch_linear_jet_system
+#print axioms GLTRigidity.bloch_shift_X
+#print axioms GLTRigidity.bloch_shift_C
+#print axioms GLTRigidity.bloch_shift_coeff_X
+#print axioms GLTRigidity.bloch_jet_re_X
+#print axioms GLTRigidity.bloch_jet_im_X
+#print axioms GLTRigidity.bloch_complex_jet_system
+#print axioms GLTRigidity.bloch_complex_jet_transport
