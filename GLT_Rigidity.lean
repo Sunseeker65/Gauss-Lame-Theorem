@@ -4019,6 +4019,118 @@ theorem bloch_sample_jet_system {M : ℝ → ℝ} {T : ℝ} (I : RigidityBlochIn
   · convert hx using 1; ring
   · convert hy using 1; ring
 
+
+/-! R85: uniform degree control and finite-sampling reduction. -/
+theorem bloch_square_top_coeff (p : Polynomial ℝ) (N : ℕ) (h : p.natDegree ≤ N) :
+    (p^2).coeff (2*N) = if p.natDegree = N then p.leadingCoeff^2 else 0 := by
+  by_cases hz : p = 0
+  · subst p; simp
+  by_cases he : p.natDegree = N
+  · rw [if_pos he]
+    have hd : (p^2).natDegree = 2*N := by
+      rw [Polynomial.natDegree_pow, he]; omega
+    rw [← hd, Polynomial.coeff_natDegree, Polynomial.leadingCoeff_pow]
+  · rw [if_neg he]
+    apply Polynomial.coeff_eq_zero_of_natDegree_lt
+    rw [Polynomial.natDegree_pow]; omega
+
+theorem bloch_sum_square_top_coeff (p q r : Polynomial ℝ) (N : ℕ)
+    (hp : p.natDegree ≤ N) (hq : q.natDegree ≤ N) (hr : r.natDegree ≤ N) :
+    (p^2+q^2+r^2).coeff (2*N) =
+      (if p.natDegree=N then p.leadingCoeff^2 else 0) +
+      (if q.natDegree=N then q.leadingCoeff^2 else 0) +
+      (if r.natDegree=N then r.leadingCoeff^2 else 0) := by
+  simp only [Polynomial.coeff_add, bloch_square_top_coeff p N hp,
+    bloch_square_top_coeff q N hq, bloch_square_top_coeff r N hr]
+
+theorem bloch_sum_square_degree_bound (p q r : Polynomial ℝ) :
+    2 * max p.natDegree (max q.natDegree r.natDegree) ≤ (p^2+q^2+r^2).natDegree := by
+  let N := max p.natDegree (max q.natDegree r.natDegree)
+  change 2*N ≤ _
+  have hp : p.natDegree ≤ N := by dsimp [N]; omega
+  have hq : q.natDegree ≤ N := by dsimp [N]; omega
+  have hr : r.natDegree ≤ N := by dsimp [N]; omega
+  by_contra! h
+  have hn : 0 < N := by omega
+  have hc := Polynomial.coeff_eq_zero_of_natDegree_lt h
+  rw [bloch_sum_square_top_coeff p q r N hp hq hr] at hc
+  have hm : p.natDegree=N ∨ q.natDegree=N ∨ r.natDegree=N := by dsimp [N]; omega
+  have nonneg (u : Polynomial ℝ) : 0 ≤ (if u.natDegree=N then u.leadingCoeff^2 else 0) := by
+    split <;> positivity
+  rcases hm with he | he | he
+  · have hz : p ≠ 0 := by intro e; simp [e] at he; omega
+    have hl : p.leadingCoeff ≠ 0 := by simpa using hz
+    rw [if_pos he] at hc
+    nlinarith [nonneg q, nonneg r, sq_pos_of_ne_zero hl]
+  · have hz : q ≠ 0 := by intro e; simp [e] at he; omega
+    have hl : q.leadingCoeff ≠ 0 := by simpa using hz
+    rw [if_pos he] at hc
+    nlinarith [nonneg p, nonneg r, sq_pos_of_ne_zero hl]
+  · have hz : r ≠ 0 := by intro e; simp [e] at he; omega
+    have hl : r.leadingCoeff ≠ 0 := by simpa using hz
+    rw [if_pos he] at hc
+    nlinarith [nonneg p, nonneg q, sq_pos_of_ne_zero hl]
+
+theorem bloch_uniform_degree_bound {M : ℝ → ℝ} {T : ℝ} (I : RigidityBlochInvariant M T)
+    (s t : ℝ) :
+    2*(I.P t).natDegree ≤ (I.P s^2+I.Q s^2+I.R s^2).natDegree ∧
+    2*(I.Q t).natDegree ≤ (I.P s^2+I.Q s^2+I.R s^2).natDegree ∧
+    2*(I.R t).natDegree ≤ (I.P s^2+I.Q s^2+I.R s^2).natDegree := by
+  have h := bloch_sum_square_degree_bound (I.P t) (I.Q t) (I.R t)
+  rw [bloch_spectrum_polynomial_conserved I t s] at h
+  omega
+
+theorem bloch_uniform_shifted_degree_bound {M : ℝ → ℝ} {T : ℝ} (I : RigidityBlochInvariant M T)
+    (s t : ℝ) :
+    (Polynomial.X*I.P t).natDegree ≤ (I.P s^2+I.Q s^2+I.R s^2).natDegree+1 ∧
+    (Polynomial.X*I.Q t).natDegree ≤ (I.P s^2+I.Q s^2+I.R s^2).natDegree+1 := by
+  obtain ⟨hp,hq,_⟩ := bloch_uniform_degree_bound I s t
+  have h (p : Polynomial ℝ) : (Polynomial.X*p).natDegree ≤ p.natDegree+1 := by
+    by_cases hz : p=0
+    · simp [hz]
+    · rw [Polynomial.natDegree_mul Polynomial.X_ne_zero hz, Polynomial.natDegree_X]; omega
+  have h1 := h (I.P t)
+  have h2 := h (I.Q t)
+  omega
+
+noncomputable def blochSampleReconstruct (S : Finset ℝ) (L : ℝ → Polynomial ℝ)
+    (p : Polynomial ℝ) : Polynomial ℝ := ∑ k ∈ S, Polynomial.C (p.eval k) * L k
+
+theorem bloch_sample_reconstruct_add (S : Finset ℝ) (L : ℝ → Polynomial ℝ) (p q : Polynomial ℝ) :
+    blochSampleReconstruct S L (p+q) = blochSampleReconstruct S L p+blochSampleReconstruct S L q := by
+  simp only [blochSampleReconstruct, Polynomial.eval_add, map_add, add_mul, Finset.sum_add_distrib]
+
+theorem bloch_sample_reconstruct_scale (S : Finset ℝ) (L : ℝ → Polynomial ℝ) (c : ℝ) (p : Polynomial ℝ) :
+    blochSampleReconstruct S L (Polynomial.C c*p) = Polynomial.C c*blochSampleReconstruct S L p := by
+  simp only [blochSampleReconstruct, Polynomial.eval_mul, Polynomial.eval_C, map_mul, Finset.mul_sum, mul_assoc]
+
+theorem bloch_sample_reconstruct_coeff (S : Finset ℝ) (L : ℝ → Polynomial ℝ) (p : Polynomial ℝ) (n : ℕ) :
+    (blochSampleReconstruct S L p).coeff n = blochSample S (fun k => (L k).coeff n) p := by
+  classical
+  induction S using Finset.induction_on with
+  | empty => simp [blochSampleReconstruct, blochSample]
+  | @insert k S hk ih =>
+    simp only [blochSampleReconstruct, blochSample, Finset.sum_insert hk, Polynomial.coeff_add, Polynomial.coeff_C_mul] at *
+    rw [ih]; ring
+
+theorem bloch_sample_coeff_realization (S : Finset ℝ) (L : ℝ → Polynomial ℝ) (N : ℕ)
+    (h : ∀ p : Polynomial ℝ, p.natDegree ≤ N → blochSampleReconstruct S L p=p)
+    (p : Polynomial ℝ) (hp : p.natDegree ≤ N) (n : ℕ) :
+    blochSample S (fun k => (L k).coeff n) p = p.coeff n := by
+  rw [← bloch_sample_reconstruct_coeff, h p hp]
+
+theorem bloch_sample_coeff_derivative (S : Finset ℝ) (L : ℝ → Polynomial ℝ) (N : ℕ)
+    (h : ∀ p : Polynomial ℝ, p.natDegree ≤ N → blochSampleReconstruct S L p=p)
+    (P : ℝ → Polynomial ℝ) (F : Polynomial ℝ) (t : ℝ) (n : ℕ)
+    (hp : ∀ u, (P u).natDegree ≤ N) (hf : F.natDegree ≤ N)
+    (hd : ∀ k, HasDerivAt (fun u => (P u).eval k) (F.eval k) t) :
+    HasDerivAt (fun u => (P u).coeff n) (F.coeff n) t := by
+  have e : (fun u => blochSample S (fun k => (L k).coeff n) (P u)) = (fun u => (P u).coeff n) := by
+    funext u; exact bloch_sample_coeff_realization S L N h (P u) (hp u) n
+  have hh := bloch_sample_derivative S (fun k => (L k).coeff n) P F t hd
+  rw [e, bloch_sample_coeff_realization S L N h F hf n] at hh
+  exact hh
+
 end GLTRigidity
 
 #print axioms GLTRigidity.kdv_energy_forward
@@ -4464,3 +4576,14 @@ end GLTRigidity
 #print axioms GLTRigidity.bloch_sample_Q
 #print axioms GLTRigidity.bloch_sample_R
 #print axioms GLTRigidity.bloch_sample_jet_system
+
+#print axioms GLTRigidity.bloch_square_top_coeff
+#print axioms GLTRigidity.bloch_sum_square_top_coeff
+#print axioms GLTRigidity.bloch_sum_square_degree_bound
+#print axioms GLTRigidity.bloch_uniform_degree_bound
+#print axioms GLTRigidity.bloch_uniform_shifted_degree_bound
+#print axioms GLTRigidity.bloch_sample_reconstruct_add
+#print axioms GLTRigidity.bloch_sample_reconstruct_scale
+#print axioms GLTRigidity.bloch_sample_reconstruct_coeff
+#print axioms GLTRigidity.bloch_sample_coeff_realization
+#print axioms GLTRigidity.bloch_sample_coeff_derivative
