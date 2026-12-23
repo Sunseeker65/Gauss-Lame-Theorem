@@ -4443,8 +4443,14 @@ theorem bloch_complex_shift_separation (g p : Polynomial ℂ) (hg : g ≠ 0)
         apply hg
         rw [he,hc,map_zero]
       refine ⟨Polynomial.C (g.coeff 0)⁻¹ * p, ?_⟩
-      rw [he, ← mul_assoc, ← map_mul, mul_inv_cancel₀ hc, map_one, one_mul]
-    · have hr : ∃ c : ℂ, g.IsRoot c := by exact?
+      calc
+        p = (1 : Polynomial ℂ) * p := by simp
+        _ = (Polynomial.C (g.coeff 0) * Polynomial.C (g.coeff 0)⁻¹) * p := by
+          rw [← map_mul, mul_inv_cancel₀ hc, map_one]
+        _ = g * (Polynomial.C (g.coeff 0)⁻¹ * p) := by rw [← he, mul_assoc]
+    · have hr : ∃ c : ℂ, g.IsRoot c := by
+        apply IsAlgClosed.exists_root
+        exact hz
       obtain ⟨c,hc⟩ := hr
       obtain ⟨q,hq⟩ := Polynomial.dvd_iff_isRoot.mpr hc
       have hq0 : q ≠ 0 := by
@@ -4453,13 +4459,14 @@ theorem bloch_complex_shift_separation (g p : Polynomial ℂ) (hg : g ≠ 0)
         simp [hq,e]
       have hd : q.natDegree < n := by
         have he : g.natDegree = 1 + q.natDegree := by
-          rw [hq, Polynomial.natDegree_mul (by simp) hq0]
-          simp
+          rw [hq, Polynomial.natDegree_mul (by simp : (Polynomial.X - Polynomial.C c : Polynomial ℂ) ≠ 0) hq0, Polynomial.natDegree_X_sub_C]
         omega
       have hx : Polynomial.X ∣ blochComplexShift c g := by
         rw [hq,map_mul,bloch_complex_shift_X_sub]
         exact dvd_mul_right _ _
-      obtain ⟨r,hr⟩ := bloch_complex_shift_linear_dvd c p (h c 1 (by simpa using hx))
+      have hpX : (Polynomial.X : Polynomial ℂ) ∣ blochComplexShift c p := by
+        simpa only [pow_one] using h c 1 (by simpa only [pow_one] using hx)
+      obtain ⟨r,hr⟩ := bloch_complex_shift_linear_dvd c p hpX
       have ht : ∀ (a : ℂ) (N : ℕ), Polynomial.X^N ∣ blochComplexShift a q →
           Polynomial.X^N ∣ blochComplexShift a r := by
         intro a N ha
@@ -4485,7 +4492,8 @@ theorem bloch_complex_shift_separation (g p : Polynomial ℂ) (hg : g ≠ 0)
             calc
               -Polynomial.C (a-c)⁻¹ * Polynomial.X + Polynomial.C (a-c)⁻¹ * (Polynomial.X + Polynomial.C (a-c)) = Polynomial.C (a-c)⁻¹ * Polynomial.C (a-c) := by ring
               _ = 1 := by rw [← map_mul, inv_mul_cancel₀ hne, map_one]
-          exact (hu.pow_left N).dvd_of_dvd_mul_left hh
+          have huN : IsCoprime ((Polynomial.X : Polynomial ℂ)^N) (blochComplexShift a (Polynomial.X - Polynomial.C c)) := hu.pow_left
+          exact huN.dvd_of_dvd_mul_left hh
       obtain ⟨v,hv⟩ := ih q.natDegree hd q r hq0 ht rfl
       refine ⟨v,?_⟩
       rw [hq,hr,hv]; ring
@@ -4502,7 +4510,13 @@ theorem bloch_shift_divisor_separation : BlochShiftDivisorSeparation := by
     intro c N hc
     rw [bloch_complex_shift_map] at hc ⊢
     exact h c N hc
-  exact?
+  obtain ⟨q,hq⟩ := hd
+  let reL : ℂ →+ ℝ := Complex.reAddGroupHom
+  refine ⟨q.mapAddHom reL, ?_⟩
+  apply Polynomial.ext
+  intro n
+  have hn := congrArg (fun z : Polynomial ℂ => (z.coeff n).re) hq
+  simpa [Polynomial.coeff_mul, Polynomial.coeff_map, Complex.mul_re, reL] using hn
 
 theorem bloch_global_divisor_transport {M : ℝ → ℝ} {T : ℝ}
     (I : RigidityBlochInvariant M T) : BlochDivisorTransport I :=
