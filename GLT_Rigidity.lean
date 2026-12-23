@@ -1986,6 +1986,145 @@ theorem degree_two_geometry_reconstruction (m v : ℝ → ℝ) (g c b : ℝ)
   exact ⟨ha,hv',degree_two_geometry_energy (m t) (v t) g c (v b^2) hg
     (degree_two_boundary_energy m v c b t hm hv hb)⟩
 
+
+-- Degree four stationary mKdV: explicit coefficient elimination and converse.
+noncomputable def fourthP (m w c : ℝ) : ℝ := c*m-m^3/2-w/4
+noncomputable def fourthQ (m v j c : ℝ) : ℝ := -c*v/2+3*m^2*v/4+j/8
+noncomputable def fourthR (m v w c d : ℝ) : ℝ := d-c*m^2/2+3*m^4/8+m*w/4-v^2/8
+noncomputable def fourthFlow (m v w c d : ℝ) : ℝ :=
+  4*c*w-10*m*v^2-10*m^2*w+8*c*m^3-6*m^5-16*d*m
+
+theorem fourth_p_elimination (m w c p : ℝ)
+    (h : -w/2=2*p-2*m*(c-m^2/2)) : p=fourthP m w c := by
+  unfold fourthP
+  linarith
+
+theorem fourth_q_elimination (m v j c q : ℝ)
+    (h : c*v-3*m^2*v/2-j/4 = -2*q) : q=fourthQ m v j c := by
+  unfold fourthQ
+  linarith
+
+theorem fourth_r_jet (m v w j c d : ℝ) :
+    -c*m*v+3*m^3*v/2+(v*w+m*j)/4-v*w/4 = 2*m*fourthQ m v j c := by
+  unfold fourthQ
+  ring
+
+theorem fourth_flow_elimination (m v w z c d : ℝ)
+    (h : c*w-3*m*v^2-3*m^2*w/2-z/4=4*m*fourthR m v w c d) :
+    z=fourthFlow m v w c d := by
+  unfold fourthR at h
+  unfold fourthFlow
+  linarith
+
+theorem fourth_flow_converse (m v w c d : ℝ) :
+    c*w-3*m*v^2-3*m^2*w/2-fourthFlow m v w c d/4=4*m*fourthR m v w c d := by
+  unfold fourthFlow fourthR
+  ring
+
+theorem fourth_p_deriv (m v w j : ℝ → ℝ) (c t : ℝ)
+    (hm : HasDerivAt m (v t) t) (hw : HasDerivAt w (j t) t) :
+    HasDerivAt (fun u => fourthP (m u) (w u) c) (-2*fourthQ (m t) (v t) (j t) c) t := by
+  unfold fourthP fourthQ
+  convert ((hm.const_mul c).sub ((hm.pow 3).div_const 2)).sub (hw.div_const 4) using 1
+  ring
+
+theorem fourth_q_deriv (m v w j : ℝ → ℝ) (c d t : ℝ)
+    (hm : HasDerivAt m (v t) t) (hv : HasDerivAt v (w t) t)
+    (hj : HasDerivAt j (fourthFlow (m t) (v t) (w t) c d) t) :
+    HasDerivAt (fun u => fourthQ (m u) (v u) (j u) c)
+      (-2*m t*fourthR (m t) (v t) (w t) c d) t := by
+  unfold fourthQ fourthR fourthFlow at *
+  convert (((hv.const_mul (-c)).div_const 2).add ((((hm.pow 2).mul hv).const_mul 3).div_const 4)).add (hj.div_const 8) using 1
+  · funext u; ring
+  · ring
+
+theorem fourth_r_deriv (m v w j : ℝ → ℝ) (c d t : ℝ)
+    (hm : HasDerivAt m (v t) t) (hv : HasDerivAt v (w t) t)
+    (hw : HasDerivAt w (j t) t) :
+    HasDerivAt (fun u => fourthR (m u) (v u) (w u) c d)
+      (2*m t*fourthQ (m t) (v t) (j t) c) t := by
+  unfold fourthR fourthQ
+  convert (((((hasDerivAt_const t d).sub (((hm.pow 2).const_mul c).div_const 2)).add (((hm.pow 4).const_mul 3).div_const 8)).add ((hm.mul hw).div_const 4)).sub ((hv.pow 2).div_const 8)) using 1
+  ring
+
+theorem fourth_bloch_coefficients (m v w j c d k : ℝ) :
+    v*k^3-2*fourthQ m v j c*k = -2*k*(-v/2*k^2+fourthQ m v j c) ∧
+    -w/2*k^2-2*m*fourthR m v w c d =
+      2*k*(m*k^3+fourthP m w c*k)-2*m*(k^4+(c-m^2/2)*k^2+fourthR m v w c d) ∧
+    -m*v*k^2+2*m*fourthQ m v j c=2*m*(-v/2*k^2+fourthQ m v j c) := by
+  unfold fourthP
+  constructor
+  · ring
+  constructor
+  · ring
+  · ring
+
+theorem fourth_norm_expansion (m v w j c d k : ℝ) :
+    (m*k^3+fourthP m w c*k)^2+(-v/2*k^2+fourthQ m v j c)^2+
+      (k^4+(c-m^2/2)*k^2+fourthR m v w c d)^2 =
+    k^8+2*c*k^6+(c^2+2*d)*k^4+
+      ((fourthP m w c)^2-v*fourthQ m v j c+2*(c-m^2/2)*fourthR m v w c d)*k^2+
+      (fourthQ m v j c)^2+(fourthR m v w c d)^2 := by
+  unfold fourthP fourthR
+  ring
+
+theorem fourth_crossing_norm (v w j c d k : ℝ) :
+    (fourthP 0 w c*k)^2+(-v/2*k^2+fourthQ 0 v j c)^2+
+      (k^4+c*k^2+fourthR 0 v w c d)^2 =
+    (w*k/4)^2+(-v/2*k^2-c*v/2+j/8)^2+(k^4+c*k^2+d-v^2/8)^2 := by
+  unfold fourthP fourthQ fourthR
+  ring
+
+theorem fourth_crossing_positive (v w j c d k : ℝ) (hk : k ≠ 0) (hw : w ≠ 0) :
+    0 < (w*k/4)^2+(-v/2*k^2-c*v/2+j/8)^2+(k^4+c*k^2+d-v^2/8)^2 := by
+  have h : w*k/4 ≠ 0 := div_ne_zero (mul_ne_zero hw hk) (by norm_num)
+  nlinarith [sq_pos_of_ne_zero h, sq_nonneg (-v/2*k^2-c*v/2+j/8), sq_nonneg (k^4+c*k^2+d-v^2/8)]
+
+-- Geometric scaling of the fourth-order stationary equation.
+theorem fourth_geometry_flow (a v w g c d : ℝ) (hg : g ≠ 0) :
+    fourthFlow (g*a) (g*v) (g*w) c d/g =
+      4*c*w-10*g^2*a*v^2-10*g^2*a^2*w+8*c*g^2*a^3-6*g^4*a^5-16*d*a := by
+  unfold fourthFlow
+  field_simp [hg]
+  all_goals ring
+
+-- Degree two solutions embed into degree four by multiplication by k²+e.
+theorem fourth_reducible_p (m c e : ℝ) :
+    fourthP m (4*c*m-2*m^3) (c+e)=e*m := by
+  unfold fourthP
+  ring
+
+theorem fourth_reducible_q (m v c e : ℝ) :
+    fourthQ m v ((4*c-6*m^2)*v) (c+e)= -e*v/2 := by
+  unfold fourthQ
+  ring
+
+theorem fourth_reducible_r (m v c e D : ℝ) (h : v^2=D+4*c*m^2-m^4) :
+    fourthR m v (4*c*m-2*m^3) (c+e) (c*e+D/8)=e*(c-m^2/2) := by
+  unfold fourthR
+  linarith
+
+theorem fourth_reducible_flow (m v c e D : ℝ) (h : v^2=D+4*c*m^2-m^4) :
+    fourthFlow m v (4*c*m-2*m^3) (c+e) (c*e+D/8) =
+      (4*c-6*m^2)*(4*c*m-2*m^3)-12*m*v^2 := by
+  unfold fourthFlow
+  linear_combination 2*m*h
+
+theorem fourth_reducible_norm (m v c e k : ℝ) :
+    ((k^2+e)*(m*k))^2+((k^2+e)*(-v/2))^2+((k^2+e)*(k^2+c-m^2/2))^2 =
+    (k^2+e)^2*((m*k)^2+(-v/2)^2+(k^2+c-m^2/2)^2) := by ring
+
+-- A genuine fourth-order jet need not satisfy any degree-two equation.
+theorem fourth_not_second_order_jet : ∃ m w : ℝ, ∀ c : ℝ, w ≠ 4*c*m-2*m^3 := by
+  refine ⟨0,1,?_⟩
+  intro c
+  norm_num
+
+theorem fourth_parameter_identifiability (c d e f : ℝ)
+    (h : c=e) (h' : c^2+2*d=e^2+2*f) : d=f := by
+  subst e
+  linarith
+
 end GLTRigidity
 
 #print axioms GLTRigidity.kdv_energy_forward
@@ -2222,3 +2361,24 @@ end GLTRigidity
 #print axioms GLTRigidity.degree_two_geometry_product
 #print axioms GLTRigidity.degree_two_geometry_positive
 #print axioms GLTRigidity.degree_two_geometry_reconstruction
+
+#print axioms GLTRigidity.fourth_p_elimination
+#print axioms GLTRigidity.fourth_q_elimination
+#print axioms GLTRigidity.fourth_r_jet
+#print axioms GLTRigidity.fourth_flow_elimination
+#print axioms GLTRigidity.fourth_flow_converse
+#print axioms GLTRigidity.fourth_p_deriv
+#print axioms GLTRigidity.fourth_q_deriv
+#print axioms GLTRigidity.fourth_r_deriv
+#print axioms GLTRigidity.fourth_bloch_coefficients
+#print axioms GLTRigidity.fourth_norm_expansion
+#print axioms GLTRigidity.fourth_crossing_norm
+#print axioms GLTRigidity.fourth_crossing_positive
+#print axioms GLTRigidity.fourth_geometry_flow
+#print axioms GLTRigidity.fourth_reducible_p
+#print axioms GLTRigidity.fourth_reducible_q
+#print axioms GLTRigidity.fourth_reducible_r
+#print axioms GLTRigidity.fourth_reducible_flow
+#print axioms GLTRigidity.fourth_reducible_norm
+#print axioms GLTRigidity.fourth_not_second_order_jet
+#print axioms GLTRigidity.fourth_parameter_identifiability
