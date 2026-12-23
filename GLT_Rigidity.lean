@@ -1875,8 +1875,9 @@ theorem bloch_constant_frame (m T : ℝ) (hm : m ≠ 0) :
   · intro t; rfl
   · intro t; rfl
   · intro k t
-    simp only [Polynomial.eval_C,Polynomial.eval_zero,Polynomial.eval_X,mul_zero,sub_self]
-    exact ⟨hasDerivAt_const t m,hasDerivAt_const t 0,hasDerivAt_const t k⟩
+    have h : 2*k*m-2*m*k = 0 := by ring
+    simp only [Polynomial.eval_C, Polynomial.eval_zero, Polynomial.eval_X, mul_zero, h]
+    exact ⟨hasDerivAt_const t m, hasDerivAt_const t (0 : ℝ), hasDerivAt_const t k⟩
 
 theorem bloch_spectral_sign_ambiguity :
     ∃ m n : ℝ, m ≠ n ∧ ∀ k : ℝ, m^2+k^2=n^2+k^2 := by
