@@ -1697,6 +1697,89 @@ theorem intrinsic_global_exists_unique (q w : ℝ → ℝ) (K P b : ℝ)
   exact intrinsic_ivp_exists_unique_pair q w K P b hP hq hw hqb hwb
     (intrinsic_global_ivp q w K P b hP hq hw hqb hwb)
 
+
+/-! R46: arbitrary-degree Bloch invariants and the uniform obstruction mechanism.
+The obstruction proofs are adapted directly from FHT N65; no FHT imports. -/
+open Filter Set
+open scoped Matrix.Norms.L2Operator
+
+abbrev RigidityMat := Matrix (Fin 2) (Fin 2) ℂ
+
+def rigidityObstructed (U Q : ℝ → RigidityMat) (c k : ℝ) : Prop :=
+  ∀ ρ : RigidityMat, U k * ρ = ρ * U k → c ≤ ‖ρ - Q k‖
+
+theorem general_excludes_obstruction (U Q P : ℝ → RigidityMat) (hP : ∀ k, U k * P k = P k * U k)
+    (K C : ℝ) (hdec : ∀ k > K, ‖P k - Q k‖ ≤ C * k⁻¹) (c : ℝ) (hc : 0 < c) :
+    ∀ k > max (max K (C / c)) 0, ¬ rigidityObstructed U Q c k := by
+  intro k hk hobs
+  have hkK : K < k := lt_of_le_of_lt ((le_max_left _ _).trans (le_max_left _ _)) hk
+  have hkC : C / c < k := lt_of_le_of_lt ((le_max_right _ _).trans (le_max_left _ _)) hk
+  have hk0 : 0 < k := lt_of_le_of_lt (le_max_right _ _) hk
+  have hlow : c ≤ ‖P k - Q k‖ := hobs (P k) (hP k)
+  have hup := hdec k hkK
+  have hCk : C * k⁻¹ < c := by
+    rw [← div_eq_mul_inv, div_lt_iff₀ hk0]
+    have h := (div_lt_iff₀ hc).1 hkC
+    linarith
+  linarith
+
+/-- The hypothesis of N62/N64 (obstructed windows running to infinity) is incompatible with
+    a uniformly first-order Hadamard invariant family. -/
+theorem general_excludes_windows (U Q P : ℝ → RigidityMat) (hP : ∀ k, U k * P k = P k * U k)
+    (K C : ℝ) (hdec : ∀ k > K, ‖P k - Q k‖ ≤ C * k⁻¹) (c : ℝ) (hc : 0 < c)
+    (κ ε : ℕ → ℝ) (hκ : Tendsto κ atTop atTop) (hε : ∀ j, 0 < ε j)
+    (hobs : ∀ j k, κ j - ε j < k → k < κ j + ε j →
+      rigidityObstructed U Q c k) : False := by
+  obtain ⟨j, hj⟩ := (hκ.eventually_gt_atTop (max (max K (C / c)) 0)).exists
+  exact general_excludes_obstruction U Q P hP K C hdec c hc (κ j) hj
+    (hobs j (κ j) (by linarith [hε j]) (by linarith [hε j]))
+
+
+structure RigidityBlochInvariant (M : ℝ → ℝ) (T : ℝ) where
+  P : ℝ → Polynomial ℝ
+  Q : ℝ → Polynomial ℝ
+  R : ℝ → Polynomial ℝ
+  positive_norm : ∀ t k, 0 < ((P t).eval k)^2+((Q t).eval k)^2+((R t).eval k)^2
+  periodic_P : Function.Periodic P T
+  periodic_Q : Function.Periodic Q T
+  periodic_R : Function.Periodic R T
+  exact_bloch : ∀ k t, HasDerivAt (fun u => (P u).eval k) (-2*k*(Q t).eval k) t ∧
+    HasDerivAt (fun u => (Q u).eval k) (2*k*(P t).eval k-2*M t*(R t).eval k) t ∧
+    HasDerivAt (fun u => (R u).eval k) (2*M t*(Q t).eval k) t
+
+theorem bloch_norm_derivative {M : ℝ → ℝ} {T : ℝ}
+    (I : RigidityBlochInvariant M T) (k t : ℝ) :
+    HasDerivAt (fun u => ((I.P u).eval k)^2+((I.Q u).eval k)^2+((I.R u).eval k)^2) 0 t := by
+  obtain ⟨hp,hq,hr⟩ := I.exact_bloch k t
+  convert ((hp.pow 2).add (hq.pow 2)).add (hr.pow 2) using 1
+  ring
+
+theorem bloch_norm_conserved {M : ℝ → ℝ} {T : ℝ}
+    (I : RigidityBlochInvariant M T) (k x y : ℝ) :
+    ((I.P x).eval k)^2+((I.Q x).eval k)^2+((I.R x).eval k)^2 =
+    ((I.P y).eval k)^2+((I.Q y).eval k)^2+((I.R y).eval k)^2 := by
+  exact rigidity_global_const _ (bloch_norm_derivative I k) x y
+
+theorem bloch_polynomial_conserved {M : ℝ → ℝ} {T : ℝ}
+    (I : RigidityBlochInvariant M T) (x y : ℝ) :
+    I.P x ^ 2 + I.Q x ^ 2 + I.R x ^ 2 = I.P y ^ 2 + I.Q y ^ 2 + I.R y ^ 2 := by
+  apply Polynomial.funext
+  intro k
+  simpa only [Polynomial.eval_add, Polynomial.eval_pow] using bloch_norm_conserved I k x y
+
+/-- The mass is uniquely determined at each point with a nonzero transverse component. -/
+theorem bloch_mass_unique (m n q r : ℝ) (h : q ≠ 0 ∨ r ≠ 0)
+    (hq : m*q=n*q) (hr : m*r=n*r) : m=n := by
+  rcases h with h | h
+  · exact mul_right_cancel₀ h hq
+  · exact mul_right_cancel₀ h hr
+
+theorem bloch_mass_reconstruct (m q d : ℝ) (hq : q ≠ 0) (hd : d=2*m*q) :
+    m=d/(2*q) := by
+  rw [hd]
+  apply (eq_div_iff (mul_ne_zero (by norm_num : (2:ℝ) ≠ 0) hq)).2
+  ring
+
 end GLTRigidity
 
 #print axioms GLTRigidity.kdv_energy_forward
@@ -1900,3 +1983,10 @@ end GLTRigidity
 #print axioms GLTRigidity.intrinsic_global_ivp
 #print axioms GLTRigidity.intrinsic_global_exists_unique
 
+#print axioms GLTRigidity.general_excludes_obstruction
+#print axioms GLTRigidity.general_excludes_windows
+#print axioms GLTRigidity.bloch_norm_derivative
+#print axioms GLTRigidity.bloch_norm_conserved
+#print axioms GLTRigidity.bloch_polynomial_conserved
+#print axioms GLTRigidity.bloch_mass_unique
+#print axioms GLTRigidity.bloch_mass_reconstruct
