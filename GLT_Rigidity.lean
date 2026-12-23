@@ -2359,10 +2359,9 @@ theorem fourth_square_factor_derivative (e f A k : ℝ) (h : k^2+e=0) :
     HasDerivAt (fun u => (u^2+e)^2*(u^4+2*f*u^2+A)) 0 k := by
   have h1 := (((hasDerivAt_id k).pow 2).add_const e).pow 2
   have h2 := (((hasDerivAt_id k).pow 4).add (((hasDerivAt_id k).pow 2).const_mul (2*f))).add_const A
-  convert h1.mul h2 using 1
-  all_goals first
+  convert h1.mul h2 using 1 <;> first
     | (funext u; dsimp; ring)
-    | (norm_num; first | linear_combination (4*k*(k^4+2*f*k^2+A)+(k^2+e)*(4*k^3+4*f*k))*h | linear_combination -(4*k*(k^4+2*f*k^2+A)+(k^2+e)*(4*k^3+4*f*k))*h)
+    | (dsimp; simp [h])
 
 theorem fourth_positive_excludes_real_factor (e f A : ℝ)
     (h : ∀ k : ℝ, 0 < (k^2+e)^2*(k^4+2*f*k^2+A)) : 0 < e := by
@@ -2415,8 +2414,8 @@ theorem bloch_difference_derivative {M : ℝ → ℝ} {T U : ℝ}
       ((I.Q u).eval k-(J.Q u).eval k)^2+((I.R u).eval k-(J.R u).eval k)^2) 0 t := by
   obtain ⟨hp,hq,hr⟩ := I.exact_bloch k t
   obtain ⟨jp,jq,jr⟩ := J.exact_bloch k t
-  convert (((hp.sub jp).pow 2).add ((hq.sub jq).pow 2)).add ((hr.sub jr).pow 2) using 1
-  ring
+  convert (((hp.sub jp).pow 2).add ((hq.sub jq).pow 2)).add ((hr.sub jr).pow 2) using 1 <;>
+    first | (funext u; ring) | (dsimp; ring)
 
 theorem bloch_initial_value_unique {M : ℝ → ℝ} {T U : ℝ}
     (I : RigidityBlochInvariant M T) (J : RigidityBlochInvariant M U) (k b t : ℝ)
