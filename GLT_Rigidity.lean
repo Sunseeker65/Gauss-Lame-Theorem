@@ -2945,12 +2945,12 @@ theorem primitive_slice_gcd_certificate (p q r : Polynomial ℝ) :
     refine ⟨EuclideanDomain.gcdA p q,EuclideanDomain.gcdB p q,?_⟩
     dsimp [a]
     have h := EuclideanDomain.gcd_eq_gcd_ab p q
-    first | linear_combination -h | linear_combination h
+    linear_combination -h
   have hgb : ∃ u v : Polynomial ℝ, u*a+v*r=g := by
     refine ⟨EuclideanDomain.gcdA a r,EuclideanDomain.gcdB a r,?_⟩
     dsimp [g]
     have h := EuclideanDomain.gcd_eq_gcd_ab a r
-    first | linear_combination -h | linear_combination h
+    linear_combination -h
   obtain ⟨u,v,hu⟩ := hab
   obtain ⟨s,t,hs⟩ := hgb
   refine ⟨g,s*u,s*v,t,dvd_trans hg.1 ha.1,dvd_trans hg.1 ha.2,hg.2,?_⟩
@@ -2996,7 +2996,7 @@ theorem bloch_primitive_slice_exists {M : ℝ → ℝ} {T : ℝ}
       I.P b=g*x ∧ I.Q b=g*y ∧ I.R b=g*z ∧ PrimitiveBlochTriple x y z := by
   have hn : I.P b ≠ 0 ∨ I.Q b ≠ 0 ∨ I.R b ≠ 0 := by
     by_contra h
-    push_neg at h
+    push Not at h
     have hs := bloch_spectrum_nonzero I b
     exact hs (by simp [h.1,h.2.1,h.2.2])
   obtain ⟨g,x,y,z,_,hp,hq,hr,hprim⟩ := primitive_slice_exists _ _ _ hn
@@ -3073,6 +3073,112 @@ theorem primitive_global_from_axes {M : ℝ → ℝ} {T U : ℝ}
       J.P=(fun t => A*I.P t) ∧ J.Q=(fun t => A*I.Q t) ∧ J.R=(fun t => A*I.R t) := by
   obtain ⟨h1,h2,h3⟩ := polynomial_projectivity_from_evaluations _ _ _ _ _ _ h
   exact primitive_global_gauge I J b hp h1 h2 h3
+
+
+-- Global division is conditional on polynomial divisibility at every time.
+noncomputable def blochUngauge {M : ℝ → ℝ} {T : ℝ}
+    (I : RigidityBlochInvariant M T) (g : Polynomial ℝ)
+    (hg : ∀ k : ℝ, g.eval k ≠ 0)
+    (hd : ∀ t, g ∣ I.P t ∧ g ∣ I.Q t ∧ g ∣ I.R t) : RigidityBlochInvariant M T := by
+  let P := fun t => Classical.choose (hd t).1
+  let Q := fun t => Classical.choose (hd t).2.1
+  let R := fun t => Classical.choose (hd t).2.2
+  have hp : ∀ t, I.P t = g * P t := fun t => Classical.choose_spec (hd t).1
+  have hq : ∀ t, I.Q t = g * Q t := fun t => Classical.choose_spec (hd t).2.1
+  have hr : ∀ t, I.R t = g * R t := fun t => Classical.choose_spec (hd t).2.2
+  have gn : g ≠ 0 := by intro h; exact hg 0 (by simp [h])
+  have ep (k t : ℝ) : (P t).eval k = (I.P t).eval k / g.eval k := by
+    rw [hp t, Polynomial.eval_mul]; field_simp [hg k]
+  have eq (k t : ℝ) : (Q t).eval k = (I.Q t).eval k / g.eval k := by
+    rw [hq t, Polynomial.eval_mul]; field_simp [hg k]
+  have er (k t : ℝ) : (R t).eval k = (I.R t).eval k / g.eval k := by
+    rw [hr t, Polynomial.eval_mul]; field_simp [hg k]
+  refine ⟨P,Q,R,?_,?_,?_,?_,?_⟩
+  · intro t k
+    exact primitive_slice_positive _ _ _ _ _ _ _ (hp t) (hq t) (hr t) (I.positive_norm t) k
+  · intro t
+    apply mul_left_cancel₀ gn
+    exact (hp (t+T)).symm.trans ((I.periodic_P t).trans (hp t))
+  · intro t
+    apply mul_left_cancel₀ gn
+    exact (hq (t+T)).symm.trans ((I.periodic_Q t).trans (hq t))
+  · intro t
+    apply mul_left_cancel₀ gn
+    exact (hr (t+T)).symm.trans ((I.periodic_R t).trans (hr t))
+  · intro k t
+    obtain ⟨a,b,c⟩ := I.exact_bloch k t
+    constructor
+    · simp only [ep,eq]
+      convert a.div_const (g.eval k) using 1 <;> ring
+    constructor
+    · simp only [ep,eq,er]
+      convert b.div_const (g.eval k) using 1 <;> ring
+    · simp only [eq,er]
+      convert c.div_const (g.eval k) using 1 <;> ring
+
+theorem primitive_factor_degree_zero (a b : Polynomial ℝ) (h : a*b=1) : a.natDegree=0 := by
+  have ha : a ≠ 0 := by intro ha; simp [ha] at h
+  have hb : b ≠ 0 := by intro hb; simp [hb] at h
+  have hd := congrArg Polynomial.natDegree h
+  rw [Polynomial.natDegree_mul ha hb, Polynomial.natDegree_one] at hd
+  omega
+
+theorem primitive_projective_degree_rigidity (p q r x y z : Polynomial ℝ)
+    (hp : PrimitiveBlochTriple p q r) (hx : PrimitiveBlochTriple x y z)
+    (h1 : p*y=q*x) (h2 : p*z=r*x) (h3 : q*z=r*y) :
+    p.natDegree=x.natDegree ∧ q.natDegree=y.natDegree ∧ r.natDegree=z.natDegree := by
+  obtain ⟨a,b,hab,ha,hb,hc⟩ := primitive_pair_unit _ _ _ _ _ _ hp hx h1 h2 h3
+  have hn : a ≠ 0 := by intro h; simp [h] at hab
+  have hd := primitive_factor_degree_zero a b hab
+  have step (u : Polynomial ℝ) : u.natDegree=(a*u).natDegree := by
+    by_cases hu : u=0
+    · simp [hu]
+    · rw [Polynomial.natDegree_mul hn hu,hd,zero_add]
+  rw [ha,hb,hc]
+  exact ⟨step p,step q,step r⟩
+
+theorem primitive_slice_spectrum_degree (p q r g x y z : Polynomial ℝ)
+    (hg : g ≠ 0) (hs : x^2+y^2+z^2 ≠ 0)
+    (hp : p=g*x) (hq : q=g*y) (hr : r=g*z) :
+    (p^2+q^2+r^2).natDegree = 2*g.natDegree+(x^2+y^2+z^2).natDegree := by
+  rw [primitive_slice_spectrum_factor _ _ _ _ _ _ _ hp hq hr,
+    Polynomial.natDegree_mul (pow_ne_zero 2 hg) hs, Polynomial.natDegree_pow] <;> omega
+
+theorem primitive_triple_positive (p q r : Polynomial ℝ) (h : PrimitiveBlochTriple p q r) :
+    ∀ k : ℝ, 0 < (p.eval k)^2+(q.eval k)^2+(r.eval k)^2 := by
+  obtain ⟨a,b,c,h⟩ := h
+  intro k
+  have he := congrArg (Polynomial.eval k) h
+  simp only [Polynomial.eval_add,Polynomial.eval_mul,Polynomial.eval_one] at he
+  by_contra hn
+  have hle := le_of_not_gt hn
+  have hp : p.eval k=0 := by nlinarith [sq_nonneg (q.eval k),sq_nonneg (r.eval k)]
+  have hq : q.eval k=0 := by nlinarith [sq_nonneg (p.eval k),sq_nonneg (r.eval k)]
+  have hr : r.eval k=0 := by nlinarith [sq_nonneg (p.eval k),sq_nonneg (q.eval k)]
+  simp [hp,hq,hr] at he
+
+theorem primitive_slice_degree_minimal (p q r x y z : Polynomial ℝ)
+    (hp : PrimitiveBlochTriple p q r)
+    (h1 : p*y=q*x) (h2 : p*z=r*x) (h3 : q*z=r*y)
+    (hn : x ≠ 0 ∨ y ≠ 0 ∨ z ≠ 0) :
+    p.natDegree ≤ x.natDegree ∧ q.natDegree ≤ y.natDegree ∧ r.natDegree ≤ z.natDegree := by
+  obtain ⟨a,ha,hb,hc⟩ := primitive_projective_factor _ _ _ _ _ _ hp h1 h2 h3
+  have an : a ≠ 0 := by
+    intro h
+    simp [h] at ha hb hc
+    exact hn.elim (fun h => h ha) (fun h => h.elim (fun h => h hb) (fun h => h hc))
+  have step (u : Polynomial ℝ) : u.natDegree ≤ (a*u).natDegree := by
+    by_cases hu : u=0
+    · simp [hu]
+    · rw [Polynomial.natDegree_mul an hu]; omega
+  rw [ha,hb,hc]
+  exact ⟨step p,step q,step r⟩
+
+theorem primitive_slice_no_nonconstant_common_factor (p q r g x y z : Polynomial ℝ)
+    (h : PrimitiveBlochTriple p q r) (hp : p=g*x) (hq : q=g*y) (hr : r=g*z) :
+    g.natDegree=0 := by
+  obtain ⟨b,hb⟩ := primitive_common_factor_unit _ _ _ _ _ _ _ h hp hq hr
+  exact primitive_factor_degree_zero g b hb
 
 end GLTRigidity
 
@@ -3437,3 +3543,10 @@ end GLTRigidity
 #print axioms GLTRigidity.holonomy_nonidentity_axes
 #print axioms GLTRigidity.polynomial_projectivity_from_evaluations
 #print axioms GLTRigidity.primitive_global_from_axes
+
+#print axioms GLTRigidity.primitive_factor_degree_zero
+#print axioms GLTRigidity.primitive_projective_degree_rigidity
+#print axioms GLTRigidity.primitive_slice_spectrum_degree
+#print axioms GLTRigidity.primitive_triple_positive
+#print axioms GLTRigidity.primitive_slice_degree_minimal
+#print axioms GLTRigidity.primitive_slice_no_nonconstant_common_factor
