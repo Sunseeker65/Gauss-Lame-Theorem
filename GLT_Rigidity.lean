@@ -3362,6 +3362,105 @@ theorem bloch_translate_square_exclusion {M : ℝ → ℝ} {T : ℝ}
       ((blochTranslate I s).R t) := by
   exact bloch_translate_primitive I s (bloch_square_exclusion_global_primitive I b h)
 
+
+/-! R74: exact mass-sign symmetry and inverse rigidity modulo a prescribed
+translation and sign. Global division remains conditional on divisibility. -/
+noncomputable def blochMassNeg {M : ℝ → ℝ} {T : ℝ}
+    (I : RigidityBlochInvariant M T) : RigidityBlochInvariant (fun t => -M t) T where
+  P t := -I.P t
+  Q t := -I.Q t
+  R t := I.R t
+  positive_norm t k := by
+    simpa only [Polynomial.eval_neg, neg_sq] using I.positive_norm t k
+  periodic_P t := congrArg Neg.neg (I.periodic_P t)
+  periodic_Q t := congrArg Neg.neg (I.periodic_Q t)
+  periodic_R t := I.periodic_R t
+  exact_bloch k t := by
+    obtain ⟨a,b,c⟩ := I.exact_bloch k t
+    simp only [Polynomial.eval_neg]
+    constructor
+    · convert a.neg using 1; ring
+    constructor
+    · convert b.neg using 1; ring
+    · convert c using 1; ring
+
+theorem bloch_mass_neg_spectrum {M : ℝ → ℝ} {T : ℝ}
+    (I : RigidityBlochInvariant M T) (t : ℝ) :
+    (blochMassNeg I).P t^2+(blochMassNeg I).Q t^2+(blochMassNeg I).R t^2 =
+    I.P t^2+I.Q t^2+I.R t^2 := by
+  change (-I.P t)^2+(-I.Q t)^2+I.R t^2 = _
+  ring
+
+theorem primitive_mass_neg (p q r : Polynomial ℝ)
+    (h : PrimitiveBlochTriple p q r) : PrimitiveBlochTriple (-p) (-q) r := by
+  obtain ⟨a,b,c,h⟩ := h
+  refine ⟨-a,-b,c,?_⟩
+  calc
+    _ = a*p+b*q+c*r := by ring
+    _ = 1 := h
+
+theorem bloch_mass_neg_primitive {M : ℝ → ℝ} {T : ℝ}
+    (I : RigidityBlochInvariant M T) (t : ℝ)
+    (h : PrimitiveBlochTriple (I.P t) (I.Q t) (I.R t)) :
+    PrimitiveBlochTriple ((blochMassNeg I).P t) ((blochMassNeg I).Q t)
+      ((blochMassNeg I).R t) := primitive_mass_neg _ _ _ h
+
+theorem bloch_signed_translate_spectrum {M : ℝ → ℝ} {T : ℝ}
+    (I : RigidityBlochInvariant M T) (s t b : ℝ) :
+    (blochMassNeg (blochTranslate I s)).P t^2+
+    (blochMassNeg (blochTranslate I s)).Q t^2+
+    (blochMassNeg (blochTranslate I s)).R t^2 = I.P b^2+I.Q b^2+I.R b^2 := by
+  rw [bloch_mass_neg_spectrum, bloch_translate_spectrum I s t b]
+
+theorem bloch_translate_frame_inverse {M N : ℝ → ℝ} {T U : ℝ}
+    (I : RigidityBlochInvariant M T) (J : RigidityBlochInvariant N U) (s : ℝ)
+    (hp : (blochTranslate I s).P=J.P) (hq : (blochTranslate I s).Q=J.Q)
+    (hr : (blochTranslate I s).R=J.R) (hm : Continuous M) (hn : Continuous N) :
+    (fun t => M (t+s))=N := by
+  exact bloch_full_frame_continuous_mass_unique (blochTranslate I s) J hp hq hr
+    (hm.comp (continuous_id.add continuous_const)) hn
+
+theorem bloch_signed_translate_frame_inverse {M N : ℝ → ℝ} {T U : ℝ}
+    (I : RigidityBlochInvariant M T) (J : RigidityBlochInvariant N U) (s : ℝ)
+    (hp : (blochMassNeg (blochTranslate I s)).P=J.P)
+    (hq : (blochMassNeg (blochTranslate I s)).Q=J.Q)
+    (hr : (blochMassNeg (blochTranslate I s)).R=J.R)
+    (hm : Continuous M) (hn : Continuous N) : (fun t => -M (t+s))=N := by
+  exact bloch_full_frame_continuous_mass_unique (blochMassNeg (blochTranslate I s)) J
+    hp hq hr (hm.comp (continuous_id.add continuous_const)).neg hn
+
+theorem bloch_global_division_components {M : ℝ → ℝ} {T : ℝ}
+    (I : RigidityBlochInvariant M T) (g : Polynomial ℝ) (hg : ∀ k : ℝ, g.eval k ≠ 0)
+    (hd : ∀ t, g ∣ I.P t ∧ g ∣ I.Q t ∧ g ∣ I.R t) (t : ℝ) :
+    I.P t=g*(blochUngauge I g hg hd).P t ∧
+    I.Q t=g*(blochUngauge I g hg hd).Q t ∧
+    I.R t=g*(blochUngauge I g hg hd).R t := by
+  exact ⟨Classical.choose_spec (hd t).1, Classical.choose_spec (hd t).2.1,
+    Classical.choose_spec (hd t).2.2⟩
+
+theorem bloch_global_division_spectrum {M : ℝ → ℝ} {T : ℝ}
+    (I : RigidityBlochInvariant M T) (g : Polynomial ℝ) (hg : ∀ k : ℝ, g.eval k ≠ 0)
+    (hd : ∀ t, g ∣ I.P t ∧ g ∣ I.Q t ∧ g ∣ I.R t) (t : ℝ) :
+    I.P t^2+I.Q t^2+I.R t^2=g^2*((blochUngauge I g hg hd).P t^2+
+      (blochUngauge I g hg hd).Q t^2+(blochUngauge I g hg hd).R t^2) := by
+  obtain ⟨hp,hq,hr⟩ := bloch_global_division_components I g hg hd t
+  exact primitive_slice_spectrum_factor _ _ _ _ _ _ _ hp hq hr
+
+theorem bloch_global_division_primitive_at_base {M : ℝ → ℝ} {T : ℝ}
+    (I : RigidityBlochInvariant M T) (g : Polynomial ℝ) (hg : ∀ k : ℝ, g.eval k ≠ 0)
+    (hd : ∀ t, g ∣ I.P t ∧ g ∣ I.Q t ∧ g ∣ I.R t) (b : ℝ)
+    (x y z : Polynomial ℝ) (hp : I.P b=g*x) (hq : I.Q b=g*y) (hr : I.R b=g*z)
+    (h : PrimitiveBlochTriple x y z) :
+    PrimitiveBlochTriple ((blochUngauge I g hg hd).P b) ((blochUngauge I g hg hd).Q b)
+      ((blochUngauge I g hg hd).R b) := by
+  have gn : g ≠ 0 := by intro hz; exact hg 0 (by simp [hz])
+  obtain ⟨a,c,d⟩ := bloch_global_division_components I g hg hd b
+  have e1 := mul_left_cancel₀ gn (a.symm.trans hp)
+  have e2 := mul_left_cancel₀ gn (c.symm.trans hq)
+  have e3 := mul_left_cancel₀ gn (d.symm.trans hr)
+  rw [e1,e2,e3]
+  exact h
+
 end GLTRigidity
 
 #print axioms GLTRigidity.kdv_energy_forward
@@ -3748,3 +3847,13 @@ end GLTRigidity
 #print axioms GLTRigidity.bloch_translate_primitive
 #print axioms GLTRigidity.bloch_translate_distinct_mass
 #print axioms GLTRigidity.bloch_translate_square_exclusion
+
+#print axioms GLTRigidity.bloch_mass_neg_spectrum
+#print axioms GLTRigidity.primitive_mass_neg
+#print axioms GLTRigidity.bloch_mass_neg_primitive
+#print axioms GLTRigidity.bloch_signed_translate_spectrum
+#print axioms GLTRigidity.bloch_translate_frame_inverse
+#print axioms GLTRigidity.bloch_signed_translate_frame_inverse
+#print axioms GLTRigidity.bloch_global_division_components
+#print axioms GLTRigidity.bloch_global_division_spectrum
+#print axioms GLTRigidity.bloch_global_division_primitive_at_base
