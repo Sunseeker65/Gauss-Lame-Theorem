@@ -2220,8 +2220,9 @@ theorem fourth_A_deriv (m v w j : ℝ → ℝ) (c d t : ℝ)
   have hr := fourth_r_deriv m v w j c d t hm hv hw
   have hc := (hasDerivAt_const t c).sub ((hm.pow 2).div_const 2)
   convert ((hp.pow 2).sub (hv.mul hq)).add ((hc.mul hr).const_mul 2) using 1
-  unfold fourthP
-  ring
+  all_goals first
+    | (funext u; dsimp; ring)
+    | (norm_num; unfold fourthP fourthQ fourthR; ring)
 
 theorem fourth_A_global (m v w j : ℝ → ℝ) (c d x y : ℝ)
     (hm : ∀ t, HasDerivAt m (v t) t) (hv : ∀ t, HasDerivAt v (w t) t)
@@ -2359,8 +2360,9 @@ theorem fourth_square_factor_derivative (e f A k : ℝ) (h : k^2+e=0) :
   have h1 := (((hasDerivAt_id k).pow 2).add_const e).pow 2
   have h2 := (((hasDerivAt_id k).pow 4).add (((hasDerivAt_id k).pow 2).const_mul (2*f))).add_const A
   convert h1.mul h2 using 1
-  rw [h]
-  ring
+  all_goals first
+    | (funext u; dsimp; ring)
+    | (norm_num; first | linear_combination (4*k*(k^4+2*f*k^2+A)+(k^2+e)*(4*k^3+4*f*k))*h | linear_combination -(4*k*(k^4+2*f*k^2+A)+(k^2+e)*(4*k^3+4*f*k))*h)
 
 theorem fourth_positive_excludes_real_factor (e f A : ℝ)
     (h : ∀ k : ℝ, 0 < (k^2+e)^2*(k^4+2*f*k^2+A)) : 0 < e := by
@@ -2382,6 +2384,149 @@ theorem fourth_crossing_curvature_ambiguity : ∃ v w j c d : ℝ,
     fourthB 0 v w j c d=fourthB 0 v (-w) j c d := by
   refine ⟨1,1,0,0,1,by norm_num,?_⟩
   exact ⟨(fourth_crossing_sign_symmetry 1 1 0 0 1).1.symm,(fourth_crossing_sign_symmetry 1 1 0 0 1).2.symm⟩
+
+
+/-! R54: arbitrary-degree joint invariants, initial-data rigidity and symmetries. -/
+theorem bloch_joint_derivative {M : ℝ → ℝ} {T U : ℝ}
+    (I : RigidityBlochInvariant M T) (J : RigidityBlochInvariant M U) (k t : ℝ) :
+    HasDerivAt (fun u => (I.P u).eval k*(J.P u).eval k +
+      (I.Q u).eval k*(J.Q u).eval k + (I.R u).eval k*(J.R u).eval k) 0 t := by
+  obtain ⟨hp,hq,hr⟩ := I.exact_bloch k t
+  obtain ⟨jp,jq,jr⟩ := J.exact_bloch k t
+  convert ((hp.mul jp).add (hq.mul jq)).add (hr.mul jr) using 1
+  ring
+
+theorem bloch_joint_global {M : ℝ → ℝ} {T U : ℝ}
+    (I : RigidityBlochInvariant M T) (J : RigidityBlochInvariant M U) (k x y : ℝ) :
+    (I.P x).eval k*(J.P x).eval k+(I.Q x).eval k*(J.Q x).eval k+(I.R x).eval k*(J.R x).eval k =
+    (I.P y).eval k*(J.P y).eval k+(I.Q y).eval k*(J.Q y).eval k+(I.R y).eval k*(J.R y).eval k := by
+  exact rigidity_global_const _ (bloch_joint_derivative I J k) x y
+
+theorem bloch_joint_polynomial {M : ℝ → ℝ} {T U : ℝ}
+    (I : RigidityBlochInvariant M T) (J : RigidityBlochInvariant M U) (x y : ℝ) :
+    I.P x*J.P x+I.Q x*J.Q x+I.R x*J.R x = I.P y*J.P y+I.Q y*J.Q y+I.R y*J.R y := by
+  apply Polynomial.funext
+  intro k
+  simpa only [Polynomial.eval_add, Polynomial.eval_mul] using bloch_joint_global I J k x y
+
+theorem bloch_difference_derivative {M : ℝ → ℝ} {T U : ℝ}
+    (I : RigidityBlochInvariant M T) (J : RigidityBlochInvariant M U) (k t : ℝ) :
+    HasDerivAt (fun u => ((I.P u).eval k-(J.P u).eval k)^2+
+      ((I.Q u).eval k-(J.Q u).eval k)^2+((I.R u).eval k-(J.R u).eval k)^2) 0 t := by
+  obtain ⟨hp,hq,hr⟩ := I.exact_bloch k t
+  obtain ⟨jp,jq,jr⟩ := J.exact_bloch k t
+  convert (((hp.sub jp).pow 2).add ((hq.sub jq).pow 2)).add ((hr.sub jr).pow 2) using 1
+  ring
+
+theorem bloch_initial_value_unique {M : ℝ → ℝ} {T U : ℝ}
+    (I : RigidityBlochInvariant M T) (J : RigidityBlochInvariant M U) (k b t : ℝ)
+    (hp : (I.P b).eval k=(J.P b).eval k) (hq : (I.Q b).eval k=(J.Q b).eval k)
+    (hr : (I.R b).eval k=(J.R b).eval k) :
+    (I.P t).eval k=(J.P t).eval k ∧ (I.Q t).eval k=(J.Q t).eval k ∧ (I.R t).eval k=(J.R t).eval k := by
+  have h := rigidity_global_const _ (bloch_difference_derivative I J k) t b
+  rw [hp,hq,hr] at h
+  constructor
+  · nlinarith [sq_nonneg ((I.Q t).eval k-(J.Q t).eval k),sq_nonneg ((I.R t).eval k-(J.R t).eval k)]
+  constructor
+  · nlinarith [sq_nonneg ((I.P t).eval k-(J.P t).eval k),sq_nonneg ((I.R t).eval k-(J.R t).eval k)]
+  · nlinarith [sq_nonneg ((I.P t).eval k-(J.P t).eval k),sq_nonneg ((I.Q t).eval k-(J.Q t).eval k)]
+
+theorem bloch_polynomial_initial_unique {M : ℝ → ℝ} {T U : ℝ}
+    (I : RigidityBlochInvariant M T) (J : RigidityBlochInvariant M U) (b : ℝ)
+    (hp : I.P b=J.P b) (hq : I.Q b=J.Q b) (hr : I.R b=J.R b) :
+    I.P=J.P ∧ I.Q=J.Q ∧ I.R=J.R := by
+  have h (k t : ℝ) := bloch_initial_value_unique I J k b t (by rw [hp]) (by rw [hq]) (by rw [hr])
+  constructor
+  · funext t; apply Polynomial.funext; intro k; exact (h k t).1
+  constructor
+  · funext t; apply Polynomial.funext; intro k; exact (h k t).2.1
+  · funext t; apply Polynomial.funext; intro k; exact (h k t).2.2
+
+theorem bloch_gram_identity (p q r x y z : ℝ) :
+    (p^2+q^2+r^2)*(x^2+y^2+z^2)-(p*x+q*y+r*z)^2 =
+    (q*z-r*y)^2+(r*x-p*z)^2+(p*y-q*x)^2 := by ring
+
+theorem bloch_gram_nonnegative (p q r x y z : ℝ) :
+    0 ≤ (p^2+q^2+r^2)*(x^2+y^2+z^2)-(p*x+q*y+r*z)^2 := by
+  rw [bloch_gram_identity]
+  positivity
+
+theorem bloch_gram_zero (p q r x y z : ℝ)
+    (h : (p^2+q^2+r^2)*(x^2+y^2+z^2)-(p*x+q*y+r*z)^2=0) :
+    q*z-r*y=0 ∧ r*x-p*z=0 ∧ p*y-q*x=0 := by
+  rw [bloch_gram_identity] at h
+  constructor
+  · nlinarith [sq_nonneg (r*x-p*z),sq_nonneg (p*y-q*x)]
+  constructor
+  · nlinarith [sq_nonneg (q*z-r*y),sq_nonneg (p*y-q*x)]
+  · nlinarith [sq_nonneg (q*z-r*y),sq_nonneg (r*x-p*z)]
+
+theorem bloch_gram_global {M : ℝ → ℝ} {T U : ℝ}
+    (I : RigidityBlochInvariant M T) (J : RigidityBlochInvariant M U) (k b t : ℝ) :
+    (((I.Q t).eval k*(J.R t).eval k-(I.R t).eval k*(J.Q t).eval k)^2+
+    ((I.R t).eval k*(J.P t).eval k-(I.P t).eval k*(J.R t).eval k)^2+
+    ((I.P t).eval k*(J.Q t).eval k-(I.Q t).eval k*(J.P t).eval k)^2) =
+    (((I.Q b).eval k*(J.R b).eval k-(I.R b).eval k*(J.Q b).eval k)^2+
+    ((I.R b).eval k*(J.P b).eval k-(I.P b).eval k*(J.R b).eval k)^2+
+    ((I.P b).eval k*(J.Q b).eval k-(I.Q b).eval k*(J.P b).eval k)^2) := by
+  rw [← bloch_gram_identity, ← bloch_gram_identity,
+    bloch_norm_conserved I k t b, bloch_norm_conserved J k t b, bloch_joint_global I J k t b]
+
+theorem bloch_cross_flow (m k p q r x y z : ℝ) :
+    (2*k*p-2*m*r)*z+q*(2*m*y)-(2*m*q)*y-r*(2*k*x-2*m*z) = -2*k*(r*x-p*z) ∧
+    (2*m*q)*x+r*(-2*k*y)-(-2*k*q)*z-p*(2*m*y) = 2*k*(q*z-r*y)-2*m*(p*y-q*x) ∧
+    (-2*k*q)*y+p*(2*k*x-2*m*z)-(2*k*p-2*m*r)*x-q*(-2*k*y) = 2*m*(r*x-p*z) := by
+  constructor
+  · ring
+  constructor <;> ring
+
+theorem bloch_mass_sign_flow (m k p q r : ℝ) :
+    -(-2*k*q) = -2*k*(-q) ∧
+    -(2*k*p-2*m*r)=2*k*(-p)-2*(-m)*r ∧
+    2*m*q=2*(-m)*(-q) := by
+  constructor
+  · ring
+  constructor <;> ring
+
+theorem bloch_mass_sign_norm (p q r : ℝ) : (-p)^2+(-q)^2+r^2=p^2+q^2+r^2 := by ring
+
+theorem bloch_reflection_flow (m k p q r : ℝ) :
+    -(-2*k*q) = -2*k*(-q) ∧
+    2*k*p-2*m*r=2*k*p-2*m*r ∧
+    -(2*m*q)=2*m*(-q) := by
+  constructor
+  · ring
+  constructor
+  · rfl
+  · ring
+
+theorem bloch_scale_flow (m k p q r s : ℝ) :
+    s*(-2*k*q)= -2*k*(s*q) ∧
+    s*(2*k*p-2*m*r)=2*k*(s*p)-2*m*(s*r) ∧
+    s*(2*m*q)=2*m*(s*q) := by
+  constructor
+  · ring
+  constructor <;> ring
+
+theorem bloch_scale_norm (p q r s : ℝ) :
+    (s*p)^2+(s*q)^2+(s*r)^2=s^2*(p^2+q^2+r^2) := by ring
+
+theorem bloch_scale_norm_positive (p q r s : ℝ) (hs : s ≠ 0) (h : 0<p^2+q^2+r^2) :
+    0<(s*p)^2+(s*q)^2+(s*r)^2 := by
+  rw [bloch_scale_norm]
+  exact mul_pos (sq_pos_of_ne_zero hs) h
+
+theorem hierarchy_zero_pair_propagates {M : ℝ → ℝ} (S : BlochCoefficientSystem M) (n : ℕ)
+    (hr : ∀ t, S.r (n+1) t=0)
+    (hnext : ∀ t, S.q (n+1) t=0) : ∀ t, S.p n t=0 := by
+  intro t
+  have hd : HasDerivAt (S.q (n+1)) 0 t := by
+    have he : S.q (n+1) = fun _ => 0 := funext hnext
+    rw [he]
+    exact hasDerivAt_const t 0
+  have h := (S.qstep n t).unique hd
+  rw [hr t] at h
+  linarith
 
 end GLTRigidity
 
@@ -2678,3 +2823,22 @@ end GLTRigidity
 #print axioms GLTRigidity.fourth_positive_excludes_real_factor
 #print axioms GLTRigidity.fourth_crossing_sign_symmetry
 #print axioms GLTRigidity.fourth_crossing_curvature_ambiguity
+
+#print axioms GLTRigidity.bloch_joint_derivative
+#print axioms GLTRigidity.bloch_joint_global
+#print axioms GLTRigidity.bloch_joint_polynomial
+#print axioms GLTRigidity.bloch_difference_derivative
+#print axioms GLTRigidity.bloch_initial_value_unique
+#print axioms GLTRigidity.bloch_polynomial_initial_unique
+#print axioms GLTRigidity.bloch_gram_identity
+#print axioms GLTRigidity.bloch_gram_nonnegative
+#print axioms GLTRigidity.bloch_gram_zero
+#print axioms GLTRigidity.bloch_gram_global
+#print axioms GLTRigidity.bloch_cross_flow
+#print axioms GLTRigidity.bloch_mass_sign_flow
+#print axioms GLTRigidity.bloch_mass_sign_norm
+#print axioms GLTRigidity.bloch_reflection_flow
+#print axioms GLTRigidity.bloch_scale_flow
+#print axioms GLTRigidity.bloch_scale_norm
+#print axioms GLTRigidity.bloch_scale_norm_positive
+#print axioms GLTRigidity.hierarchy_zero_pair_propagates
