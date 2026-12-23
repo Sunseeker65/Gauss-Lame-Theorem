@@ -2918,6 +2918,162 @@ theorem primitive_equal_spectrum_sign {M : ℝ → ℝ} {T U : ℝ}
   have ha := gauge_equal_spectrum_sign A _ (bloch_spectrum_nonzero I b) (he.symm.trans hs)
   exact ⟨A,ha,gauge_polynomial_transport I J A (gauge_factor_necessary I J A b hp hq hr) b hp hq hr⟩
 
+/-! R69: primitive existence at a slice, cancellation, and a conditional
+holonomy-to-projectivity bridge. No spectral simplicity is assumed as a theorem. -/
+theorem primitive_slice_from_common_generator (p q r g u v w x y z : Polynomial ℝ)
+    (hg : g ≠ 0) (hp : p=g*x) (hq : q=g*y) (hr : r=g*z)
+    (hb : u*p+v*q+w*r=g) : PrimitiveBlochTriple x y z := by
+  refine ⟨u,v,w,?_⟩
+  have h : g*(u*x+v*y+w*z-1)=0 := by
+    rw [hp,hq,hr] at hb
+    linear_combination hb
+  exact sub_eq_zero.mp ((mul_eq_zero.mp h).resolve_left hg)
+
+theorem primitive_slice_gcd_certificate (p q r : Polynomial ℝ) :
+    ∃ g u v w : Polynomial ℝ, g ∣ p ∧ g ∣ q ∧ g ∣ r ∧ u*p+v*q+w*r=g := by
+  let a := EuclideanDomain.gcd p q
+  let g := EuclideanDomain.gcd a r
+  have ha : a ∣ p ∧ a ∣ q := by
+    constructor
+    · dsimp [a]; exact EuclideanDomain.gcd_dvd_left _ _
+    · dsimp [a]; exact EuclideanDomain.gcd_dvd_right _ _
+  have hg : g ∣ a ∧ g ∣ r := by
+    constructor
+    · dsimp [g]; exact EuclideanDomain.gcd_dvd_left _ _
+    · dsimp [g]; exact EuclideanDomain.gcd_dvd_right _ _
+  have hab : ∃ u v : Polynomial ℝ, u*p+v*q=a := by
+    refine ⟨EuclideanDomain.gcdA p q,EuclideanDomain.gcdB p q,?_⟩
+    dsimp [a]
+    have h := EuclideanDomain.gcd_eq_gcd_ab p q
+    first | linear_combination -h | linear_combination h
+  have hgb : ∃ u v : Polynomial ℝ, u*a+v*r=g := by
+    refine ⟨EuclideanDomain.gcdA a r,EuclideanDomain.gcdB a r,?_⟩
+    dsimp [g]
+    have h := EuclideanDomain.gcd_eq_gcd_ab a r
+    first | linear_combination -h | linear_combination h
+  obtain ⟨u,v,hu⟩ := hab
+  obtain ⟨s,t,hs⟩ := hgb
+  refine ⟨g,s*u,s*v,t,dvd_trans hg.1 ha.1,dvd_trans hg.1 ha.2,hg.2,?_⟩
+  linear_combination hs+s*hu
+
+theorem primitive_slice_exists (p q r : Polynomial ℝ) (hn : p ≠ 0 ∨ q ≠ 0 ∨ r ≠ 0) :
+    ∃ g x y z : Polynomial ℝ, g ≠ 0 ∧ p=g*x ∧ q=g*y ∧ r=g*z ∧ PrimitiveBlochTriple x y z := by
+  obtain ⟨g,u,v,w,hp,hq,hr,hb⟩ := primitive_slice_gcd_certificate p q r
+  obtain ⟨x,hx⟩ := hp
+  obtain ⟨y,hy⟩ := hq
+  obtain ⟨z,hz⟩ := hr
+  have hg : g ≠ 0 := by
+    intro h
+    rw [h,zero_mul] at hx hy hz
+    exact hn.elim (fun h => h hx) (fun h => h.elim (fun h => h hy) (fun h => h hz))
+  exact ⟨g,x,y,z,hg,hx,hy,hz,primitive_slice_from_common_generator p q r g u v w x y z hg hx hy hz hb⟩
+
+theorem primitive_slice_positive_factor (p q r g x y z : Polynomial ℝ)
+    (hp : p=g*x) (hq : q=g*y) (hr : r=g*z)
+    (hn : ∀ k : ℝ, 0 < (p.eval k)^2+(q.eval k)^2+(r.eval k)^2) :
+    ∀ k : ℝ, g.eval k ≠ 0 := by
+  intro k hk
+  have h := hn k
+  rw [hp,hq,hr] at h
+  simp [Polynomial.eval_mul,hk] at h
+
+theorem primitive_slice_positive (p q r g x y z : Polynomial ℝ)
+    (hp : p=g*x) (hq : q=g*y) (hr : r=g*z)
+    (hn : ∀ k : ℝ, 0 < (p.eval k)^2+(q.eval k)^2+(r.eval k)^2) :
+    ∀ k : ℝ, 0 < (x.eval k)^2+(y.eval k)^2+(z.eval k)^2 := by
+  intro k
+  have h := hn k
+  rw [hp,hq,hr] at h
+  simp only [Polynomial.eval_mul] at h
+  have he : 0 < (g.eval k)^2*((x.eval k)^2+(y.eval k)^2+(z.eval k)^2) := by
+    convert h using 1; ring
+  by_contra hn
+  exact (not_lt_of_ge (mul_nonpos_of_nonneg_of_nonpos (sq_nonneg (g.eval k)) (le_of_not_gt hn))) he
+
+theorem bloch_primitive_slice_exists {M : ℝ → ℝ} {T : ℝ}
+    (I : RigidityBlochInvariant M T) (b : ℝ) :
+    ∃ g x y z : Polynomial ℝ, (∀ k : ℝ, g.eval k ≠ 0) ∧
+      I.P b=g*x ∧ I.Q b=g*y ∧ I.R b=g*z ∧ PrimitiveBlochTriple x y z := by
+  have hn : I.P b ≠ 0 ∨ I.Q b ≠ 0 ∨ I.R b ≠ 0 := by
+    by_contra h
+    push_neg at h
+    have hs := bloch_spectrum_nonzero I b
+    exact hs (by simp [h.1,h.2.1,h.2.2])
+  obtain ⟨g,x,y,z,_,hp,hq,hr,hprim⟩ := primitive_slice_exists _ _ _ hn
+  exact ⟨g,x,y,z,primitive_slice_positive_factor _ _ _ _ _ _ _ hp hq hr (I.positive_norm b),hp,hq,hr,hprim⟩
+
+theorem primitive_slice_spectrum_factor (p q r g x y z : Polynomial ℝ)
+    (hp : p=g*x) (hq : q=g*y) (hr : r=g*z) :
+    p^2+q^2+r^2=g^2*(x^2+y^2+z^2) := by
+  rw [hp,hq,hr]; ring
+
+theorem primitive_slice_two_factorizations (p q r g h x y z a b c : Polynomial ℝ)
+    (hg : g ≠ 0) (hh : h ≠ 0)
+    (hx : p=g*x) (hy : q=g*y) (hz : r=g*z)
+    (ha : p=h*a) (hb : q=h*b) (hc : r=h*c)
+    (hprim : PrimitiveBlochTriple x y z) (hprim' : PrimitiveBlochTriple a b c) :
+    ∃ A B : Polynomial ℝ, A*B=1 ∧ a=A*x ∧ b=A*y ∧ c=A*z := by
+  have hgh : g*h ≠ 0 := mul_ne_zero hg hh
+  have h1 : x*b=y*a := by
+    apply sub_eq_zero.mp
+    apply (mul_eq_zero.mp (show g*h*(x*b-y*a)=0 by
+      calc
+        _ = (g*x)*(h*b)-(g*y)*(h*a) := by ring
+        _ = p*q-q*p := by rw [← hx,← hy,← hb,← ha]
+        _ = 0 := by ring)).resolve_left hgh
+  have h2 : x*c=z*a := by
+    apply sub_eq_zero.mp
+    apply (mul_eq_zero.mp (show g*h*(x*c-z*a)=0 by
+      calc
+        _ = (g*x)*(h*c)-(g*z)*(h*a) := by ring
+        _ = p*r-r*p := by rw [← hx,← hz,← hc,← ha]
+        _ = 0 := by ring)).resolve_left hgh
+  have h3 : y*c=z*b := by
+    apply sub_eq_zero.mp
+    apply (mul_eq_zero.mp (show g*h*(y*c-z*b)=0 by
+      calc
+        _ = (g*y)*(h*c)-(g*z)*(h*b) := by ring
+        _ = q*r-r*q := by rw [← hy,← hz,← hc,← hb]
+        _ = 0 := by ring)).resolve_left hgh
+  exact primitive_pair_unit _ _ _ _ _ _ hprim hprim' h1 h2 h3
+
+-- A nonidentity orientation-preserving holonomy cannot fix two independent axes.
+theorem holonomy_nonidentity_axes (a b c d e f g h i p q r x y z : ℝ)
+    (hp : a*p+b*q+c*r=p) (hq : d*p+e*q+f*r=q) (hr : g*p+h*q+i*r=r)
+    (hx : a*x+b*y+c*z=x) (hy : d*x+e*y+f*z=y) (hz : g*x+h*y+i*z=z)
+    (hc : a*(q*z-r*y)+b*(r*x-p*z)+c*(p*y-q*x)=q*z-r*y ∧
+      d*(q*z-r*y)+e*(r*x-p*z)+f*(p*y-q*x)=r*x-p*z ∧
+      g*(q*z-r*y)+h*(r*x-p*z)+i*(p*y-q*x)=p*y-q*x)
+    (hn : ¬ (a=1 ∧ b=0 ∧ c=0 ∧ d=0 ∧ e=1 ∧ f=0 ∧ g=0 ∧ h=0 ∧ i=1)) :
+    q*z-r*y=0 ∧ r*x-p*z=0 ∧ p*y-q*x=0 := by
+  have hzero : (q*z-r*y)^2+(r*x-p*z)^2+(p*y-q*x)^2=0 := by
+    by_contra hne
+    exact hn (holonomy_two_fixed_cross a b c d e f g h i p q r x y z hp hq hr hx hy hz hc (lt_of_le_of_ne (by positivity) (Ne.symm hne)))
+  apply bloch_gram_zero
+  rw [bloch_gram_identity]
+  exact hzero
+
+theorem polynomial_projectivity_from_evaluations (p q r x y z : Polynomial ℝ)
+    (h : ∀ k : ℝ, (q.eval k)*(z.eval k)-(r.eval k)*(y.eval k)=0 ∧
+      (r.eval k)*(x.eval k)-(p.eval k)*(z.eval k)=0 ∧
+      (p.eval k)*(y.eval k)-(q.eval k)*(x.eval k)=0) :
+    p*y=q*x ∧ p*z=r*x ∧ q*z=r*y := by
+  refine ⟨Polynomial.funext (fun k => ?_),Polynomial.funext (fun k => ?_),Polynomial.funext (fun k => ?_)⟩
+  · simp only [Polynomial.eval_mul]; linarith [(h k).2.2]
+  · simp only [Polynomial.eval_mul]; linarith [(h k).2.1]
+  · simp only [Polynomial.eval_mul]; linarith [(h k).1]
+
+theorem primitive_global_from_axes {M : ℝ → ℝ} {T U : ℝ}
+    (I : RigidityBlochInvariant M T) (J : RigidityBlochInvariant M U) (b : ℝ)
+    (hp : PrimitiveBlochTriple (I.P b) (I.Q b) (I.R b))
+    (h : ∀ k : ℝ, ((I.Q b).eval k)*((J.R b).eval k)-((I.R b).eval k)*((J.Q b).eval k)=0 ∧
+      ((I.R b).eval k)*((J.P b).eval k)-((I.P b).eval k)*((J.R b).eval k)=0 ∧
+      ((I.P b).eval k)*((J.Q b).eval k)-((I.Q b).eval k)*((J.P b).eval k)=0) :
+    ∃ A : Polynomial ℝ, (∀ k : ℝ, A.eval k ≠ 0) ∧
+      J.P=(fun t => A*I.P t) ∧ J.Q=(fun t => A*I.Q t) ∧ J.R=(fun t => A*I.R t) := by
+  obtain ⟨h1,h2,h3⟩ := polynomial_projectivity_from_evaluations _ _ _ _ _ _ h
+  exact primitive_global_gauge I J b hp h1 h2 h3
+
 end GLTRigidity
 
 #print axioms GLTRigidity.kdv_energy_forward
@@ -3269,3 +3425,15 @@ end GLTRigidity
 #print axioms GLTRigidity.gauge_equal_spectrum_sign
 #print axioms GLTRigidity.bloch_spectrum_nonzero
 #print axioms GLTRigidity.primitive_equal_spectrum_sign
+
+#print axioms GLTRigidity.primitive_slice_from_common_generator
+#print axioms GLTRigidity.primitive_slice_gcd_certificate
+#print axioms GLTRigidity.primitive_slice_exists
+#print axioms GLTRigidity.primitive_slice_positive_factor
+#print axioms GLTRigidity.primitive_slice_positive
+#print axioms GLTRigidity.bloch_primitive_slice_exists
+#print axioms GLTRigidity.primitive_slice_spectrum_factor
+#print axioms GLTRigidity.primitive_slice_two_factorizations
+#print axioms GLTRigidity.holonomy_nonidentity_axes
+#print axioms GLTRigidity.polynomial_projectivity_from_evaluations
+#print axioms GLTRigidity.primitive_global_from_axes
