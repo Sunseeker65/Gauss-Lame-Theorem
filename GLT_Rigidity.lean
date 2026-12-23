@@ -2004,7 +2004,7 @@ theorem fourth_q_elimination (m v j c q : ℝ)
   unfold fourthQ
   linarith
 
-theorem fourth_r_jet (m v w j c d : ℝ) :
+theorem fourth_r_jet (m v w j c _d : ℝ) :
     -c*m*v+3*m^3*v/2+(v*w+m*j)/4-v*w/4 = 2*m*fourthQ m v j c := by
   unfold fourthQ
   ring
@@ -2035,8 +2035,9 @@ theorem fourth_q_deriv (m v w j : ℝ → ℝ) (c d t : ℝ)
       (-2*m t*fourthR (m t) (v t) (w t) c d) t := by
   unfold fourthQ fourthR fourthFlow at *
   convert (((hv.const_mul (-c)).div_const 2).add ((((hm.pow 2).mul hv).const_mul 3).div_const 4)).add (hj.div_const 8) using 1
-  · funext u; ring
-  · ring
+  · funext u
+    first | rfl | (dsimp; ring) | (simp; ring)
+  · first | (norm_num; ring) | (simp; ring)
 
 theorem fourth_r_deriv (m v w j : ℝ → ℝ) (c d t : ℝ)
     (hm : HasDerivAt m (v t) t) (hv : HasDerivAt v (w t) t)
@@ -2086,7 +2087,6 @@ theorem fourth_geometry_flow (a v w g c d : ℝ) (hg : g ≠ 0) :
       4*c*w-10*g^2*a*v^2-10*g^2*a^2*w+8*c*g^2*a^3-6*g^4*a^5-16*d*a := by
   unfold fourthFlow
   field_simp [hg]
-  all_goals ring
 
 -- Degree two solutions embed into degree four by multiplication by k²+e.
 theorem fourth_reducible_p (m c e : ℝ) :
