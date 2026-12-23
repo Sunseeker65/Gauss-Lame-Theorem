@@ -1780,6 +1780,204 @@ theorem bloch_mass_reconstruct (m q d : ℝ) (hq : q ≠ 0) (hd : d=2*m*q) :
   apply (eq_div_iff (mul_ne_zero (by norm_num : (2:ℝ) ≠ 0) hq)).2
   ring
 
+/-! R47: inverse Bloch reconstruction, spectral ambiguity, degree-two
+classification and geometric coupling. All identities are proved locally. -/
+
+theorem bloch_transverse_positive (q r : ℝ) (h : q ≠ 0 ∨ r ≠ 0) :
+    0 < q^2+r^2 := by
+  rcases h with h | h
+  · have hh := sq_pos_of_ne_zero h
+    nlinarith [sq_nonneg r]
+  · have hh := sq_pos_of_ne_zero h
+    nlinarith [sq_nonneg q]
+
+theorem bloch_inverse_two_channels (m k p q r dq dr : ℝ)
+    (h : q ≠ 0 ∨ r ≠ 0) (hdq : dq=2*k*p-2*m*r) (hdr : dr=2*m*q) :
+    m=(q*dr+r*(2*k*p-dq))/(2*(q^2+r^2)) := by
+  have hs := bloch_transverse_positive q r h
+  apply (eq_div_iff (by positivity : 2*(q^2+r^2) ≠ 0)).2
+  rw [hdq,hdr]
+  ring
+
+theorem bloch_inverse_r_channel (m k p r dq : ℝ) (hr : r ≠ 0)
+    (hdq : dq=2*k*p-2*m*r) : m=(2*k*p-dq)/(2*r) := by
+  apply (eq_div_iff (mul_ne_zero (by norm_num : (2:ℝ) ≠ 0) hr)).2
+  rw [hdq]
+  ring
+
+theorem bloch_inverse_compatibility (m k p q r dq dr : ℝ)
+    (hdq : dq=2*k*p-2*m*r) (hdr : dr=2*m*q) :
+    r*dr=q*(2*k*p-dq) := by
+  rw [hdq,hdr]
+  ring
+
+theorem bloch_inverse_sufficient (k p q r dq dr : ℝ)
+    (h : q ≠ 0 ∨ r ≠ 0) (hc : r*dr=q*(2*k*p-dq)) :
+    ∃! m : ℝ, dq=2*k*p-2*m*r ∧ dr=2*m*q := by
+  rcases eq_or_ne q 0 with hq | hq
+  · have hr : r ≠ 0 := h.resolve_left (not_ne_iff.mpr hq)
+    have hd : dr=0 := by
+      rw [hq,zero_mul] at hc
+      exact (mul_eq_zero.mp hc).resolve_left hr
+    refine ⟨(2*k*p-dq)/(2*r), ⟨?_, ?_⟩, ?_⟩
+    · field_simp [hr]
+      <;> ring
+    · simp [hq,hd]
+    · intro n hn
+      exact bloch_inverse_r_channel n k p r dq hr hn.1
+  · refine ⟨dr/(2*q), ⟨?_, ?_⟩, ?_⟩
+    · field_simp [hq]
+      <;> nlinarith [hc]
+    · field_simp [hq]
+    · intro n hn
+      exact bloch_mass_reconstruct n q dr hq hn.2
+
+theorem bloch_same_frame_mass_unique {M N : ℝ → ℝ} {T : ℝ}
+    (I : RigidityBlochInvariant M T) (J : RigidityBlochInvariant N T)
+    (hp : I.P=J.P) (hq : I.Q=J.Q) (hr : I.R=J.R)
+    (t k : ℝ) (hn : (I.Q t).eval k ≠ 0 ∨ (I.R t).eval k ≠ 0) : M t=N t := by
+  obtain ⟨_,hiQ,hiR⟩ := I.exact_bloch k t
+  obtain ⟨_,hjQ,hjR⟩ := J.exact_bloch k t
+  rw [← hp,← hq,← hr] at hjQ hjR
+  have eQ := hiQ.unique hjQ
+  have eR := hiR.unique hjR
+  apply bloch_mass_unique (M t) (N t) _ _ hn
+  · linarith
+  · linarith
+
+theorem bloch_same_frame_global_unique {M N : ℝ → ℝ} {T : ℝ}
+    (I : RigidityBlochInvariant M T) (J : RigidityBlochInvariant N T)
+    (hp : I.P=J.P) (hq : I.Q=J.Q) (hr : I.R=J.R)
+    (hn : ∀ t, ∃ k, (I.Q t).eval k ≠ 0 ∨ (I.R t).eval k ≠ 0) : M=N := by
+  funext t
+  obtain ⟨k,hk⟩ := hn t
+  exact bloch_same_frame_mass_unique I J hp hq hr t k hk
+
+theorem bloch_constant_spectrum_sign (m k : ℝ) :
+    m^2+0^2+k^2=(-m)^2+0^2+k^2 := by ring
+
+theorem bloch_constant_frame (m T : ℝ) (hm : m ≠ 0) :
+    Nonempty (RigidityBlochInvariant (fun _ => m) T) := by
+  refine ⟨{ P := fun _ => Polynomial.C m, Q := fun _ => 0, R := fun _ => Polynomial.X,
+    positive_norm := ?_, periodic_P := ?_, periodic_Q := ?_, periodic_R := ?_, exact_bloch := ?_ }⟩
+  · intro t k
+    simp only [Polynomial.eval_C, Polynomial.eval_zero, Polynomial.eval_X]
+    nlinarith [sq_pos_of_ne_zero hm,sq_nonneg k]
+  · intro t; rfl
+  · intro t; rfl
+  · intro t; rfl
+  · intro k t
+    simp only [Polynomial.eval_C,Polynomial.eval_zero,Polynomial.eval_X,mul_zero,sub_self]
+    exact ⟨hasDerivAt_const t m,hasDerivAt_const t 0,hasDerivAt_const t k⟩
+
+theorem bloch_spectral_sign_ambiguity :
+    ∃ m n : ℝ, m ≠ n ∧ ∀ k : ℝ, m^2+k^2=n^2+k^2 := by
+  refine ⟨1,-1,by norm_num,?_⟩
+  intro k
+  ring
+
+-- Degree two normal form: P=m*k, Q=-v/2, R=k^2+c-m^2/2.
+theorem degree_two_bloch_algebra (m v c k : ℝ) :
+    -2*k*(-v/2)=v*k ∧
+    2*k*(m*k)-2*m*(k^2+c-m^2/2)=m^3-2*c*m ∧
+    2*m*(-v/2)= -m*v := by
+  constructor
+  · ring
+  constructor <;> ring
+
+theorem degree_two_norm_expansion (m v c k : ℝ) :
+    (m*k)^2+(-v/2)^2+(k^2+c-m^2/2)^2 =
+      k^4+2*c*k^2+c^2+(v^2+m^4-4*c*m^2)/4 := by ring
+
+theorem degree_two_energy_derivative (m v : ℝ → ℝ) (c t : ℝ)
+    (hm : HasDerivAt m (v t) t) (hv : HasDerivAt v (4*c*m t-2*m t^3) t) :
+    HasDerivAt (fun u => v u^2+m u^4-4*c*m u^2) 0 t := by
+  convert ((hv.pow 2).add (hm.pow 4)).sub ((hm.pow 2).const_mul (4*c)) using 1
+  ring
+
+theorem degree_two_energy_global (m v : ℝ → ℝ) (c x y : ℝ)
+    (hm : ∀ t, HasDerivAt m (v t) t)
+    (hv : ∀ t, HasDerivAt v (4*c*m t-2*m t^3) t) :
+    v x^2+m x^4-4*c*m x^2=v y^2+m y^4-4*c*m y^2 := by
+  exact rigidity_global_const _ (fun t => degree_two_energy_derivative m v c t (hm t) (hv t)) x y
+
+theorem degree_two_boundary_energy (m v : ℝ → ℝ) (c b t : ℝ)
+    (hm : ∀ t, HasDerivAt m (v t) t)
+    (hv : ∀ t, HasDerivAt v (4*c*m t-2*m t^3) t) (hb : m b=0) :
+    v t^2=v b^2+4*c*m t^2-m t^4 := by
+  have h := degree_two_energy_global m v c t b hm hv
+  rw [hb] at h
+  nlinarith
+
+theorem degree_two_spectral_polynomial (m v : ℝ → ℝ) (c b t k : ℝ)
+    (hm : ∀ t, HasDerivAt m (v t) t)
+    (hv : ∀ t, HasDerivAt v (4*c*m t-2*m t^3) t) (hb : m b=0) :
+    (m t*k)^2+(-v t/2)^2+(k^2+c-m t^2/2)^2=(k^2+c)^2+v b^2/4 := by
+  rw [degree_two_norm_expansion,degree_two_boundary_energy m v c b t hm hv hb]
+  ring
+
+theorem degree_two_spectral_positive (c d k : ℝ) (hd : d ≠ 0) :
+    0 < (k^2+c)^2+d^2/4 := by
+  nlinarith [sq_nonneg (k^2+c),sq_pos_of_ne_zero hd]
+
+theorem degree_two_spectral_identifiability (c d e f : ℝ)
+    (h : ∀ k : ℝ, (k^2+c)^2+d^2/4=(k^2+e)^2+f^2/4) :
+    c=e ∧ d^2=f^2 := by
+  have h0 := h 0
+  have h1 := h 1
+  have hc : c=e := by nlinarith
+  subst e
+  exact ⟨rfl,by nlinarith⟩
+
+theorem degree_two_reverse_ode (m v : ℝ → ℝ) (c t : ℝ)
+    (h : HasDerivAt (fun u => -v u/2) (m t^3-2*c*m t) t) :
+    HasDerivAt v (4*c*m t-2*m t^3) t := by
+  convert h.const_mul (-2) using 1
+  · funext u; ring
+  · ring
+
+theorem degree_two_geometry_energy (m v g c D : ℝ) (hg : g ≠ 0)
+    (h : v^2=D+4*c*m^2-m^4) :
+    (v/g)^2=D/g^2-(-4*c)*(m/g)^2-g^2*(m/g)^4 := by
+  field_simp [hg]
+  <;> nlinarith [h]
+
+theorem degree_two_geometry_acceleration (m g c : ℝ) (hg : g ≠ 0) :
+    (4*c*m-2*m^3)/g= -(-4*c)*(m/g)-2*g^2*(m/g)^3 := by
+  field_simp [hg]
+  <;> ring
+
+theorem degree_two_geometry_coupling (m v : ℝ → ℝ) (g c t : ℝ) (hg : g ≠ 0)
+    (hm : HasDerivAt m (v t) t) (hv : HasDerivAt v (4*c*m t-2*m t^3) t) :
+    HasDerivAt (fun u => m u/g) (v t/g) t ∧
+    HasDerivAt (fun u => v u/g) (-(-4*c)*(m t/g)-2*g^2*(m t/g)^3) t := by
+  refine ⟨hm.div_const g,?_⟩
+  rw [← degree_two_geometry_acceleration (m t) g c hg]
+  exact hv.div_const g
+
+theorem degree_two_geometry_product (g d : ℝ) (hg : g ≠ 0) :
+    (d^2/g^2)*g^2=d^2 := by
+  field_simp [hg]
+
+theorem degree_two_geometry_positive (g d : ℝ) (hg : g ≠ 0) (hd : d ≠ 0) :
+    0 < d^2/g^2 ∧ 0 < g^2 := by
+  exact ⟨div_pos (sq_pos_of_ne_zero hd) (sq_pos_of_ne_zero hg),sq_pos_of_ne_zero hg⟩
+
+theorem degree_two_geometry_reconstruction (m v : ℝ → ℝ) (g c b : ℝ)
+    (hg : g ≠ 0) (hb : m b=0) (hd : v b ≠ 0)
+    (hm : ∀ t, HasDerivAt m (v t) t)
+    (hv : ∀ t, HasDerivAt v (4*c*m t-2*m t^3) t) :
+    ∃ C K lam : ℝ, 0<C ∧ 0<lam ∧ K= -4*c ∧ C*lam=v b^2 ∧
+      ∀ t, HasDerivAt (fun u => m u/g) (v t/g) t ∧
+        HasDerivAt (fun u => v u/g) (-K*(m t/g)-2*lam*(m t/g)^3) t ∧
+        (v t/g)^2=C-K*(m t/g)^2-lam*(m t/g)^4 := by
+  obtain ⟨hc,hl⟩ := degree_two_geometry_positive g (v b) hg hd
+  refine ⟨v b^2/g^2,-4*c,g^2,hc,hl,rfl,degree_two_geometry_product g (v b) hg,?_⟩
+  intro t
+  obtain ⟨ha,hv'⟩ := degree_two_geometry_coupling m v g c t hg (hm t) (hv t)
+  exact ⟨ha,hv',degree_two_geometry_energy (m t) (v t) g c (v b^2) hg
+    (degree_two_boundary_energy m v c b t hm hv hb)⟩
+
 end GLTRigidity
 
 #print axioms GLTRigidity.kdv_energy_forward
@@ -1990,3 +2188,29 @@ end GLTRigidity
 #print axioms GLTRigidity.bloch_polynomial_conserved
 #print axioms GLTRigidity.bloch_mass_unique
 #print axioms GLTRigidity.bloch_mass_reconstruct
+
+#print axioms GLTRigidity.bloch_transverse_positive
+#print axioms GLTRigidity.bloch_inverse_two_channels
+#print axioms GLTRigidity.bloch_inverse_r_channel
+#print axioms GLTRigidity.bloch_inverse_compatibility
+#print axioms GLTRigidity.bloch_inverse_sufficient
+#print axioms GLTRigidity.bloch_same_frame_mass_unique
+#print axioms GLTRigidity.bloch_same_frame_global_unique
+#print axioms GLTRigidity.bloch_constant_spectrum_sign
+#print axioms GLTRigidity.bloch_constant_frame
+#print axioms GLTRigidity.bloch_spectral_sign_ambiguity
+#print axioms GLTRigidity.degree_two_bloch_algebra
+#print axioms GLTRigidity.degree_two_norm_expansion
+#print axioms GLTRigidity.degree_two_energy_derivative
+#print axioms GLTRigidity.degree_two_energy_global
+#print axioms GLTRigidity.degree_two_boundary_energy
+#print axioms GLTRigidity.degree_two_spectral_polynomial
+#print axioms GLTRigidity.degree_two_spectral_positive
+#print axioms GLTRigidity.degree_two_spectral_identifiability
+#print axioms GLTRigidity.degree_two_reverse_ode
+#print axioms GLTRigidity.degree_two_geometry_energy
+#print axioms GLTRigidity.degree_two_geometry_acceleration
+#print axioms GLTRigidity.degree_two_geometry_coupling
+#print axioms GLTRigidity.degree_two_geometry_product
+#print axioms GLTRigidity.degree_two_geometry_positive
+#print axioms GLTRigidity.degree_two_geometry_reconstruction
