@@ -1134,7 +1134,7 @@ theorem intrinsic_riccati_hasDerivAt (q w : ℝ → ℝ) (K P t : ℝ)
   have h := intrinsic_riccati_jet (q t) (w t) (3*q t^2-4*K*q t-4*P) K P hn he rfl
   calc
     _ = ( (3*q t^2-4*K*q t-4*P)*q t-w t^2)/(2*q t^2) := by linarith only [h]
-    _ = _ := by field_simp [hn]; ring
+    _ = _ := by field_simp [hn]
 
 theorem amplitude_residual_identity (a v d q w z s K P : ℝ)
     (ha : q = s*a^2) (hv : w = 2*s*a*v) (hd : z = 2*s*(v^2+a*d))
@@ -1162,7 +1162,10 @@ theorem amplitude_square_second_deriv (a v : ℝ → ℝ) (s d t : ℝ)
     (ha : HasDerivAt a (v t) t) (hv : HasDerivAt v d t) :
     HasDerivAt (fun x => 2*s*a x*v x) (2*s*(v t^2+a t*d)) t := by
   convert (ha.mul hv).const_mul (2*s) using 1
-  ring
+  · funext x
+    change 2*s*a x*v x = (2*s)*(a x*v x)
+    ring
+  · ring
 
 theorem amplitude_normalization_unique (a q s r : ℝ) (ha : a ≠ 0)
     (hs : q = s*a^2) (hr : q = r*a^2) : s = r := by
@@ -1171,7 +1174,7 @@ theorem amplitude_normalization_unique (a q s r : ℝ) (ha : a ≠ 0)
 
 theorem intrinsic_boundary_scale_sign (s P v : ℝ) (hv : v ≠ 0)
     (h : s*v^2 = -2*P) : s*P = -(s*v)^2/2 := by
-  linear_combination -(s/2)*h
+  linear_combination (s/2)*h
 
 theorem intrinsic_boundary_scale_nonzero (s P v : ℝ) (hP : P ≠ 0)
     (h : s*v^2 = -2*P) : s ≠ 0 := by
