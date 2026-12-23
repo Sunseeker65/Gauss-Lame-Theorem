@@ -4254,7 +4254,7 @@ theorem bloch_shift_C (c : ℂ) (r : ℝ) : blochShiftHom c (Polynomial.C r) = P
 
 noncomputable def blochJetRe (c : ℂ) (n : ℕ) : Polynomial ℝ →ₗ[ℝ] ℝ where
   toFun p := ((blochShiftHom c p).coeff n).re
-  map_add' p q := by simp [Polynomial.coeff_add]
+  map_add' p q := by simp
   map_smul' r p := by
     change ((blochShiftHom c (r • p)).coeff n).re = r * ((blochShiftHom c p).coeff n).re
     rw [Polynomial.smul_eq_C_mul, map_mul, bloch_shift_C, Polynomial.coeff_C_mul]
@@ -4262,7 +4262,7 @@ noncomputable def blochJetRe (c : ℂ) (n : ℕ) : Polynomial ℝ →ₗ[ℝ] �
 
 noncomputable def blochJetIm (c : ℂ) (n : ℕ) : Polynomial ℝ →ₗ[ℝ] ℝ where
   toFun p := ((blochShiftHom c p).coeff n).im
-  map_add' p q := by simp [Polynomial.coeff_add]
+  map_add' p q := by simp
   map_smul' r p := by
     change ((blochShiftHom c (r • p)).coeff n).im = r * ((blochShiftHom c p).coeff n).im
     rw [Polynomial.smul_eq_C_mul, map_mul, bloch_shift_C, Polynomial.coeff_C_mul]
@@ -4274,7 +4274,7 @@ theorem bloch_shift_coeff_X (c : ℂ) (n : ℕ) (p : Polynomial ℝ) :
   rw [map_mul, bloch_shift_X, add_mul, Polynomial.coeff_add, Polynomial.coeff_C_mul]
   cases n with
   | zero => simp
-  | succ n => simp [Polynomial.coeff_X_mul] <;> ring
+  | succ n => simp [Polynomial.coeff_X_mul]; ring
 
 theorem bloch_jet_re_X (c : ℂ) (n : ℕ) (p : Polynomial ℝ) :
     blochJetRe c n (Polynomial.X*p) = c.re*blochJetRe c n p-c.im*blochJetIm c n p+
@@ -4321,6 +4321,84 @@ theorem bloch_complex_jet_transport {M : ℝ → ℝ} {T : ℝ} (I : RigidityBlo
   · apply Complex.ext
     · simpa [blochJetRe] using hr
     · simpa [blochJetIm] using hz'
+
+
+/-! R89: multiplicity transport and global primitive reduction. -/
+theorem bloch_shift_pow_dvd_iff (c : ℂ) (p : Polynomial ℝ) (N : ℕ) :
+    Polynomial.X ^ N ∣ blochShiftHom c p ↔
+      ∀ n < N, (blochShiftHom c p).coeff n = 0 := by
+  exact?
+
+theorem bloch_shift_pow_transport {M : ℝ → ℝ} {T : ℝ}
+    (I : RigidityBlochInvariant M T) (c : ℂ) (s t : ℝ) (N : ℕ)
+    (h : Polynomial.X^N ∣ blochShiftHom c (I.P s) ∧
+      Polynomial.X^N ∣ blochShiftHom c (I.Q s) ∧ Polynomial.X^N ∣ blochShiftHom c (I.R s)) :
+    Polynomial.X^N ∣ blochShiftHom c (I.P t) ∧
+      Polynomial.X^N ∣ blochShiftHom c (I.Q t) ∧ Polynomial.X^N ∣ blochShiftHom c (I.R t) := by
+  cases N with
+  | zero => simp
+  | succ N =>
+    obtain ⟨hp,hq,hr⟩ := h
+    have hz := bloch_complex_jet_transport I c s t N (fun n hn =>
+      ⟨(bloch_shift_pow_dvd_iff c _ _).mp hp n (by omega),
+       (bloch_shift_pow_dvd_iff c _ _).mp hq n (by omega),
+       (bloch_shift_pow_dvd_iff c _ _).mp hr n (by omega)⟩)
+    exact ⟨(bloch_shift_pow_dvd_iff c _ _).mpr (fun n hn => (hz n (by omega)).1),
+      (bloch_shift_pow_dvd_iff c _ _).mpr (fun n hn => (hz n (by omega)).2.1),
+      (bloch_shift_pow_dvd_iff c _ _).mpr (fun n hn => (hz n (by omega)).2.2)⟩
+
+theorem bloch_shift_pow_transport_iff {M : ℝ → ℝ} {T : ℝ}
+    (I : RigidityBlochInvariant M T) (c : ℂ) (s t : ℝ) (N : ℕ) :
+    (Polynomial.X^N ∣ blochShiftHom c (I.P s) ∧ Polynomial.X^N ∣ blochShiftHom c (I.Q s) ∧ Polynomial.X^N ∣ blochShiftHom c (I.R s)) ↔
+    (Polynomial.X^N ∣ blochShiftHom c (I.P t) ∧ Polynomial.X^N ∣ blochShiftHom c (I.Q t) ∧ Polynomial.X^N ∣ blochShiftHom c (I.R t)) :=
+  ⟨bloch_shift_pow_transport I c s t N, bloch_shift_pow_transport I c t s N⟩
+
+theorem bloch_shift_factor_forward (c : ℂ) (g p : Polynomial ℝ) (N : ℕ)
+    (h : g ∣ p) (hg : Polynomial.X^N ∣ blochShiftHom c g) :
+    Polynomial.X^N ∣ blochShiftHom c p := by
+  obtain ⟨q,hq⟩ := h
+  obtain ⟨r,hr⟩ := hg
+  refine ⟨r*blochShiftHom c q,?_⟩
+  rw [hq,map_mul,hr]; ring
+
+-- The remaining algebraic separation statement is isolated explicitly.
+def BlochShiftDivisorSeparation : Prop :=
+  ∀ g p : Polynomial ℝ, g ≠ 0 →
+    (∀ (c : ℂ) (N : ℕ), Polynomial.X^N ∣ blochShiftHom c g →
+      Polynomial.X^N ∣ blochShiftHom c p) → g ∣ p
+
+theorem bloch_divisor_transport_of_separation {M : ℝ → ℝ} {T : ℝ}
+    (I : RigidityBlochInvariant M T) (hsep : BlochShiftDivisorSeparation) : BlochDivisorTransport I := by
+  intro g s t hs
+  have hg : g ≠ 0 := by
+    intro e
+    obtain ⟨⟨p,hp⟩,⟨q,hq⟩,⟨r,hr⟩⟩ := hs
+    have h := I.positive_norm s 0
+    simp [e,hp,hq,hr] at h
+  have ht : ∀ (c : ℂ) (N : ℕ), Polynomial.X^N ∣ blochShiftHom c g →
+      Polynomial.X^N ∣ blochShiftHom c (I.P t) ∧ Polynomial.X^N ∣ blochShiftHom c (I.Q t) ∧ Polynomial.X^N ∣ blochShiftHom c (I.R t) := by
+    intro c N hc
+    exact bloch_shift_pow_transport I c s t N ⟨bloch_shift_factor_forward c g _ N hs.1 hc,
+      bloch_shift_factor_forward c g _ N hs.2.1 hc,bloch_shift_factor_forward c g _ N hs.2.2 hc⟩
+  exact ⟨hsep g _ hg (fun c N hc => (ht c N hc).1),
+    hsep g _ hg (fun c N hc => (ht c N hc).2.1),hsep g _ hg (fun c N hc => (ht c N hc).2.2)⟩
+
+theorem bloch_global_primitive_of_separation {M : ℝ → ℝ} {T : ℝ}
+    (I : RigidityBlochInvariant M T) (hsep : BlochShiftDivisorSeparation) (s : ℝ) :
+    ∃ (g : Polynomial ℝ) (J : RigidityBlochInvariant M T), (∀ k : ℝ, g.eval k ≠ 0) ∧
+      (∀ t, PrimitiveBlochTriple (J.P t) (J.Q t) (J.R t)) ∧
+      ∀ t, I.P t=g*J.P t ∧ I.Q t=g*J.Q t ∧ I.R t=g*J.R t :=
+  bloch_divisor_transport_global_reduction I (bloch_divisor_transport_of_separation I hsep) s
+
+theorem bloch_common_divisors_iff_of_separation {M : ℝ → ℝ} {T : ℝ}
+    (I : RigidityBlochInvariant M T) (hsep : BlochShiftDivisorSeparation) (g : Polynomial ℝ) (s t : ℝ) :
+    (g ∣ I.P s ∧ g ∣ I.Q s ∧ g ∣ I.R s) ↔ (g ∣ I.P t ∧ g ∣ I.Q t ∧ g ∣ I.R t) :=
+  bloch_divisor_transport_iff I (bloch_divisor_transport_of_separation I hsep) g s t
+
+theorem bloch_primitive_iff_of_separation {M : ℝ → ℝ} {T : ℝ}
+    (I : RigidityBlochInvariant M T) (hsep : BlochShiftDivisorSeparation) (s t : ℝ) :
+    PrimitiveBlochTriple (I.P s) (I.Q s) (I.R s) ↔ PrimitiveBlochTriple (I.P t) (I.Q t) (I.R t) :=
+  bloch_divisor_transport_primitive_iff I (bloch_divisor_transport_of_separation I hsep) s t
 
 end GLTRigidity
 
@@ -4796,3 +4874,12 @@ end GLTRigidity
 #print axioms GLTRigidity.bloch_jet_im_X
 #print axioms GLTRigidity.bloch_complex_jet_system
 #print axioms GLTRigidity.bloch_complex_jet_transport
+
+#print axioms GLTRigidity.bloch_shift_pow_dvd_iff
+#print axioms GLTRigidity.bloch_shift_pow_transport
+#print axioms GLTRigidity.bloch_shift_pow_transport_iff
+#print axioms GLTRigidity.bloch_shift_factor_forward
+#print axioms GLTRigidity.bloch_divisor_transport_of_separation
+#print axioms GLTRigidity.bloch_global_primitive_of_separation
+#print axioms GLTRigidity.bloch_common_divisors_iff_of_separation
+#print axioms GLTRigidity.bloch_primitive_iff_of_separation
