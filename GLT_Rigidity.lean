@@ -3924,6 +3924,91 @@ theorem bloch_divisor_transport_global_reduction {M : ℝ → ℝ} {T : ℝ} (I 
   have gn : g ≠ 0 := by intro e; exact hg 0 (by simp [e])
   exact ⟨g,J,hg,bloch_divisor_transport_primitive J (bloch_divisor_transport_descends I J g gn h hf) s hp,hf⟩
 
+/-! R83: finite real evaluation realization of the complex jet equations. -/
+open scoped BigOperators
+
+noncomputable def blochSample (S : Finset ℝ) (w : ℝ → ℝ) (P : Polynomial ℝ) : ℝ :=
+  ∑ k ∈ S, w k * P.eval k
+
+theorem bloch_sample_derivative (S : Finset ℝ) (w : ℝ → ℝ)
+    (P : ℝ → Polynomial ℝ) (F : Polynomial ℝ) (t : ℝ)
+    (h : ∀ k, HasDerivAt (fun u => (P u).eval k) (F.eval k) t) :
+    HasDerivAt (fun u => blochSample S w (P u)) (blochSample S w F) t := by
+  classical
+  induction S using Finset.induction_on with
+  | empty => simpa [blochSample] using (hasDerivAt_const t (0 : ℝ))
+  | @insert k S hk ih =>
+    simpa only [blochSample, Finset.sum_insert hk] using ((h k).const_mul (w k)).add ih
+
+theorem bloch_sample_add (S : Finset ℝ) (w : ℝ → ℝ) (P Q : Polynomial ℝ) :
+    blochSample S w (P+Q) = blochSample S w P + blochSample S w Q := by
+  simp only [blochSample, Polynomial.eval_add, mul_add, Finset.sum_add_distrib]
+
+theorem bloch_sample_sub (S : Finset ℝ) (w : ℝ → ℝ) (P Q : Polynomial ℝ) :
+    blochSample S w (P-Q) = blochSample S w P - blochSample S w Q := by
+  simp only [blochSample, Polynomial.eval_sub, mul_sub, Finset.sum_sub_distrib]
+
+theorem bloch_sample_scale (S : Finset ℝ) (w : ℝ → ℝ) (c : ℝ) (P : Polynomial ℝ) :
+    blochSample S w (Polynomial.C c * P) = c * blochSample S w P := by
+  simp only [blochSample, Polynomial.eval_mul, Polynomial.eval_C, Finset.mul_sum]
+  apply Finset.sum_congr rfl
+  intro k hk
+  ring
+
+theorem bloch_sample_P {M : ℝ → ℝ} {T : ℝ} (I : RigidityBlochInvariant M T)
+    (S : Finset ℝ) (w : ℝ → ℝ) (t : ℝ) :
+    HasDerivAt (fun u => blochSample S w (I.P u))
+      (-2 * blochSample S w (Polynomial.X * I.Q t)) t := by
+  rw [← bloch_sample_scale S w (-2)]
+  apply bloch_sample_derivative
+  intro k
+  simpa only [Polynomial.eval_mul, Polynomial.eval_C, Polynomial.eval_X, ← mul_assoc] using (I.exact_bloch k t).1
+
+theorem bloch_sample_Q {M : ℝ → ℝ} {T : ℝ} (I : RigidityBlochInvariant M T)
+    (S : Finset ℝ) (w : ℝ → ℝ) (t : ℝ) :
+    HasDerivAt (fun u => blochSample S w (I.Q u))
+      (2 * blochSample S w (Polynomial.X * I.P t) - 2*M t*blochSample S w (I.R t)) t := by
+  rw [← bloch_sample_scale S w 2, ← bloch_sample_scale S w (2*M t), ← bloch_sample_sub]
+  apply bloch_sample_derivative
+  intro k
+  simpa only [Polynomial.eval_sub, Polynomial.eval_mul, Polynomial.eval_C, Polynomial.eval_X, ← mul_assoc] using (I.exact_bloch k t).2.1
+
+theorem bloch_sample_R {M : ℝ → ℝ} {T : ℝ} (I : RigidityBlochInvariant M T)
+    (S : Finset ℝ) (w : ℝ → ℝ) (t : ℝ) :
+    HasDerivAt (fun u => blochSample S w (I.R u))
+      (2*M t*blochSample S w (I.Q t)) t := by
+  rw [← bloch_sample_scale S w (2*M t)]
+  apply bloch_sample_derivative
+  intro k
+  simpa only [Polynomial.eval_mul, Polynomial.eval_C] using (I.exact_bloch k t).2.2
+
+theorem bloch_sample_jet_system {M : ℝ → ℝ} {T : ℝ} (I : RigidityBlochInvariant M T)
+    (S : Finset ℝ) (w v : ℕ → ℝ → ℝ) (a b : ℝ)
+    (hr : ∀ n t (P : Polynomial ℝ), (P = I.P t ∨ P = I.Q t) →
+      blochSample S (w n) (Polynomial.X * P) = a*blochSample S (w n) P-b*blochSample S (v n) P+
+        (if n=0 then 0 else blochSample S (w (n-1)) P))
+    (hi : ∀ n t (P : Polynomial ℝ), (P = I.P t ∨ P = I.Q t) →
+      blochSample S (v n) (Polynomial.X * P) = a*blochSample S (v n) P+b*blochSample S (w n) P+
+        (if n=0 then 0 else blochSample S (v (n-1)) P)) :
+    BlochJetSystem M a b
+      (fun n t => blochSample S (w n) (I.P t)) (fun n t => blochSample S (w n) (I.Q t))
+      (fun n t => blochSample S (w n) (I.R t)) (fun n t => blochSample S (v n) (I.P t))
+      (fun n t => blochSample S (v n) (I.Q t)) (fun n t => blochSample S (v n) (I.R t)) := by
+  intro n t
+  have hp := bloch_sample_P I S (w n) t
+  have hq := bloch_sample_Q I S (w n) t
+  have hx := bloch_sample_P I S (v n) t
+  have hy := bloch_sample_Q I S (v n) t
+  rw [hr n t _ (Or.inr rfl)] at hp
+  rw [hr n t _ (Or.inl rfl)] at hq
+  rw [hi n t _ (Or.inr rfl)] at hx
+  rw [hi n t _ (Or.inl rfl)] at hy
+  refine ⟨?_, ?_, bloch_sample_R I S (w n) t, ?_, ?_, bloch_sample_R I S (v n) t⟩
+  · convert hp using 1; ring
+  · convert hq using 1; ring
+  · convert hx using 1; ring
+  · convert hy using 1; ring
+
 end GLTRigidity
 
 #print axioms GLTRigidity.kdv_energy_forward
@@ -4360,3 +4445,12 @@ end GLTRigidity
 #print axioms GLTRigidity.bloch_divisor_transport_reduction
 #print axioms GLTRigidity.bloch_divisor_transport_descends
 #print axioms GLTRigidity.bloch_divisor_transport_global_reduction
+
+#print axioms GLTRigidity.bloch_sample_derivative
+#print axioms GLTRigidity.bloch_sample_add
+#print axioms GLTRigidity.bloch_sample_sub
+#print axioms GLTRigidity.bloch_sample_scale
+#print axioms GLTRigidity.bloch_sample_P
+#print axioms GLTRigidity.bloch_sample_Q
+#print axioms GLTRigidity.bloch_sample_R
+#print axioms GLTRigidity.bloch_sample_jet_system
