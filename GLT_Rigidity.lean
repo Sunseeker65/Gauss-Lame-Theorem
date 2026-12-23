@@ -2549,6 +2549,155 @@ theorem hierarchy_zero_pair_propagates {M : ℝ → ℝ} (S : BlochCoefficientSy
   rw [hr t] at h
   linarith
 
+
+/-! R63: projective rigidity, polynomial gauge freedom and periodic holonomy. -/
+noncomputable def blochDot (p q r x y z : ℝ) : ℝ := p*x+q*y+r*z
+noncomputable def blochLength (p q r : ℝ) : ℝ := p^2+q^2+r^2
+
+theorem projective_residual_identity (p q r x y z : ℝ) :
+    (blochLength p q r*x-blochDot p q r x y z*p)^2+
+    (blochLength p q r*y-blochDot p q r x y z*q)^2+
+    (blochLength p q r*z-blochDot p q r x y z*r)^2 =
+    blochLength p q r*(blochLength p q r*blochLength x y z-(blochDot p q r x y z)^2) := by
+  unfold blochLength blochDot
+  ring
+
+theorem projective_gram_proportional (p q r x y z : ℝ)
+    (h : blochLength p q r*blochLength x y z=(blochDot p q r x y z)^2) :
+    blochLength p q r*x=blochDot p q r x y z*p ∧
+    blochLength p q r*y=blochDot p q r x y z*q ∧
+    blochLength p q r*z=blochDot p q r x y z*r := by
+  have hh := projective_residual_identity p q r x y z
+  rw [h, sub_self, mul_zero] at hh
+  constructor
+  · nlinarith [sq_nonneg (blochLength p q r*y-blochDot p q r x y z*q),sq_nonneg (blochLength p q r*z-blochDot p q r x y z*r)]
+  constructor
+  · nlinarith [sq_nonneg (blochLength p q r*x-blochDot p q r x y z*p),sq_nonneg (blochLength p q r*z-blochDot p q r x y z*r)]
+  · nlinarith [sq_nonneg (blochLength p q r*x-blochDot p q r x y z*p),sq_nonneg (blochLength p q r*y-blochDot p q r x y z*q)]
+
+theorem projective_gram_converse (p q r x y z a : ℝ)
+    (hx : x=a*p) (hy : y=a*q) (hz : z=a*r) :
+    blochLength p q r*blochLength x y z=(blochDot p q r x y z)^2 := by
+  rw [hx,hy,hz]
+  unfold blochLength blochDot
+  ring
+
+theorem projective_ratio_unique (p q r a b : ℝ) (h : 0<blochLength p q r)
+    (hp : a*p=b*p) (hq : a*q=b*q) (hr : a*r=b*r) : a=b := by
+  have hh : (a-b)*blochLength p q r=0 := by
+    unfold blochLength
+    linear_combination p*hp+q*hq+r*hr
+  exact sub_eq_zero.mp ((mul_eq_zero.mp hh).resolve_right (ne_of_gt h))
+
+theorem projective_global_gram {M : ℝ → ℝ} {T U : ℝ}
+    (I : RigidityBlochInvariant M T) (J : RigidityBlochInvariant M U) (k b t : ℝ) :
+    blochLength ((I.P t).eval k) ((I.Q t).eval k) ((I.R t).eval k)*
+    blochLength ((J.P t).eval k) ((J.Q t).eval k) ((J.R t).eval k)-
+    (blochDot ((I.P t).eval k) ((I.Q t).eval k) ((I.R t).eval k) ((J.P t).eval k) ((J.Q t).eval k) ((J.R t).eval k))^2 =
+    blochLength ((I.P b).eval k) ((I.Q b).eval k) ((I.R b).eval k)*
+    blochLength ((J.P b).eval k) ((J.Q b).eval k) ((J.R b).eval k)-
+    (blochDot ((I.P b).eval k) ((I.Q b).eval k) ((I.R b).eval k) ((J.P b).eval k) ((J.Q b).eval k) ((J.R b).eval k))^2 := by
+  unfold blochLength blochDot
+  rw [bloch_norm_conserved I k t b,bloch_norm_conserved J k t b,bloch_joint_global I J k t b]
+
+noncomputable def blochGauge {M : ℝ → ℝ} {T : ℝ} (I : RigidityBlochInvariant M T)
+    (A : Polynomial ℝ) (hA : ∀ k : ℝ, A.eval k ≠ 0) : RigidityBlochInvariant M T where
+  P t := A*I.P t
+  Q t := A*I.Q t
+  R t := A*I.R t
+  positive_norm t k := by
+    simp only [Polynomial.eval_mul]
+    exact bloch_scale_norm_positive _ _ _ _ (hA k) (I.positive_norm t k)
+  periodic_P t := by rw [I.periodic_P t]
+  periodic_Q t := by rw [I.periodic_Q t]
+  periodic_R t := by rw [I.periodic_R t]
+  exact_bloch k t := by
+    obtain ⟨hp,hq,hr⟩ := I.exact_bloch k t
+    simp only [Polynomial.eval_mul]
+    constructor
+    · convert hp.const_mul (A.eval k) using 1; ring
+    constructor
+    · convert hq.const_mul (A.eval k) using 1; ring
+    · convert hr.const_mul (A.eval k) using 1; ring
+
+theorem gauge_spectral_polynomial {M : ℝ → ℝ} {T : ℝ} (I : RigidityBlochInvariant M T)
+    (A : Polynomial ℝ) (hA : ∀ k : ℝ, A.eval k ≠ 0) (t : ℝ) :
+    (blochGauge I A hA).P t ^ 2+(blochGauge I A hA).Q t ^ 2+(blochGauge I A hA).R t ^ 2 =
+    A^2*(I.P t^2+I.Q t^2+I.R t^2) := by
+  change (A*I.P t)^2+(A*I.Q t)^2+(A*I.R t)^2=A^2*(I.P t^2+I.Q t^2+I.R t^2)
+  ring
+
+theorem gauge_positive_quadratic (e : ℝ) (he : 0<e) (k : ℝ) :
+    (Polynomial.X^2+Polynomial.C e : Polynomial ℝ).eval k ≠ 0 := by
+  simp only [Polynomial.eval_add,Polynomial.eval_pow,Polynomial.eval_X,Polynomial.eval_C]
+  exact ne_of_gt (by positivity)
+
+theorem gauge_no_real_zero (a p q r : ℝ) (h : 0<(a*p)^2+(a*q)^2+(a*r)^2) : a≠0 := by
+  intro ha
+  simp [ha] at h
+
+noncomputable def blochDet (p q r x y z a b c : ℝ) : ℝ := p*(y*c-z*b)-q*(x*c-z*a)+r*(x*b-y*a)
+
+theorem bloch_triple_derivative {M : ℝ → ℝ} {T U V : ℝ}
+    (I : RigidityBlochInvariant M T) (J : RigidityBlochInvariant M U) (K : RigidityBlochInvariant M V) (k t : ℝ) :
+    HasDerivAt (fun u => blochDet ((I.P u).eval k) ((I.Q u).eval k) ((I.R u).eval k)
+      ((J.P u).eval k) ((J.Q u).eval k) ((J.R u).eval k) ((K.P u).eval k) ((K.Q u).eval k) ((K.R u).eval k)) 0 t := by
+  obtain ⟨hp,hq,hr⟩ := I.exact_bloch k t
+  obtain ⟨hx,hy,hz⟩ := J.exact_bloch k t
+  obtain ⟨ha,hb,hc⟩ := K.exact_bloch k t
+  unfold blochDet
+  convert ((hp.mul ((hy.mul hc).sub (hz.mul hb))).sub (hq.mul ((hx.mul hc).sub (hz.mul ha)))).add (hr.mul ((hx.mul hb).sub (hy.mul ha))) using 1
+  ring
+
+theorem bloch_triple_global {M : ℝ → ℝ} {T U V : ℝ}
+    (I : RigidityBlochInvariant M T) (J : RigidityBlochInvariant M U) (K : RigidityBlochInvariant M V) (k b t : ℝ) :
+    blochDet ((I.P t).eval k) ((I.Q t).eval k) ((I.R t).eval k) ((J.P t).eval k) ((J.Q t).eval k) ((J.R t).eval k) ((K.P t).eval k) ((K.Q t).eval k) ((K.R t).eval k) =
+    blochDet ((I.P b).eval k) ((I.Q b).eval k) ((I.R b).eval k) ((J.P b).eval k) ((J.Q b).eval k) ((J.R b).eval k) ((K.P b).eval k) ((K.Q b).eval k) ((K.R b).eval k) := by
+  exact rigidity_global_const _ (bloch_triple_derivative I J K k) t b
+
+theorem bloch_triple_gram (p q r x y z a b c : ℝ) :
+    (blochDet p q r x y z a b c)^2 =
+    blochLength p q r*blochLength x y z*blochLength a b c+
+    2*blochDot p q r x y z*blochDot x y z a b c*blochDot p q r a b c-
+    blochLength p q r*(blochDot x y z a b c)^2-
+    blochLength x y z*(blochDot p q r a b c)^2-
+    blochLength a b c*(blochDot p q r x y z)^2 := by
+  unfold blochDet blochLength blochDot
+  ring
+
+theorem holonomy_two_fixed_cross (a b c d e f g h i p q r x y z : ℝ)
+    (hp : a*p+b*q+c*r=p) (hq : d*p+e*q+f*r=q) (hr : g*p+h*q+i*r=r)
+    (hx : a*x+b*y+c*z=x) (hy : d*x+e*y+f*z=y) (hz : g*x+h*y+i*z=z)
+    (hcross : a*(q*z-r*y)+b*(r*x-p*z)+c*(p*y-q*x)=q*z-r*y ∧
+      d*(q*z-r*y)+e*(r*x-p*z)+f*(p*y-q*x)=r*x-p*z ∧
+      g*(q*z-r*y)+h*(r*x-p*z)+i*(p*y-q*x)=p*y-q*x)
+    (hn : 0<(q*z-r*y)^2+(r*x-p*z)^2+(p*y-q*x)^2) :
+    a=1 ∧ b=0 ∧ c=0 ∧ d=0 ∧ e=1 ∧ f=0 ∧ g=0 ∧ h=0 ∧ i=1 := by
+  obtain ⟨h1,h2,h3⟩ := hcross
+  have row (A B C : ℝ) (u : A*p+B*q+C*r=0) (v : A*x+B*y+C*z=0)
+      (w : A*(q*z-r*y)+B*(r*x-p*z)+C*(p*y-q*x)=0) : A=0 ∧ B=0 ∧ C=0 := by
+    have ha : A*((q*z-r*y)^2+(r*x-p*z)^2+(p*y-q*x)^2)=0 := by
+      linear_combination (y*(p*y-q*x)-z*(r*x-p*z))*u+(r*(r*x-p*z)-q*(p*y-q*x))*v+(q*z-r*y)*w
+    have hb : B*((q*z-r*y)^2+(r*x-p*z)^2+(p*y-q*x)^2)=0 := by
+      linear_combination (z*(q*z-r*y)-x*(p*y-q*x))*u+(p*(p*y-q*x)-r*(q*z-r*y))*v+(r*x-p*z)*w
+    have hc : C*((q*z-r*y)^2+(r*x-p*z)^2+(p*y-q*x)^2)=0 := by
+      linear_combination (x*(r*x-p*z)-y*(q*z-r*y))*u+(q*(q*z-r*y)-p*(r*x-p*z))*v+(p*y-q*x)*w
+    exact ⟨(mul_eq_zero.mp ha).resolve_right (ne_of_gt hn),(mul_eq_zero.mp hb).resolve_right (ne_of_gt hn),(mul_eq_zero.mp hc).resolve_right (ne_of_gt hn)⟩
+  obtain ⟨ha,hb,hc⟩ := row (a-1) b c (by linear_combination hp) (by linear_combination hx) (by linear_combination h1)
+  obtain ⟨hd,he,hf⟩ := row d (e-1) f (by linear_combination hq) (by linear_combination hy) (by linear_combination h2)
+  obtain ⟨hg,hh,hi⟩ := row g h (i-1) (by linear_combination hr) (by linear_combination hz) (by linear_combination h3)
+  exact ⟨sub_eq_zero.mp ha,hb,hc,hd,sub_eq_zero.mp he,hf,hg,hh,sub_eq_zero.mp hi⟩
+
+theorem cross_orthogonal_left (p q r x y z : ℝ) : p*(q*z-r*y)+q*(r*x-p*z)+r*(p*y-q*x)=0 := by ring
+
+theorem cross_orthogonal_right (p q r x y z : ℝ) : x*(q*z-r*y)+y*(r*x-p*z)+z*(p*y-q*x)=0 := by ring
+
+theorem cross_double_left (p q r x y z : ℝ) : q*(p*y-q*x)-r*(r*x-p*z)=p*(p*x+q*y+r*z)-x*(p^2+q^2+r^2) := by ring
+
+theorem cross_double_middle (p q r x y z : ℝ) : r*(q*z-r*y)-p*(p*y-q*x)=q*(p*x+q*y+r*z)-y*(p^2+q^2+r^2) := by ring
+
+theorem cross_double_right (p q r x y z : ℝ) : p*(r*x-p*z)-q*(q*z-r*y)=r*(p*x+q*y+r*z)-z*(p^2+q^2+r^2) := by ring
+
 end GLTRigidity
 
 #print axioms GLTRigidity.kdv_energy_forward
@@ -2863,3 +3012,21 @@ end GLTRigidity
 #print axioms GLTRigidity.bloch_scale_norm
 #print axioms GLTRigidity.bloch_scale_norm_positive
 #print axioms GLTRigidity.hierarchy_zero_pair_propagates
+
+#print axioms GLTRigidity.projective_residual_identity
+#print axioms GLTRigidity.projective_gram_proportional
+#print axioms GLTRigidity.projective_gram_converse
+#print axioms GLTRigidity.projective_ratio_unique
+#print axioms GLTRigidity.projective_global_gram
+#print axioms GLTRigidity.gauge_spectral_polynomial
+#print axioms GLTRigidity.gauge_positive_quadratic
+#print axioms GLTRigidity.gauge_no_real_zero
+#print axioms GLTRigidity.bloch_triple_derivative
+#print axioms GLTRigidity.bloch_triple_global
+#print axioms GLTRigidity.bloch_triple_gram
+#print axioms GLTRigidity.holonomy_two_fixed_cross
+#print axioms GLTRigidity.cross_orthogonal_left
+#print axioms GLTRigidity.cross_orthogonal_right
+#print axioms GLTRigidity.cross_double_left
+#print axioms GLTRigidity.cross_double_middle
+#print axioms GLTRigidity.cross_double_right
