@@ -1821,13 +1821,13 @@ theorem bloch_inverse_sufficient (k p q r dq dr : ℝ)
       exact (mul_eq_zero.mp hc).resolve_left hr
     refine ⟨(2*k*p-dq)/(2*r), ⟨?_, ?_⟩, ?_⟩
     · field_simp [hr]
-      <;> ring
+      ring
     · simp [hq,hd]
     · intro n hn
       exact bloch_inverse_r_channel n k p r dq hr hn.1
   · refine ⟨dr/(2*q), ⟨?_, ?_⟩, ?_⟩
     · field_simp [hq]
-      <;> nlinarith [hc]
+      nlinarith [hc]
     · field_simp [hq]
     · intro n hn
       exact bloch_mass_reconstruct n q dr hq hn.2
@@ -1838,7 +1838,8 @@ theorem bloch_same_frame_mass_unique {M N : ℝ → ℝ} {T : ℝ}
     (t k : ℝ) (hn : (I.Q t).eval k ≠ 0 ∨ (I.R t).eval k ≠ 0) : M t=N t := by
   obtain ⟨_,hiQ,hiR⟩ := I.exact_bloch k t
   obtain ⟨_,hjQ,hjR⟩ := J.exact_bloch k t
-  rw [← hp,← hq,← hr] at hjQ hjR
+  rw [← hp,← hq,← hr] at hjQ
+  rw [← hq,← hr] at hjR
   have eQ := hiQ.unique hjQ
   have eR := hiR.unique hjR
   apply bloch_mass_unique (M t) (N t) _ _ hn
@@ -1858,8 +1859,15 @@ theorem bloch_constant_spectrum_sign (m k : ℝ) :
 
 theorem bloch_constant_frame (m T : ℝ) (hm : m ≠ 0) :
     Nonempty (RigidityBlochInvariant (fun _ => m) T) := by
-  refine ⟨{ P := fun _ => Polynomial.C m, Q := fun _ => 0, R := fun _ => Polynomial.X,
-    positive_norm := ?_, periodic_P := ?_, periodic_Q := ?_, periodic_R := ?_, exact_bloch := ?_ }⟩
+  refine ⟨{
+    P := fun _ => Polynomial.C m
+    Q := fun _ => 0
+    R := fun _ => Polynomial.X
+    positive_norm := ?_
+    periodic_P := ?_
+    periodic_Q := ?_
+    periodic_R := ?_
+    exact_bloch := ?_ }⟩
   · intro t k
     simp only [Polynomial.eval_C, Polynomial.eval_zero, Polynomial.eval_X]
     nlinarith [sq_pos_of_ne_zero hm,sq_nonneg k]
@@ -1940,12 +1948,11 @@ theorem degree_two_geometry_energy (m v g c D : ℝ) (hg : g ≠ 0)
     (h : v^2=D+4*c*m^2-m^4) :
     (v/g)^2=D/g^2-(-4*c)*(m/g)^2-g^2*(m/g)^4 := by
   field_simp [hg]
-  <;> nlinarith [h]
+  nlinarith [h]
 
 theorem degree_two_geometry_acceleration (m g c : ℝ) (hg : g ≠ 0) :
     (4*c*m-2*m^3)/g= -(-4*c)*(m/g)-2*g^2*(m/g)^3 := by
   field_simp [hg]
-  <;> ring
 
 theorem degree_two_geometry_coupling (m v : ℝ → ℝ) (g c t : ℝ) (hg : g ≠ 0)
     (hm : HasDerivAt m (v t) t) (hv : HasDerivAt v (4*c*m t-2*m t^3) t) :
