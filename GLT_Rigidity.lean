@@ -3938,7 +3938,17 @@ theorem bloch_sample_derivative (S : Finset ℝ) (w : ℝ → ℝ)
   induction S using Finset.induction_on with
   | empty => simpa [blochSample] using (hasDerivAt_const t (0 : ℝ))
   | @insert k S hk ih =>
-    simpa only [blochSample, Finset.sum_insert hk] using ((h k).const_mul (w k)).add ih
+    have hd : HasDerivAt (fun u => w k * (P u).eval k + blochSample S w (P u))
+        (w k * F.eval k + blochSample S w F) t :=
+      ((h k).const_mul (w k)).add ih
+    have he : (fun u => blochSample (insert k S) w (P u)) =
+        (fun u => w k * (P u).eval k + blochSample S w (P u)) := by
+      funext u
+      simp only [blochSample, Finset.sum_insert hk]
+    rw [he]
+    rw [show blochSample (insert k S) w F = w k * F.eval k + blochSample S w F by
+      simp only [blochSample, Finset.sum_insert hk]]
+    exact hd
 
 theorem bloch_sample_add (S : Finset ℝ) (w : ℝ → ℝ) (P Q : Polynomial ℝ) :
     blochSample S w (P+Q) = blochSample S w P + blochSample S w Q := by
