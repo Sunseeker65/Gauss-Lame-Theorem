@@ -2791,6 +2791,133 @@ theorem projective_scalar_exists_unique (p q r x y z : ℝ)
     · rw [← ha.2.1]; field_simp [ne_of_gt hn]; nlinarith only [hq]
     · rw [← ha.2.2]; field_simp [ne_of_gt hn]; nlinarith only [hr]
 
+/-! R68: denominator-free projective transport and primitive-frame rigidity. -/
+theorem weighted_bloch_transport {M : ℝ → ℝ} {T U : ℝ}
+    (I : RigidityBlochInvariant M T) (J : RigidityBlochInvariant M U)
+    (k b t a d : ℝ)
+    (hp : a*(I.P b).eval k=d*(J.P b).eval k)
+    (hq : a*(I.Q b).eval k=d*(J.Q b).eval k)
+    (hr : a*(I.R b).eval k=d*(J.R b).eval k) :
+    a*(I.P t).eval k=d*(J.P t).eval k ∧
+    a*(I.Q t).eval k=d*(J.Q t).eval k ∧
+    a*(I.R t).eval k=d*(J.R t).eval k := by
+  have hn : (a*(I.P t).eval k-d*(J.P t).eval k)^2+
+      (a*(I.Q t).eval k-d*(J.Q t).eval k)^2+
+      (a*(I.R t).eval k-d*(J.R t).eval k)^2=0 := by
+    calc
+      _ = a^2*(((I.P t).eval k)^2+((I.Q t).eval k)^2+((I.R t).eval k)^2)+
+        d^2*(((J.P t).eval k)^2+((J.Q t).eval k)^2+((J.R t).eval k)^2)-
+        2*a*d*((I.P t).eval k*(J.P t).eval k+(I.Q t).eval k*(J.Q t).eval k+(I.R t).eval k*(J.R t).eval k) := by ring
+      _ = _ := by
+        rw [bloch_norm_conserved I k t b,bloch_norm_conserved J k t b,bloch_joint_global I J k t b]
+        calc
+          _ = (a*(I.P b).eval k-d*(J.P b).eval k)^2+
+              (a*(I.Q b).eval k-d*(J.Q b).eval k)^2+
+              (a*(I.R b).eval k-d*(J.R b).eval k)^2 := by ring
+          _ = 0 := by rw [hp,hq,hr]; ring
+  exact ⟨by nlinarith [sq_nonneg (a*(I.Q t).eval k-d*(J.Q t).eval k),sq_nonneg (a*(I.R t).eval k-d*(J.R t).eval k)],
+    by nlinarith [sq_nonneg (a*(I.P t).eval k-d*(J.P t).eval k),sq_nonneg (a*(I.R t).eval k-d*(J.R t).eval k)],
+    by nlinarith [sq_nonneg (a*(I.P t).eval k-d*(J.P t).eval k),sq_nonneg (a*(I.Q t).eval k-d*(J.Q t).eval k)]⟩
+
+theorem polynomial_weighted_transport {M : ℝ → ℝ} {T U : ℝ}
+    (I : RigidityBlochInvariant M T) (J : RigidityBlochInvariant M U)
+    (A B : Polynomial ℝ) (b t : ℝ)
+    (hp : A*I.P b=B*J.P b) (hq : A*I.Q b=B*J.Q b) (hr : A*I.R b=B*J.R b) :
+    A*I.P t=B*J.P t ∧ A*I.Q t=B*J.Q t ∧ A*I.R t=B*J.R t := by
+  have h (k : ℝ) := weighted_bloch_transport I J k b t (A.eval k) (B.eval k)
+    (by simpa only [Polynomial.eval_mul] using congrArg (Polynomial.eval k) hp)
+    (by simpa only [Polynomial.eval_mul] using congrArg (Polynomial.eval k) hq)
+    (by simpa only [Polynomial.eval_mul] using congrArg (Polynomial.eval k) hr)
+  refine ⟨Polynomial.funext (fun k => ?_),Polynomial.funext (fun k => ?_),Polynomial.funext (fun k => ?_)⟩
+  · simpa only [Polynomial.eval_mul] using (h k).1
+  · simpa only [Polynomial.eval_mul] using (h k).2.1
+  · simpa only [Polynomial.eval_mul] using (h k).2.2
+
+-- Explicit Bezout certificates avoid any unproved gcd or minimality assumption.
+def PrimitiveBlochTriple (p q r : Polynomial ℝ) : Prop :=
+  ∃ x y z : Polynomial ℝ, x*p+y*q+z*r=1
+
+theorem primitive_common_factor_unit (p q r a x y z : Polynomial ℝ)
+    (h : PrimitiveBlochTriple p q r) (hp : p=a*x) (hq : q=a*y) (hr : r=a*z) :
+    ∃ b : Polynomial ℝ, a*b=1 := by
+  obtain ⟨u,v,w,hh⟩ := h
+  refine ⟨u*x+v*y+w*z,?_⟩
+  rw [hp,hq,hr] at hh
+  linear_combination hh
+
+theorem primitive_projective_factor (p q r x y z : Polynomial ℝ)
+    (h : PrimitiveBlochTriple p q r)
+    (h1 : p*y=q*x) (h2 : p*z=r*x) (h3 : q*z=r*y) :
+    ∃ a : Polynomial ℝ, x=a*p ∧ y=a*q ∧ z=a*r := by
+  obtain ⟨u,v,w,hh⟩ := h
+  refine ⟨u*x+v*y+w*z,?_,?_,?_⟩
+  · linear_combination -x*hh-v*h1-w*h2
+  · linear_combination -y*hh+u*h1-w*h3
+  · linear_combination -z*hh+u*h2+v*h3
+
+theorem primitive_factor_unique (p q r a b : Polynomial ℝ)
+    (h : PrimitiveBlochTriple p q r)
+    (hp : a*p=b*p) (hq : a*q=b*q) (hr : a*r=b*r) : a=b := by
+  obtain ⟨u,v,w,hh⟩ := h
+  linear_combination u*hp+v*hq+w*hr-(a-b)*hh
+
+theorem primitive_projective_exists_unique (p q r x y z : Polynomial ℝ)
+    (h : PrimitiveBlochTriple p q r)
+    (h1 : p*y=q*x) (h2 : p*z=r*x) (h3 : q*z=r*y) :
+    ∃! a : Polynomial ℝ, x=a*p ∧ y=a*q ∧ z=a*r := by
+  obtain ⟨a,ha⟩ := primitive_projective_factor p q r x y z h h1 h2 h3
+  refine ⟨a,ha,?_⟩
+  intro b hb
+  exact primitive_factor_unique p q r b a h (hb.1.symm.trans ha.1) (hb.2.1.symm.trans ha.2.1) (hb.2.2.symm.trans ha.2.2)
+
+theorem primitive_pair_unit (p q r x y z : Polynomial ℝ)
+    (h : PrimitiveBlochTriple p q r) (j : PrimitiveBlochTriple x y z)
+    (h1 : p*y=q*x) (h2 : p*z=r*x) (h3 : q*z=r*y) :
+    ∃ a b : Polynomial ℝ, a*b=1 ∧ x=a*p ∧ y=a*q ∧ z=a*r := by
+  obtain ⟨a,hp,hq,hr⟩ := primitive_projective_factor p q r x y z h h1 h2 h3
+  obtain ⟨b,hb⟩ := primitive_common_factor_unit x y z a p q r j hp hq hr
+  exact ⟨a,b,hb,hp,hq,hr⟩
+
+theorem primitive_global_gauge {M : ℝ → ℝ} {T U : ℝ}
+    (I : RigidityBlochInvariant M T) (J : RigidityBlochInvariant M U) (b : ℝ)
+    (h : PrimitiveBlochTriple (I.P b) (I.Q b) (I.R b))
+    (h1 : I.P b*J.Q b=I.Q b*J.P b)
+    (h2 : I.P b*J.R b=I.R b*J.P b)
+    (h3 : I.Q b*J.R b=I.R b*J.Q b) :
+    ∃ A : Polynomial ℝ, (∀ k : ℝ, A.eval k ≠ 0) ∧
+      J.P=(fun t => A*I.P t) ∧ J.Q=(fun t => A*I.Q t) ∧ J.R=(fun t => A*I.R t) := by
+  obtain ⟨A,hp,hq,hr⟩ := primitive_projective_factor _ _ _ _ _ _ h h1 h2 h3
+  have hA := gauge_factor_necessary I J A b hp hq hr
+  exact ⟨A,hA,gauge_polynomial_transport I J A hA b hp hq hr⟩
+
+theorem gauge_equal_spectrum_sign (A S : Polynomial ℝ) (hS : S ≠ 0)
+    (h : A^2*S=S) : A=1 ∨ A= -1 := by
+  have hh : (A-1)*(A+1)*S=0 := by linear_combination h
+  rcases mul_eq_zero.mp ((mul_eq_zero.mp hh).resolve_right hS) with h1 | h2
+  · exact Or.inl (sub_eq_zero.mp h1)
+  · exact Or.inr (by linear_combination h2)
+
+theorem bloch_spectrum_nonzero {M : ℝ → ℝ} {T : ℝ}
+    (I : RigidityBlochInvariant M T) (t : ℝ) : I.P t^2+I.Q t^2+I.R t^2 ≠ 0 := by
+  intro h
+  have he := congrArg (Polynomial.eval (0:ℝ)) h
+  simp only [Polynomial.eval_add,Polynomial.eval_pow,Polynomial.eval_zero] at he
+  exact (ne_of_gt (I.positive_norm t 0)) he
+
+theorem primitive_equal_spectrum_sign {M : ℝ → ℝ} {T U : ℝ}
+    (I : RigidityBlochInvariant M T) (J : RigidityBlochInvariant M U) (b : ℝ)
+    (h : PrimitiveBlochTriple (I.P b) (I.Q b) (I.R b))
+    (h1 : I.P b*J.Q b=I.Q b*J.P b)
+    (h2 : I.P b*J.R b=I.R b*J.P b)
+    (h3 : I.Q b*J.R b=I.R b*J.Q b)
+    (hs : J.P b^2+J.Q b^2+J.R b^2=I.P b^2+I.Q b^2+I.R b^2) :
+    ∃ A : Polynomial ℝ, (A=1 ∨ A= -1) ∧
+      J.P=(fun t => A*I.P t) ∧ J.Q=(fun t => A*I.Q t) ∧ J.R=(fun t => A*I.R t) := by
+  obtain ⟨A,hp,hq,hr⟩ := primitive_projective_factor _ _ _ _ _ _ h h1 h2 h3
+  have he := gauge_spectrum_factor_necessary I J A b b hp hq hr
+  have ha := gauge_equal_spectrum_sign A _ (bloch_spectrum_nonzero I b) (he.symm.trans hs)
+  exact ⟨A,ha,gauge_polynomial_transport I J A (gauge_factor_necessary I J A b hp hq hr) b hp hq hr⟩
+
 end GLTRigidity
 
 #print axioms GLTRigidity.kdv_energy_forward
@@ -3130,3 +3257,15 @@ end GLTRigidity
 #print axioms GLTRigidity.gauge_factor_necessary
 #print axioms GLTRigidity.gauge_spectrum_factor_necessary
 #print axioms GLTRigidity.projective_scalar_exists_unique
+
+#print axioms GLTRigidity.weighted_bloch_transport
+#print axioms GLTRigidity.polynomial_weighted_transport
+#print axioms GLTRigidity.primitive_common_factor_unit
+#print axioms GLTRigidity.primitive_projective_factor
+#print axioms GLTRigidity.primitive_factor_unique
+#print axioms GLTRigidity.primitive_projective_exists_unique
+#print axioms GLTRigidity.primitive_pair_unit
+#print axioms GLTRigidity.primitive_global_gauge
+#print axioms GLTRigidity.gauge_equal_spectrum_sign
+#print axioms GLTRigidity.bloch_spectrum_nonzero
+#print axioms GLTRigidity.primitive_equal_spectrum_sign
