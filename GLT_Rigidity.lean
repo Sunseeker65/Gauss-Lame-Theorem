@@ -2653,7 +2653,6 @@ theorem bloch_triple_derivative {M : ℝ → ℝ} {T U V : ℝ}
   obtain ⟨ha,hb,hc⟩ := K.exact_bloch k t
   unfold blochDet
   convert ((hp.mul ((hy.mul hc).sub (hz.mul hb))).sub (hq.mul ((hx.mul hc).sub (hz.mul ha)))).add (hr.mul ((hx.mul hb).sub (hy.mul ha))) using 1
-  all_goals first | (dsimp; ring) | (funext u; rfl)
 
 theorem bloch_triple_global {M : ℝ → ℝ} {T U V : ℝ}
     (I : RigidityBlochInvariant M T) (J : RigidityBlochInvariant M U) (K : RigidityBlochInvariant M V) (k b t : ℝ) :
@@ -2703,6 +2702,92 @@ theorem cross_double_left (p q r x y z : ℝ) : q*(p*y-q*x)-r*(r*x-p*z)=p*(p*x+q
 theorem cross_double_middle (p q r x y z : ℝ) : r*(q*z-r*y)-p*(p*y-q*x)=q*(p*x+q*y+r*z)-y*(p^2+q^2+r^2) := by ring
 
 theorem cross_double_right (p q r x y z : ℝ) : p*(r*x-p*z)-q*(q*z-r*y)=r*(p*x+q*y+r*z)-z*(p^2+q^2+r^2) := by ring
+
+
+-- R66: global projective transport and polynomial gauge identifiability.
+theorem projective_transport {M : ℝ → ℝ} {T U : ℝ}
+    (I : RigidityBlochInvariant M T) (J : RigidityBlochInvariant M U) (k b t a : ℝ)
+    (hp : (J.P b).eval k = a*(I.P b).eval k)
+    (hq : (J.Q b).eval k = a*(I.Q b).eval k)
+    (hr : (J.R b).eval k = a*(I.R b).eval k) :
+    (J.P t).eval k = a*(I.P t).eval k ∧
+    (J.Q t).eval k = a*(I.Q t).eval k ∧
+    (J.R t).eval k = a*(I.R t).eval k := by
+  let G := blochGauge I (Polynomial.C (if a = 0 then 1 else a)) (by
+    intro x
+    simp only [Polynomial.eval_C]
+    split_ifs with h
+    · norm_num
+    · exact h)
+  have ha : a ≠ 0 := by
+    intro h
+    have hn := J.positive_norm b k
+    rw [hp,hq,hr,h] at hn
+    norm_num at hn
+  have ep (u : ℝ) : (G.P u).eval k = a*(I.P u).eval k := by
+    simp [G,blochGauge,ha]
+  have eq (u : ℝ) : (G.Q u).eval k = a*(I.Q u).eval k := by
+    simp [G,blochGauge,ha]
+  have er (u : ℝ) : (G.R u).eval k = a*(I.R u).eval k := by
+    simp [G,blochGauge,ha]
+  obtain ⟨h1,h2,h3⟩ := bloch_initial_value_unique J G k b t
+    (hp.trans (ep b).symm) (hq.trans (eq b).symm) (hr.trans (er b).symm)
+  exact ⟨h1.trans (ep t),h2.trans (eq t),h3.trans (er t)⟩
+
+theorem gauge_polynomial_transport {M : ℝ → ℝ} {T U : ℝ}
+    (I : RigidityBlochInvariant M T) (J : RigidityBlochInvariant M U)
+    (A : Polynomial ℝ) (hA : ∀ k : ℝ, A.eval k ≠ 0) (b : ℝ)
+    (hp : J.P b = A*I.P b) (hq : J.Q b = A*I.Q b) (hr : J.R b = A*I.R b) :
+    J.P = (fun t => A*I.P t) ∧ J.Q = (fun t => A*I.Q t) ∧ J.R = (fun t => A*I.R t) := by
+  exact bloch_polynomial_initial_unique J (blochGauge I A hA) b hp hq hr
+
+theorem gauge_factor_unique {M : ℝ → ℝ} {T : ℝ}
+    (I : RigidityBlochInvariant M T) (A B : Polynomial ℝ) (t : ℝ)
+    (hp : A*I.P t=B*I.P t) (hq : A*I.Q t=B*I.Q t) (hr : A*I.R t=B*I.R t) : A=B := by
+  apply Polynomial.funext
+  intro k
+  apply projective_ratio_unique ((I.P t).eval k) ((I.Q t).eval k) ((I.R t).eval k)
+  · exact I.positive_norm t k
+  · simpa only [Polynomial.eval_mul] using congrArg (Polynomial.eval k) hp
+  · simpa only [Polynomial.eval_mul] using congrArg (Polynomial.eval k) hq
+  · simpa only [Polynomial.eval_mul] using congrArg (Polynomial.eval k) hr
+
+theorem gauge_factor_necessary {M : ℝ → ℝ} {T U : ℝ}
+    (I : RigidityBlochInvariant M T) (J : RigidityBlochInvariant M U)
+    (A : Polynomial ℝ) (b : ℝ)
+    (hp : J.P b=A*I.P b) (hq : J.Q b=A*I.Q b) (hr : J.R b=A*I.R b) :
+    ∀ k : ℝ, A.eval k ≠ 0 := by
+  intro k hk
+  have hn := J.positive_norm b k
+  rw [hp,hq,hr] at hn
+  simp [Polynomial.eval_mul,hk] at hn
+
+theorem gauge_spectrum_factor_necessary {M : ℝ → ℝ} {T U : ℝ}
+    (I : RigidityBlochInvariant M T) (J : RigidityBlochInvariant M U)
+    (A : Polynomial ℝ) (b t : ℝ)
+    (hp : J.P b=A*I.P b) (hq : J.Q b=A*I.Q b) (hr : J.R b=A*I.R b) :
+    J.P t^2+J.Q t^2+J.R t^2=A^2*(I.P t^2+I.Q t^2+I.R t^2) := by
+  obtain ⟨h1,h2,h3⟩ := gauge_polynomial_transport I J A (gauge_factor_necessary I J A b hp hq hr) b hp hq hr
+  rw [h1,h2,h3]
+  dsimp
+  ring
+
+theorem projective_scalar_exists_unique (p q r x y z : ℝ)
+    (hn : 0<blochLength p q r)
+    (h : blochLength p q r*blochLength x y z=(blochDot p q r x y z)^2) :
+    ∃! a : ℝ, x=a*p ∧ y=a*q ∧ z=a*r := by
+  obtain ⟨hp,hq,hr⟩ := projective_gram_proportional p q r x y z h
+  refine ⟨blochDot p q r x y z / blochLength p q r, ?_, ?_⟩
+  · constructor
+    · field_simp [ne_of_gt hn]; nlinarith only [hp]
+    constructor
+    · field_simp [ne_of_gt hn]; nlinarith only [hq]
+    · field_simp [ne_of_gt hn]; nlinarith only [hr]
+  · intro a ha
+    apply projective_ratio_unique p q r a _ hn
+    · rw [← ha.1]; field_simp [ne_of_gt hn]; nlinarith only [hp]
+    · rw [← ha.2.1]; field_simp [ne_of_gt hn]; nlinarith only [hq]
+    · rw [← ha.2.2]; field_simp [ne_of_gt hn]; nlinarith only [hr]
 
 end GLTRigidity
 
@@ -3036,3 +3121,10 @@ end GLTRigidity
 #print axioms GLTRigidity.cross_double_left
 #print axioms GLTRigidity.cross_double_middle
 #print axioms GLTRigidity.cross_double_right
+
+#print axioms GLTRigidity.projective_transport
+#print axioms GLTRigidity.gauge_polynomial_transport
+#print axioms GLTRigidity.gauge_factor_unique
+#print axioms GLTRigidity.gauge_factor_necessary
+#print axioms GLTRigidity.gauge_spectrum_factor_necessary
+#print axioms GLTRigidity.projective_scalar_exists_unique
