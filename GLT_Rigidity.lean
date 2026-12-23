@@ -2608,9 +2608,15 @@ noncomputable def blochGauge {M : ℝ → ℝ} {T : ℝ} (I : RigidityBlochInvar
   positive_norm t k := by
     simp only [Polynomial.eval_mul]
     exact bloch_scale_norm_positive _ _ _ _ (hA k) (I.positive_norm t k)
-  periodic_P t := by rw [I.periodic_P t]
-  periodic_Q t := by rw [I.periodic_Q t]
-  periodic_R t := by rw [I.periodic_R t]
+  periodic_P t := by
+    change A * I.P (t + T) = A * I.P t
+    rw [I.periodic_P t]
+  periodic_Q t := by
+    change A * I.Q (t + T) = A * I.Q t
+    rw [I.periodic_Q t]
+  periodic_R t := by
+    change A * I.R (t + T) = A * I.R t
+    rw [I.periodic_R t]
   exact_bloch k t := by
     obtain ⟨hp,hq,hr⟩ := I.exact_bloch k t
     simp only [Polynomial.eval_mul]
@@ -2646,8 +2652,7 @@ theorem bloch_triple_derivative {M : ℝ → ℝ} {T U V : ℝ}
   obtain ⟨hx,hy,hz⟩ := J.exact_bloch k t
   obtain ⟨ha,hb,hc⟩ := K.exact_bloch k t
   unfold blochDet
-  convert ((hp.mul ((hy.mul hc).sub (hz.mul hb))).sub (hq.mul ((hx.mul hc).sub (hz.mul ha)))).add (hr.mul ((hx.mul hb).sub (hy.mul ha))) using 1
-  ring
+  convert ((hp.mul ((hy.mul hc).sub (hz.mul hb))).sub (hq.mul ((hx.mul hc).sub (hz.mul ha)))).add (hr.mul ((hx.mul hb).sub (hy.mul ha))) using 1 <;> (try funext u) <;> ring
 
 theorem bloch_triple_global {M : ℝ → ℝ} {T U V : ℝ}
     (I : RigidityBlochInvariant M T) (J : RigidityBlochInvariant M U) (K : RigidityBlochInvariant M V) (k b t : ℝ) :
