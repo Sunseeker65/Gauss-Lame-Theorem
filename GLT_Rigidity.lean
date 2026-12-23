@@ -4026,11 +4026,11 @@ theorem bloch_square_top_coeff (p : Polynomial ℝ) (N : ℕ) (h : p.natDegree �
   by_cases hz : p = 0
   · subst p; simp
   by_cases he : p.natDegree = N
-  · rw [if_pos he]
+  · simp only [he, if_true]
     have hd : (p^2).natDegree = 2*N := by
-      rw [Polynomial.natDegree_pow, he]; omega
+      rw [Polynomial.natDegree_pow, he]
     rw [← hd, Polynomial.coeff_natDegree, Polynomial.leadingCoeff_pow]
-  · rw [if_neg he]
+  · simp only [he, if_false]
     apply Polynomial.coeff_eq_zero_of_natDegree_lt
     rw [Polynomial.natDegree_pow]; omega
 
@@ -4060,15 +4060,15 @@ theorem bloch_sum_square_degree_bound (p q r : Polynomial ℝ) :
   rcases hm with he | he | he
   · have hz : p ≠ 0 := by intro e; simp [e] at he; omega
     have hl : p.leadingCoeff ≠ 0 := by simpa using hz
-    rw [if_pos he] at hc
+    simp only [he, if_true] at hc
     nlinarith [nonneg q, nonneg r, sq_pos_of_ne_zero hl]
   · have hz : q ≠ 0 := by intro e; simp [e] at he; omega
     have hl : q.leadingCoeff ≠ 0 := by simpa using hz
-    rw [if_pos he] at hc
+    simp only [he, if_true] at hc
     nlinarith [nonneg p, nonneg r, sq_pos_of_ne_zero hl]
   · have hz : r ≠ 0 := by intro e; simp [e] at he; omega
     have hl : r.leadingCoeff ≠ 0 := by simpa using hz
-    rw [if_pos he] at hc
+    simp only [he, if_true] at hc
     nlinarith [nonneg p, nonneg q, sq_pos_of_ne_zero hl]
 
 theorem bloch_uniform_degree_bound {M : ℝ → ℝ} {T : ℝ} (I : RigidityBlochInvariant M T)
