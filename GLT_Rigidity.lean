@@ -2036,8 +2036,8 @@ theorem fourth_q_deriv (m v w j : ℝ → ℝ) (c d t : ℝ)
   unfold fourthQ fourthR fourthFlow at *
   convert (((hv.const_mul (-c)).div_const 2).add ((((hm.pow 2).mul hv).const_mul 3).div_const 4)).add (hj.div_const 8) using 1
   · funext u
-    first | rfl | (dsimp; ring) | (simp; ring)
-  · first | (norm_num; ring) | (simp; ring)
+    dsimp; ring
+  · norm_num; ring
 
 theorem fourth_r_deriv (m v w j : ℝ → ℝ) (c d t : ℝ)
     (hm : HasDerivAt m (v t) t) (hv : HasDerivAt v (w t) t)
@@ -2124,6 +2124,264 @@ theorem fourth_parameter_identifiability (c d e f : ℝ)
     (h : c=e) (h' : c^2+2*d=e^2+2*f) : d=f := by
   subst e
   linarith
+
+
+-- R52: spectral square-factor obstruction and crossing rigidity.
+theorem fourth_square_factor_coefficients (c d A B e f : ℝ)
+    (h6 : 2*c = 2*(e+f)) (h4 : c^2+2*d = e^2+4*e*f+f^2+A)
+    (h2 : B = 2*e*A+2*e*f^2+2*e^2*f) :
+    c=e+f ∧ 2*d=2*e*f+A ∧ B=2*e*(A+f^2+e*f) := by
+  constructor
+  · linarith
+  have hc : c=e+f := by linarith
+  rw [hc] at h4
+  constructor
+  · linarith
+  · linarith
+
+theorem fourth_reduction_crossing_necessary (v w j c e : ℝ)
+    (hp : fourthP 0 w (c+e)=0)
+    (hq : fourthQ 0 v j (c+e) = -e*v/2) :
+    w=0 ∧ j=4*c*v := by
+  unfold fourthP at hp
+  unfold fourthQ at hq
+  constructor
+  · linarith
+  · linarith
+
+theorem fourth_crossing_obstructs_reduction (w c e : ℝ) (hw : w ≠ 0) :
+    fourthP 0 w (c+e) ≠ 0 := by
+  intro h
+  unfold fourthP at h
+  apply hw
+  linarith
+
+theorem fourth_reduction_factor_nonzero (e k : ℝ) (he : 0 < e) :
+    0 < k^2+e := by nlinarith [sq_nonneg k]
+
+theorem fourth_reduction_norm_positive_iff (e k n : ℝ) (he : 0 < e) :
+    0 < (k^2+e)^2*n ↔ 0 < n := by
+  have h : 0 < (k^2+e)^2 := sq_pos_of_ne_zero (ne_of_gt (fourth_reduction_factor_nonzero e k he))
+  constructor
+  · intro hn
+    by_contra! hneg
+    exact (not_lt_of_ge (mul_nonpos_of_nonneg_of_nonpos h.le hneg)) hn
+  · exact mul_pos h
+
+theorem fourth_crossing_parameters (v j c d : ℝ)
+    (hq : fourthQ 0 v j c=0) (hr : fourthR 0 v 0 c d=0) :
+    j=4*c*v ∧ d=v^2/8 := by
+  unfold fourthQ at hq
+  unfold fourthR at hr
+  constructor
+  · linarith
+  · linarith
+
+
+
+-- R53: global fourth-order invariants and arbitrary-order coefficient system.
+noncomputable def fourthA (m v w j c d : ℝ) : ℝ :=
+  (fourthP m w c)^2-v*fourthQ m v j c+2*(c-m^2/2)*fourthR m v w c d
+noncomputable def fourthB (m v w j c d : ℝ) : ℝ :=
+  (fourthQ m v j c)^2+(fourthR m v w c d)^2
+
+theorem fourth_B_nonnegative (m v w j c d : ℝ) : 0 ≤ fourthB m v w j c d := by
+  unfold fourthB
+  positivity
+
+theorem fourth_B_zero_iff (m v w j c d : ℝ) : fourthB m v w j c d=0 ↔
+    fourthQ m v j c=0 ∧ fourthR m v w c d=0 := by
+  unfold fourthB
+  constructor
+  · intro h
+    constructor <;> nlinarith [sq_nonneg (fourthQ m v j c), sq_nonneg (fourthR m v w c d)]
+  · rintro ⟨h,h'⟩
+    rw [h,h']
+    norm_num
+
+theorem fourth_B_deriv (m v w j : ℝ → ℝ) (c d t : ℝ)
+    (hm : HasDerivAt m (v t) t) (hv : HasDerivAt v (w t) t)
+    (hw : HasDerivAt w (j t) t)
+    (hj : HasDerivAt j (fourthFlow (m t) (v t) (w t) c d) t) :
+    HasDerivAt (fun u => fourthB (m u) (v u) (w u) (j u) c d) 0 t := by
+  unfold fourthB
+  convert ((fourth_q_deriv m v w j c d t hm hv hj).pow 2).add
+    ((fourth_r_deriv m v w j c d t hm hv hw).pow 2) using 1
+  ring
+
+theorem fourth_A_deriv (m v w j : ℝ → ℝ) (c d t : ℝ)
+    (hm : HasDerivAt m (v t) t) (hv : HasDerivAt v (w t) t)
+    (hw : HasDerivAt w (j t) t)
+    (hj : HasDerivAt j (fourthFlow (m t) (v t) (w t) c d) t) :
+    HasDerivAt (fun u => fourthA (m u) (v u) (w u) (j u) c d) 0 t := by
+  unfold fourthA
+  have hp := fourth_p_deriv m v w j c t hm hw
+  have hq := fourth_q_deriv m v w j c d t hm hv hj
+  have hr := fourth_r_deriv m v w j c d t hm hv hw
+  have hc := (hasDerivAt_const t c).sub ((hm.pow 2).div_const 2)
+  convert ((hp.pow 2).sub (hv.mul hq)).add ((hc.mul hr).const_mul 2) using 1
+  unfold fourthP
+  ring
+
+theorem fourth_A_global (m v w j : ℝ → ℝ) (c d x y : ℝ)
+    (hm : ∀ t, HasDerivAt m (v t) t) (hv : ∀ t, HasDerivAt v (w t) t)
+    (hw : ∀ t, HasDerivAt w (j t) t)
+    (hj : ∀ t, HasDerivAt j (fourthFlow (m t) (v t) (w t) c d) t) :
+    fourthA (m x) (v x) (w x) (j x) c d = fourthA (m y) (v y) (w y) (j y) c d := by
+  exact rigidity_global_const _ (fun t => fourth_A_deriv m v w j c d t (hm t) (hv t) (hw t) (hj t)) x y
+
+theorem fourth_B_global (m v w j : ℝ → ℝ) (c d x y : ℝ)
+    (hm : ∀ t, HasDerivAt m (v t) t) (hv : ∀ t, HasDerivAt v (w t) t)
+    (hw : ∀ t, HasDerivAt w (j t) t)
+    (hj : ∀ t, HasDerivAt j (fourthFlow (m t) (v t) (w t) c d) t) :
+    fourthB (m x) (v x) (w x) (j x) c d = fourthB (m y) (v y) (w y) (j y) c d := by
+  exact rigidity_global_const _ (fun t => fourth_B_deriv m v w j c d t (hm t) (hv t) (hw t) (hj t)) x y
+
+theorem fourth_spectrum_global (m v w j : ℝ → ℝ) (c d x y k : ℝ)
+    (hm : ∀ t, HasDerivAt m (v t) t) (hv : ∀ t, HasDerivAt v (w t) t)
+    (hw : ∀ t, HasDerivAt w (j t) t)
+    (hj : ∀ t, HasDerivAt j (fourthFlow (m t) (v t) (w t) c d) t) :
+    k^8+2*c*k^6+(c^2+2*d)*k^4+fourthA (m x) (v x) (w x) (j x) c d*k^2+fourthB (m x) (v x) (w x) (j x) c d =
+    k^8+2*c*k^6+(c^2+2*d)*k^4+fourthA (m y) (v y) (w y) (j y) c d*k^2+fourthB (m y) (v y) (w y) (j y) c d := by
+  rw [fourth_A_global m v w j c d x y hm hv hw hj, fourth_B_global m v w j c d x y hm hv hw hj]
+
+theorem fourth_crossing_A (v w j c d : ℝ) :
+    fourthA 0 v w j c d=w^2/16+ c*v^2/4-v*j/8+2*c*d := by
+  unfold fourthA fourthP fourthQ fourthR
+  ring
+
+theorem fourth_crossing_B (v w j c d : ℝ) :
+    fourthB 0 v w j c d=(-c*v/2+j/8)^2+(d-v^2/8)^2 := by
+  unfold fourthB fourthQ fourthR
+  ring
+
+theorem fourth_reduction_defect (m w c e : ℝ) :
+    fourthP m w (c+e)-e*m=-(w-4*c*m+2*m^3)/4 := by
+  unfold fourthP
+  ring
+
+theorem fourth_reduction_iff (m w c e : ℝ) :
+    fourthP m w (c+e)=e*m ↔ w=4*c*m-2*m^3 := by
+  unfold fourthP
+  constructor
+  · intro h
+    linarith
+  · intro h
+    linarith
+
+theorem fourth_defect_deriv (m v w j : ℝ → ℝ) (c t : ℝ)
+    (hm : HasDerivAt m (v t) t) (hw : HasDerivAt w (j t) t) :
+    HasDerivAt (fun u => w u-4*c*m u+2*m u^3) (j t-4*c*v t+6*m t^2*v t) t := by
+  convert (hw.sub (hm.const_mul (4*c))).add ((hm.pow 3).const_mul 2) using 1
+  ring
+
+theorem fourth_defect_second (m v w c e D : ℝ) :
+    fourthFlow m v w (c+e) (c*e+D/8)-4*c*w+12*m*v^2+6*m^2*w =
+    (4*e-4*m^2)*(w-4*c*m+2*m^3)+2*m*(v^2-D-4*c*m^2+m^4) := by
+  unfold fourthFlow
+  ring
+
+theorem fourth_energy_defect_deriv (m v w : ℝ → ℝ) (c D t : ℝ)
+    (hm : HasDerivAt m (v t) t) (hv : HasDerivAt v (w t) t) :
+    HasDerivAt (fun u => v u^2-D-4*c*m u^2+m u^4)
+      (2*v t*(w t-4*c*m t+2*m t^3)) t := by
+  convert (((hv.pow 2).sub (hasDerivAt_const t D)).sub ((hm.pow 2).const_mul (4*c))).add (hm.pow 4) using 1
+  ring
+
+structure BlochCoefficientSystem (M : ℝ → ℝ) where
+  p : ℕ → ℝ → ℝ
+  q : ℕ → ℝ → ℝ
+  r : ℕ → ℝ → ℝ
+  pstep : ∀ n t, HasDerivAt (p (n+1)) (-2*q n t) t
+  qstep : ∀ n t, HasDerivAt (q (n+1)) (2*p n t-2*M t*r (n+1) t) t
+  rstep : ∀ n t, HasDerivAt (r n) (2*M t*q n t) t
+  pzero : ∀ t, HasDerivAt (p 0) 0 t
+  qzero : ∀ t, HasDerivAt (q 0) (-2*M t*r 0 t) t
+
+theorem hierarchy_p_constant {M : ℝ → ℝ} (S : BlochCoefficientSystem M) (x y : ℝ) :
+    S.p 0 x=S.p 0 y := by
+  exact rigidity_global_const _ S.pzero x y
+
+theorem hierarchy_q_from_p {M : ℝ → ℝ} (S : BlochCoefficientSystem M) (n : ℕ) (t : ℝ) :
+    S.q n t= -deriv (S.p (n+1)) t/2 := by
+  rw [(S.pstep n t).deriv]
+  ring
+
+theorem hierarchy_p_from_q {M : ℝ → ℝ} (S : BlochCoefficientSystem M) (n : ℕ) (t : ℝ) :
+    S.p n t=deriv (S.q (n+1)) t/2+M t*S.r (n+1) t := by
+  rw [(S.qstep n t).deriv]
+  ring
+
+theorem hierarchy_mass_from_r {M : ℝ → ℝ} (S : BlochCoefficientSystem M) (n : ℕ) (t : ℝ)
+    (h : S.q n t ≠ 0) : M t=deriv (S.r n) t/(2*S.q n t) := by
+  rw [(S.rstep n t).deriv]
+  field_simp [h]
+
+theorem hierarchy_mass_from_qzero {M : ℝ → ℝ} (S : BlochCoefficientSystem M) (t : ℝ)
+    (h : S.r 0 t ≠ 0) : M t= -deriv (S.q 0) t/(2*S.r 0 t) := by
+  rw [(S.qzero t).deriv]
+  field_simp [h]
+
+theorem hierarchy_bottom_norm {M : ℝ → ℝ} (S : BlochCoefficientSystem M) (t : ℝ) :
+    HasDerivAt (fun u => S.q 0 u^2+S.r 0 u^2) 0 t := by
+  convert ((S.qzero t).pow 2).add ((S.rstep 0 t).pow 2) using 1
+  ring
+
+theorem hierarchy_bottom_global {M : ℝ → ℝ} (S : BlochCoefficientSystem M) (x y : ℝ) :
+    S.q 0 x^2+S.r 0 x^2=S.q 0 y^2+S.r 0 y^2 := by
+  exact rigidity_global_const _ (hierarchy_bottom_norm S) x y
+
+theorem hierarchy_top_mass {M : ℝ → ℝ} (S : BlochCoefficientSystem M) (n : ℕ) (t : ℝ)
+    (h : HasDerivAt (S.q (n+1)) 0 t) (hr : S.r (n+1) t=1) : S.p n t=M t := by
+  have hh := (S.qstep n t).unique h
+  rw [hr] at hh
+  linarith
+
+theorem hierarchy_top_q_zero {M : ℝ → ℝ} (S : BlochCoefficientSystem M) (n : ℕ) (t : ℝ)
+    (h : HasDerivAt (S.p (n+1)) 0 t) : S.q n t=0 := by
+  have hh := (S.pstep n t).unique h
+  linarith
+
+theorem hierarchy_r_constant {M : ℝ → ℝ} (S : BlochCoefficientSystem M) (n : ℕ)
+    (h : ∀ t, S.q n t=0) (x y : ℝ) : S.r n x=S.r n y := by
+  refine rigidity_global_const (S.r n) ?_ x y
+  intro t
+  simpa [h t] using S.rstep n t
+
+theorem fourth_square_factor_full (e f A k : ℝ) :
+    (k^2+e)^2*(k^4+2*f*k^2+A)=k^8+2*(e+f)*k^6+(e^2+4*e*f+A)*k^4+(2*e*A+2*e^2*f)*k^2+e^2*A := by ring
+
+theorem fourth_square_factor_root (e f A k : ℝ) (h : k^2+e=0) :
+    (k^2+e)^2*(k^4+2*f*k^2+A)=0 := by rw [h]; ring
+
+theorem fourth_square_factor_derivative (e f A k : ℝ) (h : k^2+e=0) :
+    HasDerivAt (fun u => (u^2+e)^2*(u^4+2*f*u^2+A)) 0 k := by
+  have h1 := (((hasDerivAt_id k).pow 2).add_const e).pow 2
+  have h2 := (((hasDerivAt_id k).pow 4).add (((hasDerivAt_id k).pow 2).const_mul (2*f))).add_const A
+  convert h1.mul h2 using 1
+  rw [h]
+  ring
+
+theorem fourth_positive_excludes_real_factor (e f A : ℝ)
+    (h : ∀ k : ℝ, 0 < (k^2+e)^2*(k^4+2*f*k^2+A)) : 0 < e := by
+  by_contra! he
+  have hs := Real.sq_sqrt (show 0 ≤ -e by linarith)
+  have hz : (Real.sqrt (-e))^2+e=0 := by linarith
+  have hp := h (Real.sqrt (-e))
+  rw [hz] at hp
+  norm_num at hp
+
+theorem fourth_crossing_sign_symmetry (v w j c d : ℝ) :
+    fourthA 0 v (-w) j c d=fourthA 0 v w j c d ∧
+    fourthB 0 v (-w) j c d=fourthB 0 v w j c d := by
+  unfold fourthA fourthB fourthP fourthQ fourthR
+  constructor <;> ring
+
+theorem fourth_crossing_curvature_ambiguity : ∃ v w j c d : ℝ,
+    w ≠ -w ∧ fourthA 0 v w j c d=fourthA 0 v (-w) j c d ∧
+    fourthB 0 v w j c d=fourthB 0 v (-w) j c d := by
+  refine ⟨1,1,0,0,1,by norm_num,?_⟩
+  exact ⟨(fourth_crossing_sign_symmetry 1 1 0 0 1).1.symm,(fourth_crossing_sign_symmetry 1 1 0 0 1).2.symm⟩
 
 end GLTRigidity
 
@@ -2382,3 +2640,41 @@ end GLTRigidity
 #print axioms GLTRigidity.fourth_reducible_norm
 #print axioms GLTRigidity.fourth_not_second_order_jet
 #print axioms GLTRigidity.fourth_parameter_identifiability
+
+#print axioms GLTRigidity.fourth_square_factor_coefficients
+#print axioms GLTRigidity.fourth_reduction_crossing_necessary
+#print axioms GLTRigidity.fourth_crossing_obstructs_reduction
+#print axioms GLTRigidity.fourth_reduction_factor_nonzero
+#print axioms GLTRigidity.fourth_reduction_norm_positive_iff
+#print axioms GLTRigidity.fourth_crossing_parameters
+
+#print axioms GLTRigidity.fourth_B_nonnegative
+#print axioms GLTRigidity.fourth_B_zero_iff
+#print axioms GLTRigidity.fourth_B_deriv
+#print axioms GLTRigidity.fourth_A_deriv
+#print axioms GLTRigidity.fourth_A_global
+#print axioms GLTRigidity.fourth_B_global
+#print axioms GLTRigidity.fourth_spectrum_global
+#print axioms GLTRigidity.fourth_crossing_A
+#print axioms GLTRigidity.fourth_crossing_B
+#print axioms GLTRigidity.fourth_reduction_defect
+#print axioms GLTRigidity.fourth_reduction_iff
+#print axioms GLTRigidity.fourth_defect_deriv
+#print axioms GLTRigidity.fourth_defect_second
+#print axioms GLTRigidity.fourth_energy_defect_deriv
+#print axioms GLTRigidity.hierarchy_p_constant
+#print axioms GLTRigidity.hierarchy_q_from_p
+#print axioms GLTRigidity.hierarchy_p_from_q
+#print axioms GLTRigidity.hierarchy_mass_from_r
+#print axioms GLTRigidity.hierarchy_mass_from_qzero
+#print axioms GLTRigidity.hierarchy_bottom_norm
+#print axioms GLTRigidity.hierarchy_bottom_global
+#print axioms GLTRigidity.hierarchy_top_mass
+#print axioms GLTRigidity.hierarchy_top_q_zero
+#print axioms GLTRigidity.hierarchy_r_constant
+#print axioms GLTRigidity.fourth_square_factor_full
+#print axioms GLTRigidity.fourth_square_factor_root
+#print axioms GLTRigidity.fourth_square_factor_derivative
+#print axioms GLTRigidity.fourth_positive_excludes_real_factor
+#print axioms GLTRigidity.fourth_crossing_sign_symmetry
+#print axioms GLTRigidity.fourth_crossing_curvature_ambiguity
