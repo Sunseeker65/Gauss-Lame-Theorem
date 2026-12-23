@@ -4430,11 +4430,12 @@ theorem bloch_complex_shift_linear_dvd (c : ℂ) (p : Polynomial ℂ)
   rw [bloch_complex_shift_coeff_zero] at hz
   exact Polynomial.dvd_iff_isRoot.mpr hz
 
+set_option maxHeartbeats 4000000 in
 theorem bloch_complex_shift_separation (g p : Polynomial ℂ) (hg : g ≠ 0)
     (h : ∀ (c : ℂ) (N : ℕ), Polynomial.X^N ∣ blochComplexShift c g →
       Polynomial.X^N ∣ blochComplexShift c p) : g ∣ p := by
   induction hn : g.natDegree using Nat.strong_induction_on generalizing g p with
-  | h n ih =>
+  | ind n ih =>
     by_cases hz : g.natDegree = 0
     · have he : g = Polynomial.C (g.coeff 0) := by exact?
       have hc : g.coeff 0 ≠ 0 := by
@@ -4489,6 +4490,7 @@ theorem bloch_complex_shift_separation (g p : Polynomial ℂ) (hg : g ≠ 0)
       refine ⟨v,?_⟩
       rw [hq,hr,hv]; ring
 
+set_option maxHeartbeats 8000000 in
 theorem bloch_shift_divisor_separation : BlochShiftDivisorSeparation := by
   intro g p hg h
   have hg' : g.map Complex.ofRealHom ≠ 0 := by
