@@ -3256,6 +3256,111 @@ theorem bloch_square_exclusion_no_common_degree {M : ℝ → ℝ} {T : ℝ}
   exact primitive_slice_no_nonconstant_common_factor _ _ _ _ _ _ _
     (bloch_square_exclusion_global_primitive I b h t) hp hq hr
 
+/-! R72: inverse rigidity from the full frame, and translation ambiguity. -/
+
+theorem bloch_frame_mass_products {M N : ℝ → ℝ} {T U : ℝ}
+    (I : RigidityBlochInvariant M T) (J : RigidityBlochInvariant N U)
+    (hp : I.P=J.P) (hq : I.Q=J.Q) (hr : I.R=J.R) (t k : ℝ) :
+    (M t-N t)*(I.Q t).eval k=0 ∧ (M t-N t)*(I.R t).eval k=0 := by
+  obtain ⟨_,a,b⟩ := I.exact_bloch k t
+  obtain ⟨_,c,d⟩ := J.exact_bloch k t
+  rw [← hp,← hq,← hr] at c
+  rw [← hq,← hr] at d
+  have e := a.unique c
+  have f := b.unique d
+  constructor <;> nlinarith
+
+theorem bloch_frame_mass_unique_at {M N : ℝ → ℝ} {T U : ℝ}
+    (I : RigidityBlochInvariant M T) (J : RigidityBlochInvariant N U)
+    (hp : I.P=J.P) (hq : I.Q=J.Q) (hr : I.R=J.R) (t k : ℝ)
+    (hn : (I.Q t).eval k ≠ 0 ∨ (I.R t).eval k ≠ 0) : M t=N t := by
+  obtain ⟨a,b⟩ := bloch_frame_mass_products I J hp hq hr t k
+  apply sub_eq_zero.mp
+  rcases hn with h|h
+  · exact (mul_eq_zero.mp a).resolve_right h
+  · exact (mul_eq_zero.mp b).resolve_right h
+
+theorem bloch_nonzero_frequency_not_axis_interval {M : ℝ → ℝ} {T : ℝ}
+    (I : RigidityBlochInvariant M T) (k t : ℝ) (hk : k ≠ 0)
+    (hq : ∀ᶠ u in nhds t, (I.Q u).eval k=0)
+    (hr : (I.R t).eval k=0) : False := by
+  obtain ⟨_,d,_⟩ := I.exact_bloch k t
+  have dz : HasDerivAt (fun u => (I.Q u).eval k) 0 t :=
+    (hasDerivAt_const t (0 : ℝ)).congr_of_eventuallyEq hq
+  have e := d.unique dz
+  rw [hr, mul_zero, sub_zero] at e
+  have ep : (I.P t).eval k=0 := by
+    rcases mul_eq_zero.mp e with h|h
+    · exact False.elim ((mul_ne_zero (by norm_num : (2:ℝ) ≠ 0) hk) h)
+    · exact h
+  have eq := hq.self_of_nhds
+  have pos := I.positive_norm t k
+  rw [ep,eq,hr] at pos
+  norm_num at pos
+
+theorem bloch_full_frame_continuous_mass_unique {M N : ℝ → ℝ} {T U : ℝ}
+    (I : RigidityBlochInvariant M T) (J : RigidityBlochInvariant N U)
+    (hp : I.P=J.P) (hq : I.Q=J.Q) (hr : I.R=J.R)
+    (hm : Continuous M) (hn : Continuous N) : M=N := by
+  funext t
+  by_contra h
+  have hd : M t-N t ≠ 0 := sub_ne_zero.mpr h
+  have he : ∀ᶠ u in nhds t, M u-N u ≠ 0 :=
+    (hm.sub hn).continuousAt.eventually_ne hd
+  have eq : ∀ᶠ u in nhds t, (I.Q u).eval 1=0 := by
+    filter_upwards [he] with u hu
+    exact (mul_eq_zero.mp (bloch_frame_mass_products I J hp hq hr u 1).1).resolve_left hu
+  have er := (mul_eq_zero.mp (bloch_frame_mass_products I J hp hq hr t 1).2).resolve_left hd
+  exact bloch_nonzero_frequency_not_axis_interval I 1 t (by norm_num) eq er
+
+noncomputable def blochTranslate {M : ℝ → ℝ} {T : ℝ}
+    (I : RigidityBlochInvariant M T) (s : ℝ) : RigidityBlochInvariant (fun t => M (t+s)) T where
+  P t := I.P (t+s)
+  Q t := I.Q (t+s)
+  R t := I.R (t+s)
+  positive_norm t k := I.positive_norm (t+s) k
+  periodic_P t := by
+    change I.P (t+T+s)=I.P (t+s)
+    rw [show t+T+s=t+s+T by ring, I.periodic_P]
+  periodic_Q t := by
+    change I.Q (t+T+s)=I.Q (t+s)
+    rw [show t+T+s=t+s+T by ring, I.periodic_Q]
+  periodic_R t := by
+    change I.R (t+T+s)=I.R (t+s)
+    rw [show t+T+s=t+s+T by ring, I.periodic_R]
+  exact_bloch k t := by
+    obtain ⟨a,b,c⟩ := I.exact_bloch k (t+s)
+    have h := (hasDerivAt_id t).add_const s
+    exact ⟨by simpa only [mul_one] using a.comp t h,
+      by simpa only [mul_one] using b.comp t h,
+      by simpa only [mul_one] using c.comp t h⟩
+
+theorem bloch_translate_spectrum {M : ℝ → ℝ} {T : ℝ}
+    (I : RigidityBlochInvariant M T) (s t b : ℝ) :
+    (blochTranslate I s).P t^2+(blochTranslate I s).Q t^2+(blochTranslate I s).R t^2 =
+    I.P b^2+I.Q b^2+I.R b^2 := by
+  exact bloch_polynomial_conserved I (t+s) b
+
+theorem bloch_translate_primitive {M : ℝ → ℝ} {T : ℝ}
+    (I : RigidityBlochInvariant M T) (s : ℝ)
+    (h : ∀ t, PrimitiveBlochTriple (I.P t) (I.Q t) (I.R t)) :
+    ∀ t, PrimitiveBlochTriple ((blochTranslate I s).P t) ((blochTranslate I s).Q t)
+      ((blochTranslate I s).R t) := by
+  intro t
+  exact h (t+s)
+
+theorem bloch_translate_distinct_mass {M : ℝ → ℝ} (s t : ℝ)
+    (h : M (t+s) ≠ M t) : (fun u => M (u+s)) ≠ M := by
+  intro e
+  exact h (congrFun e t)
+
+theorem bloch_translate_square_exclusion {M : ℝ → ℝ} {T : ℝ}
+    (I : RigidityBlochInvariant M T) (s b : ℝ)
+    (h : NoNonconstantSquareFactor (I.P b^2+I.Q b^2+I.R b^2)) :
+    ∀ t, PrimitiveBlochTriple ((blochTranslate I s).P t) ((blochTranslate I s).Q t)
+      ((blochTranslate I s).R t) := by
+  exact bloch_translate_primitive I s (bloch_square_exclusion_global_primitive I b h)
+
 end GLTRigidity
 
 #print axioms GLTRigidity.kdv_energy_forward
@@ -3633,3 +3738,12 @@ end GLTRigidity
 #print axioms GLTRigidity.bloch_common_factor_spectrum_bound
 #print axioms GLTRigidity.bloch_common_factor_degree_bound
 #print axioms GLTRigidity.bloch_square_exclusion_no_common_degree
+
+#print axioms GLTRigidity.bloch_frame_mass_products
+#print axioms GLTRigidity.bloch_frame_mass_unique_at
+#print axioms GLTRigidity.bloch_nonzero_frequency_not_axis_interval
+#print axioms GLTRigidity.bloch_full_frame_continuous_mass_unique
+#print axioms GLTRigidity.bloch_translate_spectrum
+#print axioms GLTRigidity.bloch_translate_primitive
+#print axioms GLTRigidity.bloch_translate_distinct_mass
+#print axioms GLTRigidity.bloch_translate_square_exclusion
