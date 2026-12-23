@@ -3723,12 +3723,12 @@ theorem bloch_energy_zero_transport (E F : ℝ → ℝ) (c b : ℝ)
       (Real.exp (-c*t)*(F t-c*E t)) t := by
     have hlin : HasDerivAt (fun u : ℝ => -c*u) (-c) t := by
       simpa only [id_eq, mul_one] using (hasDerivAt_id t).const_mul (-c)
-    convert hlin.exp.mul (hd t) using 1 <;> ring
+    convert hlin.exp.mul (hd t) using 1; ring
   have hplus (t : ℝ) : HasDerivAt (fun u => Real.exp (c*u)*E u)
       (Real.exp (c*t)*(F t+c*E t)) t := by
     have hlin : HasDerivAt (fun u : ℝ => c*u) c t := by
       simpa only [id_eq, mul_one] using (hasDerivAt_id t).const_mul c
-    convert hlin.exp.mul (hd t) using 1 <;> ring
+    convert hlin.exp.mul (hd t) using 1; ring
   have hm : Antitone (fun u => Real.exp (-c*u)*E u) := by
     apply antitone_of_deriv_nonpos
     · exact fun t => (hminus t).differentiableAt
@@ -3766,6 +3766,7 @@ theorem bloch_realified_energy_derivative (M p q r x y z : ℝ → ℝ) (a b t :
   convert (((((hp.pow 2).add (hq.pow 2)).add (hr.pow 2)).add (hx.pow 2)).add (hy.pow 2)).add (hz.pow 2) using 1
   ring
 
+set_option maxHeartbeats 2000000 in
 theorem bloch_realified_zero_unique (M p q r x y z : ℝ → ℝ) (a b s : ℝ)
     (hp : ∀ t, HasDerivAt p (-2*a*q t+2*b*y t) t)
     (hq : ∀ t, HasDerivAt q (2*a*p t-2*b*x t-2*M t*r t) t)
@@ -3775,21 +3776,30 @@ theorem bloch_realified_zero_unique (M p q r x y z : ℝ → ℝ) (a b s : ℝ)
     (hz : ∀ t, HasDerivAt z (2*M t*y t) t)
     (h0 : p s=0 ∧ q s=0 ∧ r s=0 ∧ x s=0 ∧ y s=0 ∧ z s=0) :
     ∀ t, p t=0 ∧ q t=0 ∧ r t=0 ∧ x t=0 ∧ y t=0 ∧ z t=0 := by
-  have h := bloch_energy_zero_transport
-    (fun u => p u^2+q u^2+r u^2+x u^2+y u^2+z u^2)
-    (fun u => 8*b*(p u*y u-x u*q u)) (4 * |b|) s
-    (fun t => by positivity)
-    (fun t => bloch_realified_energy_derivative M p q r x y z a b t (hp t) (hq t) (hr t) (hx t) (hy t) (hz t))
-    (fun t => bloch_complex_energy_bound b (p t) (q t) (r t) (x t) (y t) (z t))
-    (by obtain ⟨h1,h2,h3,h4,h5,h6⟩ := h0; simp [h1,h2,h3,h4,h5,h6])
+  have hinit : p s^2+q s^2+r s^2+x s^2+y s^2+z s^2=0 := by
+    obtain ⟨h1,h2,h3,h4,h5,h6⟩ := h0
+    simp [h1,h2,h3,h4,h5,h6]
+  have h : ∀ t, p t^2+q t^2+r t^2+x t^2+y t^2+z t^2=0 :=
+    bloch_energy_zero_transport
+      (fun u => p u^2+q u^2+r u^2+x u^2+y u^2+z u^2)
+      (fun u => 8*b*(p u*y u-x u*q u)) (4 * |b|) s
+      (fun t => by positivity)
+      (fun t => bloch_realified_energy_derivative M p q r x y z a b t (hp t) (hq t) (hr t) (hx t) (hy t) (hz t))
+      (fun t => bloch_complex_energy_bound b (p t) (q t) (r t) (x t) (y t) (z t)) hinit
   intro t
   have he := h t
-  have h1 : p t^2=0 := by nlinarith [sq_nonneg (q t),sq_nonneg (r t),sq_nonneg (x t),sq_nonneg (y t),sq_nonneg (z t)]
-  have h2 : q t^2=0 := by nlinarith [sq_nonneg (p t),sq_nonneg (r t),sq_nonneg (x t),sq_nonneg (y t),sq_nonneg (z t)]
-  have h3 : r t^2=0 := by nlinarith [sq_nonneg (p t),sq_nonneg (q t),sq_nonneg (x t),sq_nonneg (y t),sq_nonneg (z t)]
-  have h4 : x t^2=0 := by nlinarith [sq_nonneg (p t),sq_nonneg (q t),sq_nonneg (r t),sq_nonneg (y t),sq_nonneg (z t)]
-  have h5 : y t^2=0 := by nlinarith [sq_nonneg (p t),sq_nonneg (q t),sq_nonneg (r t),sq_nonneg (x t),sq_nonneg (z t)]
-  have h6 : z t^2=0 := by nlinarith [sq_nonneg (p t),sq_nonneg (q t),sq_nonneg (r t),sq_nonneg (x t),sq_nonneg (y t)]
+  have h1 : p t^2=0 := by
+    linarith only [he, sq_nonneg (p t),sq_nonneg (q t),sq_nonneg (r t),sq_nonneg (x t),sq_nonneg (y t),sq_nonneg (z t)]
+  have h2 : q t^2=0 := by
+    linarith only [he, sq_nonneg (p t),sq_nonneg (q t),sq_nonneg (r t),sq_nonneg (x t),sq_nonneg (y t),sq_nonneg (z t)]
+  have h3 : r t^2=0 := by
+    linarith only [he, sq_nonneg (p t),sq_nonneg (q t),sq_nonneg (r t),sq_nonneg (x t),sq_nonneg (y t),sq_nonneg (z t)]
+  have h4 : x t^2=0 := by
+    linarith only [he, sq_nonneg (p t),sq_nonneg (q t),sq_nonneg (r t),sq_nonneg (x t),sq_nonneg (y t),sq_nonneg (z t)]
+  have h5 : y t^2=0 := by
+    linarith only [he, sq_nonneg (p t),sq_nonneg (q t),sq_nonneg (r t),sq_nonneg (x t),sq_nonneg (y t),sq_nonneg (z t)]
+  have h6 : z t^2=0 := by
+    linarith only [he, sq_nonneg (p t),sq_nonneg (q t),sq_nonneg (r t),sq_nonneg (x t),sq_nonneg (y t),sq_nonneg (z t)]
   exact ⟨pow_eq_zero h1,pow_eq_zero h2,pow_eq_zero h3,pow_eq_zero h4,pow_eq_zero h5,pow_eq_zero h6⟩
 
 /-! R78: jet induction and consequences of exact common-divisor transport.
