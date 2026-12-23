@@ -2357,12 +2357,14 @@ theorem fourth_square_factor_root (e f A k : ℝ) (h : k^2+e=0) :
 
 theorem fourth_square_factor_derivative (e f A k : ℝ) (h : k^2+e=0) :
     HasDerivAt (fun u => (u^2+e)^2*(u^4+2*f*u^2+A)) 0 k := by
-  have h1 : HasDerivAt (fun u : ℝ => (u^2+e)^2) 0 k := by
-    have hh := (((hasDerivAt_id k).pow 2).add_const e).pow 2
-    convert hh using 1 <;> simp [id, h]
-  have h2 := (((hasDerivAt_id k).pow 4).add (((hasDerivAt_id k).pow 2).const_mul (2*f))).add_const A
-  have hh := h1.mul h2
-  convert hh using 1 <;> simp [id, h]
+  have hi : HasDerivAt (fun u : ℝ => u) 1 k := hasDerivAt_id k
+  have hb := (hi.pow 2).add_const e
+  have hs := hb.mul hb
+  have hp := (((hi.pow 4).add ((hi.pow 2).const_mul (2*f))).add_const A)
+  have hh := hs.mul hp
+  have hz : HasDerivAt (fun u : ℝ => ((u^2+e)*(u^2+e))*(u^4+2*f*u^2+A)) 0 k := by
+    simpa [h] using hh
+  simpa only [pow_two] using hz
 
 theorem fourth_positive_excludes_real_factor (e f A : ℝ)
     (h : ∀ k : ℝ, 0 < (k^2+e)^2*(k^4+2*f*k^2+A)) : 0 < e := by
