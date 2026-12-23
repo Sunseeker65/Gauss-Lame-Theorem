@@ -1172,7 +1172,7 @@ theorem amplitude_normalization_unique (a q s r : ℝ) (ha : a ≠ 0)
   have h : (s-r)*a^2 = 0 := by linear_combination hr-hs
   exact sub_eq_zero.mp ((mul_eq_zero.mp h).resolve_right (pow_ne_zero 2 ha))
 
-theorem intrinsic_boundary_scale_sign (s P v : ℝ) (hv : v ≠ 0)
+theorem intrinsic_boundary_scale_sign (s P v : ℝ) (_hv : v ≠ 0)
     (h : s*v^2 = -2*P) : s*P = -(s*v)^2/2 := by
   linear_combination (s/2)*h
 
@@ -1201,6 +1201,137 @@ theorem independent_geometry_same_spectral_jet (q w K P : ℝ)
     ∃ a d : ℝ, w^2 = spectralCubic K P q ∧ a ≠ 0 ∧ d ≠ (q-K)*a := by
   obtain ⟨a,d,ha,hd⟩ := independent_geometry_not_forced q K
   exact ⟨a,d,he,ha,hd⟩
+
+
+/-! R28–R31: rank-one charts, transition, regular boundary and differential lift.
+The chart factors are pointwise; global differentiable gluing is not assumed proved. -/
+theorem chart_cover (x z : ℝ) (ht : x+z ≠ 0) : x ≠ 0 ∨ z ≠ 0 := by
+  by_cases hx : x = 0
+  · right
+    intro hz
+    apply ht
+    simp [hx,hz]
+  · exact Or.inl hx
+
+theorem chart_x_reconstruct (x y z : ℝ) (hx : x ≠ 0) (hd : x*z=y^2) : z=y^2/x := by
+  apply (eq_div_iff hx).2
+  nlinarith only [hd]
+
+theorem chart_z_reconstruct (x y z : ℝ) (hz : z ≠ 0) (hd : x*z=y^2) : x=y^2/z := by
+  exact (eq_div_iff hz).2 hd
+
+theorem chart_x_factor (x y z s a : ℝ) (ha : a ≠ 0) (hs : s ≠ 0)
+    (hx : x=s*a^2) (hd : x*z=y^2) : z=s*(y/(s*a))^2 := by
+  rw [hx] at hd
+  field_simp [hs,ha]
+  linear_combination hd
+
+theorem chart_z_factor (x y z s v : ℝ) (hv : v ≠ 0) (hs : s ≠ 0)
+    (hz : z=s*v^2) (hd : x*z=y^2) : x=s*(y/(s*v))^2 := by
+  rw [hz] at hd
+  field_simp [hs,hv]
+  linear_combination hd
+
+theorem chart_cross_factor (s a y : ℝ) (hs : s ≠ 0) (ha : a ≠ 0) :
+    s*a*(y/(s*a))=y := by field_simp [hs,ha]
+
+theorem chart_transition (s a v : ℝ) (hs : s ≠ 0) (ha : a ≠ 0) (hv : v ≠ 0) :
+    (s*a*v)/(s*a)=v ∧ (s*a*v)/(s*v)=a := by
+  constructor <;> field_simp [hs,ha,hv]
+
+theorem chart_factor_sign_unique (s a b : ℝ) (hs : s ≠ 0) (h : s*a^2=s*b^2) :
+    a=b ∨ a= -b := by
+  have hh : (a-b)*(a+b)=0 := by
+    have h' : s*(a^2-b^2)=0 := by linear_combination h
+    have h'' := (mul_eq_zero.mp h').resolve_left hs
+    linear_combination h''
+  rcases mul_eq_zero.mp hh with h₁ | h₂
+  · left; linarith
+  · right; linarith
+
+theorem chart_pair_sign_unique (s a v b u : ℝ) (hs : s ≠ 0) (ha : a ≠ 0)
+    (hx : s*a^2=s*b^2) (hy : s*a*v=s*b*u) :
+    (a=b ∧ v=u) ∨ (a= -b ∧ v= -u) := by
+  rcases chart_factor_sign_unique s a b hs hx with h | h
+  · left
+    refine ⟨h, ?_⟩
+    rw [← h] at hy
+    have hh : (s*a)*(v-u)=0 := by linear_combination hy
+    exact sub_eq_zero.mp ((mul_eq_zero.mp hh).resolve_left (mul_ne_zero hs ha))
+  · right
+    refine ⟨h, ?_⟩
+    have hb : b = -a := by linarith
+    rw [hb] at hy
+    have hh : (s*a)*(v+u)=0 := by linear_combination hy
+    have hh' := (mul_eq_zero.mp hh).resolve_left (mul_ne_zero hs ha)
+    linarith
+
+theorem chart_boundary_regular (K P : ℝ) (hP : P ≠ 0) : spectralB 0 K P ≠ 0 := by
+  unfold spectralB
+  intro h
+  apply hP
+  linarith
+
+theorem chart_boundary_factor (K P s v : ℝ) (h : s*v^2= -2*P) :
+    spectralB 0 K P=s*v^2 := by unfold spectralB; linarith
+
+theorem chart_boundary_amplitude (s v : ℝ) : (0:ℝ)/(s*v)=0 := by simp
+
+theorem chart_boundary_derivative (s v P : ℝ) (hs : s ≠ 0) (hv : v ≠ 0)
+    (h : s*v^2= -2*P) : (-2*P)/(s*v)=v := by
+  apply (div_eq_iff (mul_ne_zero hs hv)).2
+  nlinarith only [h]
+
+theorem chart_x_differential_lift (s a d k : ℝ) (hs : s ≠ 0) (ha : a ≠ 0)
+    (h : s*a*d=k*s*a^2) : d=k*a := by
+  have hh : (s*a)*(d-k*a)=0 := by linear_combination h
+  exact sub_eq_zero.mp ((mul_eq_zero.mp hh).resolve_left (mul_ne_zero hs ha))
+
+theorem chart_z_differential_lift (s a v d k : ℝ) (hs : s ≠ 0) (hv : v ≠ 0)
+    (h : s*v*d=k*s*a*v) : d=k*a := by
+  have hh : (s*v)*(d-k*a)=0 := by linear_combination h
+  exact sub_eq_zero.mp ((mul_eq_zero.mp hh).resolve_left (mul_ne_zero hs hv))
+
+theorem chart_global_jet_lift (s a v A V k : ℝ) (hs : s ≠ 0)
+    (hn : a ≠ 0 ∨ v ≠ 0)
+    (hx : 2*s*a*A=2*s*a*v)
+    (hy : s*(A*v+a*V)=s*(v^2+k*a^2))
+    (hz : 2*s*v*V=2*k*s*a*v) : A=v ∧ V=k*a := by
+  rcases hn with ha | hv
+  · have hA : A=v := by
+      have hh : (s*a)*(A-v)=0 := by linear_combination hx/2
+      exact sub_eq_zero.mp ((mul_eq_zero.mp hh).resolve_left (mul_ne_zero hs ha))
+    refine ⟨hA, ?_⟩
+    rw [hA] at hy
+    apply chart_x_differential_lift s a V k hs ha
+    linear_combination hy
+  · have hV : V=k*a := by
+      apply chart_z_differential_lift s a v V k hs hv
+      linear_combination hz/2
+    refine ⟨?_, hV⟩
+    rw [hV] at hy
+    have hh : (s*v)*(A-v)=0 := by linear_combination hy
+    exact sub_eq_zero.mp ((mul_eq_zero.mp hh).resolve_left (mul_ne_zero hs hv))
+
+theorem spectral_chart_cover (q w K P : ℝ) (hP : P ≠ 0)
+    (he : w^2=spectralCubic K P q) : q ≠ 0 ∨ spectralB q K P ≠ 0 :=
+  chart_cover q (spectralB q K P) (spectral_trace_nonzero q w K P hP he)
+
+theorem spectral_chart_determinant (q w K P : ℝ) (he : w^2=spectralCubic K P q) :
+    q*spectralB q K P=(w/2)^2 := by
+  have h := spectral_rank_one_determinant q w K P he
+  linarith
+
+theorem spectral_factor_nondegenerate (q w K P s a v : ℝ) (hP : P ≠ 0)
+    (he : w^2=spectralCubic K P q) (hx : q=s*a^2) (hz : spectralB q K P=s*v^2) :
+    a ≠ 0 ∨ v ≠ 0 := by
+  by_cases ha : a = 0
+  · right
+    intro hv
+    apply spectral_trace_nonzero q w K P hP he
+    rw [hx,hz,ha,hv]
+    ring
+  · exact Or.inl ha
 
 end GLTRigidity
 
@@ -1358,3 +1489,23 @@ end GLTRigidity
 #print axioms GLTRigidity.intrinsic_boundary_velocity_nonzero
 #print axioms GLTRigidity.independent_geometry_not_forced
 #print axioms GLTRigidity.independent_geometry_same_spectral_jet
+
+#print axioms GLTRigidity.chart_cover
+#print axioms GLTRigidity.chart_x_reconstruct
+#print axioms GLTRigidity.chart_z_reconstruct
+#print axioms GLTRigidity.chart_x_factor
+#print axioms GLTRigidity.chart_z_factor
+#print axioms GLTRigidity.chart_cross_factor
+#print axioms GLTRigidity.chart_transition
+#print axioms GLTRigidity.chart_factor_sign_unique
+#print axioms GLTRigidity.chart_pair_sign_unique
+#print axioms GLTRigidity.chart_boundary_regular
+#print axioms GLTRigidity.chart_boundary_factor
+#print axioms GLTRigidity.chart_boundary_amplitude
+#print axioms GLTRigidity.chart_boundary_derivative
+#print axioms GLTRigidity.chart_x_differential_lift
+#print axioms GLTRigidity.chart_z_differential_lift
+#print axioms GLTRigidity.chart_global_jet_lift
+#print axioms GLTRigidity.spectral_chart_cover
+#print axioms GLTRigidity.spectral_chart_determinant
+#print axioms GLTRigidity.spectral_factor_nondegenerate
