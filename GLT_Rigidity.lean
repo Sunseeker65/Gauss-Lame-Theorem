@@ -3595,6 +3595,113 @@ theorem bloch_unit_frame_primitive_reduction {M : ℝ → ℝ} {T U V W : ℝ}
     bloch_global_division_primitive_at_base I s hs hdiv b x y z hp hq hr hprim,
     bloch_global_division_components I s hs hdiv⟩
 
+/-! R76: replace unimodularity by a Bezout condition on the transported
+ determinant and the divisor. This is a conditional transport theorem. -/
+theorem divisor_cancel_bezout (s d p u v : Polynomial ℝ)
+    (hb : u*s+v*d=1) (h : s ∣ d*p) : s ∣ p := by
+  obtain ⟨x,hx⟩ := h
+  refine ⟨u*p+v*x,?_⟩
+  calc
+    p = (u*s+v*d)*p := by rw [hb,one_mul]
+    _ = s*(u*p+v*x) := by linear_combination v*hx
+
+theorem polyPair_frame_scaled_divisibility (s p q r a b c d e f g h i : Polynomial ℝ)
+    (h1 : s ∣ polyPair p q r a b c) (h2 : s ∣ polyPair p q r d e f)
+    (h3 : s ∣ polyPair p q r g h i) :
+    s ∣ polyTriple a b c d e f g h i*p ∧
+    s ∣ polyTriple a b c d e f g h i*q ∧
+    s ∣ polyTriple a b c d e f g h i*r := by
+  obtain ⟨x,hx⟩ := h1
+  obtain ⟨y,hy⟩ := h2
+  obtain ⟨z,hz⟩ := h3
+  obtain ⟨hp,hq,hr⟩ := polyPair_adjugate p q r a b c d e f g h i
+  rw [hx,hy,hz] at hp hq hr
+  refine ⟨⟨(e*i-f*h)*x+(c*h-b*i)*y+(b*f-c*e)*z,?_⟩,
+    ⟨(f*g-d*i)*x+(a*i-c*g)*y+(c*d-a*f)*z,?_⟩,
+    ⟨(d*h-e*g)*x+(b*g-a*h)*y+(a*e-b*d)*z,?_⟩⟩
+  · linear_combination hp
+  · linear_combination hq
+  · linear_combination hr
+
+theorem polyPair_bezout_frame_divisibility (s p q r a b c d e f g h i u v : Polynomial ℝ)
+    (hb : u*s+v*polyTriple a b c d e f g h i=1)
+    (h1 : s ∣ polyPair p q r a b c) (h2 : s ∣ polyPair p q r d e f)
+    (h3 : s ∣ polyPair p q r g h i) : s ∣ p ∧ s ∣ q ∧ s ∣ r := by
+  obtain ⟨hp,hq,hr⟩ := polyPair_frame_scaled_divisibility s p q r a b c d e f g h i h1 h2 h3
+  exact ⟨divisor_cancel_bezout _ _ _ _ _ hb hp,divisor_cancel_bezout _ _ _ _ _ hb hq,
+    divisor_cancel_bezout _ _ _ _ _ hb hr⟩
+
+theorem bloch_bezout_frame_global_divisibility {M : ℝ → ℝ} {T U V W : ℝ}
+    (I : RigidityBlochInvariant M T) (J : RigidityBlochInvariant M U)
+    (K : RigidityBlochInvariant M V) (L : RigidityBlochInvariant M W) (s u v : Polynomial ℝ) (b : ℝ)
+    (hb : u*s+v*polyTriple (J.P b) (J.Q b) (J.R b) (K.P b) (K.Q b) (K.R b) (L.P b) (L.Q b) (L.R b)=1)
+    (hp : s ∣ I.P b) (hq : s ∣ I.Q b) (hr : s ∣ I.R b) :
+    ∀ t, s ∣ I.P t ∧ s ∣ I.Q t ∧ s ∣ I.R t := by
+  intro t
+  apply polyPair_bezout_frame_divisibility s _ _ _ (J.P t) (J.Q t) (J.R t)
+    (K.P t) (K.Q t) (K.R t) (L.P t) (L.Q t) (L.R t) u v
+  · rw [polyTriple_conserved J K L b t]; exact hb
+  · exact polyPair_divisor_transport I J s b t hp hq hr
+  · exact polyPair_divisor_transport I K s b t hp hq hr
+  · exact polyPair_divisor_transport I L s b t hp hq hr
+
+theorem bloch_bezout_frame_divisibility_iff {M : ℝ → ℝ} {T U V W : ℝ}
+    (I : RigidityBlochInvariant M T) (J : RigidityBlochInvariant M U)
+    (K : RigidityBlochInvariant M V) (L : RigidityBlochInvariant M W) (s u v : Polynomial ℝ) (b t : ℝ)
+    (hb : u*s+v*polyTriple (J.P b) (J.Q b) (J.R b) (K.P b) (K.Q b) (K.R b) (L.P b) (L.Q b) (L.R b)=1) :
+    (s ∣ I.P b ∧ s ∣ I.Q b ∧ s ∣ I.R b) ↔ (s ∣ I.P t ∧ s ∣ I.Q t ∧ s ∣ I.R t) := by
+  constructor
+  · rintro ⟨hp,hq,hr⟩
+    exact bloch_bezout_frame_global_divisibility I J K L s u v b hb hp hq hr t
+  · rintro ⟨hp,hq,hr⟩
+    have ht : u*s+v*polyTriple (J.P t) (J.Q t) (J.R t) (K.P t) (K.Q t) (K.R t) (L.P t) (L.Q t) (L.R t)=1 := by
+      rw [polyTriple_conserved J K L b t]; exact hb
+    exact bloch_bezout_frame_global_divisibility I J K L s u v t ht hp hq hr b
+
+theorem bezout_of_divisor (s S d u v : Polynomial ℝ) (hs : s ∣ S)
+    (hb : u*S+v*d=1) : ∃ a : Polynomial ℝ, a*s+v*d=1 := by
+  obtain ⟨x,hx⟩ := hs
+  refine ⟨u*x,?_⟩
+  rw [hx] at hb
+  linear_combination hb
+
+theorem bloch_bezout_spectrum_transport {M : ℝ → ℝ} {T U V W : ℝ}
+    (I : RigidityBlochInvariant M T) (J : RigidityBlochInvariant M U)
+    (K : RigidityBlochInvariant M V) (L : RigidityBlochInvariant M W) (u v : Polynomial ℝ) (b t : ℝ)
+    (hb : u*(I.P b^2+I.Q b^2+I.R b^2)+v*polyTriple (J.P b) (J.Q b) (J.R b) (K.P b) (K.Q b) (K.R b) (L.P b) (L.Q b) (L.R b)=1)
+    (s : Polynomial ℝ) :
+    (s ∣ I.P b ∧ s ∣ I.Q b ∧ s ∣ I.R b) ↔ (s ∣ I.P t ∧ s ∣ I.Q t ∧ s ∣ I.R t) := by
+  have aux : ∀ a : ℝ, (s ∣ I.P a ∧ s ∣ I.Q a ∧ s ∣ I.R a) →
+      ∃ w : Polynomial ℝ, w*s+v*polyTriple (J.P b) (J.Q b) (J.R b) (K.P b) (K.Q b) (K.R b) (L.P b) (L.Q b) (L.R b)=1 := by
+    intro a h
+    obtain ⟨⟨x,hx⟩,⟨y,hy⟩,⟨z,hz⟩⟩ := h
+    apply bezout_of_divisor s (I.P b^2+I.Q b^2+I.R b^2) _ u v _ hb
+    refine ⟨s*(x^2+y^2+z^2),?_⟩
+    rw [bloch_spectrum_polynomial_conserved I b a,hx,hy,hz]
+    ring
+  constructor
+  · intro h
+    obtain ⟨w,hw⟩ := aux b h
+    exact (bloch_bezout_frame_divisibility_iff I J K L s w v b t hw).mp h
+  · intro h
+    obtain ⟨w,hw⟩ := aux t h
+    exact (bloch_bezout_frame_divisibility_iff I J K L s w v b t hw).mpr h
+
+theorem bloch_bezout_spectrum_primitive_reduction {M : ℝ → ℝ} {T U V W : ℝ}
+    (I : RigidityBlochInvariant M T) (J : RigidityBlochInvariant M U)
+    (K : RigidityBlochInvariant M V) (L : RigidityBlochInvariant M W) (u v : Polynomial ℝ) (b : ℝ)
+    (hb : u*(I.P b^2+I.Q b^2+I.R b^2)+v*polyTriple (J.P b) (J.Q b) (J.R b) (K.P b) (K.Q b) (K.R b) (L.P b) (L.Q b) (L.R b)=1) :
+    ∃ s : Polynomial ℝ, ∃ N : RigidityBlochInvariant M T,
+      (∀ k : ℝ, s.eval k ≠ 0) ∧ PrimitiveBlochTriple (N.P b) (N.Q b) (N.R b) ∧
+      (∀ t, I.P t=s*N.P t ∧ I.Q t=s*N.Q t ∧ I.R t=s*N.R t) := by
+  obtain ⟨s,x,y,z,hs,hp,hq,hr,hprim⟩ := bloch_primitive_slice_exists I b
+  have hdiv : ∀ t, s ∣ I.P t ∧ s ∣ I.Q t ∧ s ∣ I.R t := by
+    intro t
+    exact (bloch_bezout_spectrum_transport I J K L u v b t hb s).mp ⟨⟨x,hp⟩,⟨y,hq⟩,⟨z,hr⟩⟩
+  exact ⟨s,blochUngauge I s hs hdiv,hs,
+    bloch_global_division_primitive_at_base I s hs hdiv b x y z hp hq hr hprim,
+    bloch_global_division_components I s hs hdiv⟩
+
 end GLTRigidity
 
 #print axioms GLTRigidity.kdv_energy_forward
@@ -4006,3 +4113,12 @@ end GLTRigidity
 #print axioms GLTRigidity.polyPair_unit_frame_divisibility
 #print axioms GLTRigidity.bloch_unit_frame_global_divisibility
 #print axioms GLTRigidity.bloch_unit_frame_primitive_reduction
+
+#print axioms GLTRigidity.divisor_cancel_bezout
+#print axioms GLTRigidity.polyPair_frame_scaled_divisibility
+#print axioms GLTRigidity.polyPair_bezout_frame_divisibility
+#print axioms GLTRigidity.bloch_bezout_frame_global_divisibility
+#print axioms GLTRigidity.bloch_bezout_frame_divisibility_iff
+#print axioms GLTRigidity.bezout_of_divisor
+#print axioms GLTRigidity.bloch_bezout_spectrum_transport
+#print axioms GLTRigidity.bloch_bezout_spectrum_primitive_reduction
