@@ -3330,10 +3330,11 @@ noncomputable def blochTranslate {M : ℝ → ℝ} {T : ℝ}
     rw [show t+T+s=t+s+T by ring, I.periodic_R]
   exact_bloch k t := by
     obtain ⟨a,b,c⟩ := I.exact_bloch k (t+s)
-    have h := (hasDerivAt_id t).add_const s
-    exact ⟨by simpa only [mul_one] using a.comp t h,
-      by simpa only [mul_one] using b.comp t h,
-      by simpa only [mul_one] using c.comp t h⟩
+    have h : HasDerivAt (fun u : ℝ => u+s) 1 t :=
+      (hasDerivAt_id t).add_const s
+    exact ⟨by simpa only [Function.comp_def, mul_one] using a.comp t h,
+      by simpa only [Function.comp_def, mul_one] using b.comp t h,
+      by simpa only [Function.comp_def, mul_one] using c.comp t h⟩
 
 theorem bloch_translate_spectrum {M : ℝ → ℝ} {T : ℝ}
     (I : RigidityBlochInvariant M T) (s t b : ℝ) :
