@@ -2357,17 +2357,24 @@ theorem fourth_square_factor_root (e f A k : ℝ) (h : k^2+e=0) :
 
 theorem fourth_square_factor_derivative (e f A k : ℝ) (h : k^2+e=0) :
     HasDerivAt (fun u => (u^2+e)^2*(u^4+2*f*u^2+A)) 0 k := by
-  have hi : HasDerivAt (fun u : ℝ => u) 1 k := hasDerivAt_id k
-  have hb : HasDerivAt (fun u : ℝ => u^2+e) (2*k) k := by
-    convert (hi.pow 2).add_const e using 1
-    all_goals ring
-  have hs := hb.mul hb
-  have hs0 : HasDerivAt (fun u : ℝ => (u^2+e)*(u^2+e)) 0 k := by
-    convert hs using 1
-    all_goals first | rfl | (rw [h]; ring)
-  have hp := (((hi.pow 4).add ((hi.pow 2).const_mul (2*f))).add_const A)
-  convert hs0.mul hp using 1
-  all_goals first | rfl | (funext u; ring) | (simp only [h, zero_mul, mul_zero, add_zero])
+  let B : ℝ → ℝ := fun u => u^2+e
+  let H : ℝ → ℝ := fun u => u^4+2*f*u^2+A
+  have hB : DifferentiableAt ℝ B k := by dsimp [B]; fun_prop
+  have hH : DifferentiableAt ℝ H k := by dsimp [H]; fun_prop
+  have hz : B k = 0 := h
+  have hd := hB.hasDerivAt.mul hB.hasDerivAt
+  have hs : HasDerivAt (fun u => B u * B u) 0 k := by
+    simpa only [hz, zero_mul, mul_zero, add_zero] using hd
+  have ht := hs.mul hH.hasDerivAt
+  have ht0 : HasDerivAt (fun u => (B u * B u) * H u) 0 k := by
+    simpa only [hz, zero_mul, mul_zero, add_zero] using ht
+  have heq : (fun u => (B u * B u) * H u) =
+      (fun u : ℝ => (u^2+e)^2*(u^4+2*f*u^2+A)) := by
+    funext u
+    dsimp [B, H]
+    ring
+  rw [heq] at ht0
+  exact ht0
 
 theorem fourth_positive_excludes_real_factor (e f A : ℝ)
     (h : ∀ k : ℝ, 0 < (k^2+e)^2*(k^4+2*f*k^2+A)) : 0 < e := by
