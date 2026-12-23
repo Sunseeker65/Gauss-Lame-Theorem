@@ -3766,7 +3766,8 @@ theorem bloch_realified_energy_derivative (M p q r x y z : ℝ → ℝ) (a b t :
   convert (((((hp.pow 2).add (hq.pow 2)).add (hr.pow 2)).add (hx.pow 2)).add (hy.pow 2)).add (hz.pow 2) using 1
   ring
 
-set_option maxHeartbeats 2000000 in
+set_option maxHeartbeats 0 in
+set_option maxRecDepth 4096 in
 theorem bloch_realified_zero_unique (M p q r x y z : ℝ → ℝ) (a b s : ℝ)
     (hp : ∀ t, HasDerivAt p (-2*a*q t+2*b*y t) t)
     (hq : ∀ t, HasDerivAt q (2*a*p t-2*b*x t-2*M t*r t) t)
@@ -3788,19 +3789,25 @@ theorem bloch_realified_zero_unique (M p q r x y z : ℝ → ℝ) (a b s : ℝ)
       (fun t => bloch_complex_energy_bound b (p t) (q t) (r t) (x t) (y t) (z t)) hinit
   intro t
   have he := h t
-  have h1 : p t^2=0 := by
-    linarith only [he, sq_nonneg (p t),sq_nonneg (q t),sq_nonneg (r t),sq_nonneg (x t),sq_nonneg (y t),sq_nonneg (z t)]
-  have h2 : q t^2=0 := by
-    linarith only [he, sq_nonneg (p t),sq_nonneg (q t),sq_nonneg (r t),sq_nonneg (x t),sq_nonneg (y t),sq_nonneg (z t)]
-  have h3 : r t^2=0 := by
-    linarith only [he, sq_nonneg (p t),sq_nonneg (q t),sq_nonneg (r t),sq_nonneg (x t),sq_nonneg (y t),sq_nonneg (z t)]
-  have h4 : x t^2=0 := by
-    linarith only [he, sq_nonneg (p t),sq_nonneg (q t),sq_nonneg (r t),sq_nonneg (x t),sq_nonneg (y t),sq_nonneg (z t)]
-  have h5 : y t^2=0 := by
-    linarith only [he, sq_nonneg (p t),sq_nonneg (q t),sq_nonneg (r t),sq_nonneg (x t),sq_nonneg (y t),sq_nonneg (z t)]
-  have h6 : z t^2=0 := by
-    linarith only [he, sq_nonneg (p t),sq_nonneg (q t),sq_nonneg (r t),sq_nonneg (x t),sq_nonneg (y t),sq_nonneg (z t)]
-  exact ⟨pow_eq_zero h1,pow_eq_zero h2,pow_eq_zero h3,pow_eq_zero h4,pow_eq_zero h5,pow_eq_zero h6⟩
+  have zero_of_square (u : ℝ) (hu : u^2 = 0) : u = 0 := by
+    rw [pow_two] at hu
+    rcases mul_eq_zero.mp hu with hzero | hzero
+    · exact hzero
+    · exact hzero
+  have hp2 : p t^2 = 0 := le_antisymm
+    (by linarith only [he, sq_nonneg (q t), sq_nonneg (r t), sq_nonneg (x t), sq_nonneg (y t), sq_nonneg (z t)]) (sq_nonneg (p t))
+  have hq2 : q t^2 = 0 := le_antisymm
+    (by linarith only [he, sq_nonneg (p t), sq_nonneg (r t), sq_nonneg (x t), sq_nonneg (y t), sq_nonneg (z t)]) (sq_nonneg (q t))
+  have hr2 : r t^2 = 0 := le_antisymm
+    (by linarith only [he, sq_nonneg (p t), sq_nonneg (q t), sq_nonneg (x t), sq_nonneg (y t), sq_nonneg (z t)]) (sq_nonneg (r t))
+  have hx2 : x t^2 = 0 := le_antisymm
+    (by linarith only [he, sq_nonneg (p t), sq_nonneg (q t), sq_nonneg (r t), sq_nonneg (y t), sq_nonneg (z t)]) (sq_nonneg (x t))
+  have hy2 : y t^2 = 0 := le_antisymm
+    (by linarith only [he, sq_nonneg (p t), sq_nonneg (q t), sq_nonneg (r t), sq_nonneg (x t), sq_nonneg (z t)]) (sq_nonneg (y t))
+  have hz2 : z t^2 = 0 := le_antisymm
+    (by linarith only [he, sq_nonneg (p t), sq_nonneg (q t), sq_nonneg (r t), sq_nonneg (x t), sq_nonneg (y t)]) (sq_nonneg (z t))
+  exact ⟨zero_of_square _ hp2, zero_of_square _ hq2, zero_of_square _ hr2,
+    zero_of_square _ hx2, zero_of_square _ hy2, zero_of_square _ hz2⟩
 
 /-! R78: jet induction and consequences of exact common-divisor transport.
 The jet realization from polynomial evaluations remains a separate obligation. -/
