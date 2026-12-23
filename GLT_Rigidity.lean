@@ -3109,12 +3109,12 @@ noncomputable def blochUngauge {M : ℝ → ℝ} {T : ℝ}
     obtain ⟨a,b,c⟩ := I.exact_bloch k t
     constructor
     · simp only [ep,eq]
-      convert a.div_const (g.eval k) using 1 <;> ring
+      convert a.div_const (g.eval k) using 1; ring
     constructor
     · simp only [ep,eq,er]
-      convert b.div_const (g.eval k) using 1 <;> ring
+      convert b.div_const (g.eval k) using 1; ring
     · simp only [eq,er]
-      convert c.div_const (g.eval k) using 1 <;> ring
+      convert c.div_const (g.eval k) using 1; ring
 
 theorem primitive_factor_degree_zero (a b : Polynomial ℝ) (h : a*b=1) : a.natDegree=0 := by
   have ha : a ≠ 0 := by intro ha; simp [ha] at h
@@ -3142,7 +3142,7 @@ theorem primitive_slice_spectrum_degree (p q r g x y z : Polynomial ℝ)
     (hp : p=g*x) (hq : q=g*y) (hr : r=g*z) :
     (p^2+q^2+r^2).natDegree = 2*g.natDegree+(x^2+y^2+z^2).natDegree := by
   rw [primitive_slice_spectrum_factor _ _ _ _ _ _ _ hp hq hr,
-    Polynomial.natDegree_mul (pow_ne_zero 2 hg) hs, Polynomial.natDegree_pow] <;> omega
+    Polynomial.natDegree_mul (pow_ne_zero 2 hg) hs, Polynomial.natDegree_pow]
 
 theorem primitive_triple_positive (p q r : Polynomial ℝ) (h : PrimitiveBlochTriple p q r) :
     ∀ k : ℝ, 0 < (p.eval k)^2+(q.eval k)^2+(r.eval k)^2 := by
@@ -3179,6 +3179,82 @@ theorem primitive_slice_no_nonconstant_common_factor (p q r g x y z : Polynomial
     g.natDegree=0 := by
   obtain ⟨b,hb⟩ := primitive_common_factor_unit _ _ _ _ _ _ _ h hp hq hr
   exact primitive_factor_degree_zero g b hb
+
+
+/-! R71: spectral obstruction to nonprimitive slices and global normalization
+under a square-factor exclusion. The exclusion is an explicit hypothesis. -/
+def NoNonconstantSquareFactor (S : Polynomial ℝ) : Prop :=
+  ∀ g H : Polynomial ℝ, g ≠ 0 → S = g^2*H → g.natDegree=0
+
+theorem bloch_spectrum_polynomial_conserved {M : ℝ → ℝ} {T : ℝ}
+    (I : RigidityBlochInvariant M T) (x y : ℝ) :
+    I.P x^2+I.Q x^2+I.R x^2=I.P y^2+I.Q y^2+I.R y^2 := by
+  simpa only [pow_two] using bloch_joint_polynomial I I x y
+
+theorem primitive_constant_factor_transfer (p q r g x y z : Polynomial ℝ)
+    (hg : g ≠ 0) (hd : g.natDegree=0)
+    (hp : p=g*x) (hq : q=g*y) (hr : r=g*z)
+    (h : PrimitiveBlochTriple x y z) : PrimitiveBlochTriple p q r := by
+  have hc : g = Polynomial.C (g.coeff 0) := by
+    exact Polynomial.eq_C_of_natDegree_eq_zero hd
+  have hn : g.coeff 0 ≠ 0 := by
+    intro hz
+    apply hg
+    exact hc.trans (by rw [hz,Polynomial.C_0])
+  obtain ⟨a,b,c,hab⟩ := h
+  refine ⟨Polynomial.C (g.coeff 0)⁻¹*a,Polynomial.C (g.coeff 0)⁻¹*b,
+    Polynomial.C (g.coeff 0)⁻¹*c,?_⟩
+  have hi : Polynomial.C (g.coeff 0)⁻¹*g=1 := by
+    calc
+      _ = Polynomial.C (g.coeff 0)⁻¹ * Polynomial.C (g.coeff 0) :=
+        congrArg (fun u => Polynomial.C (g.coeff 0)⁻¹ * u) hc
+      _ = Polynomial.C ((g.coeff 0)⁻¹ * g.coeff 0) := by rw [Polynomial.C_mul]
+      _ = 1 := by rw [inv_mul_cancel₀ hn,Polynomial.C_1]
+  rw [hp,hq,hr]
+  calc
+    _ = (Polynomial.C (g.coeff 0)⁻¹*g)*(a*x+b*y+c*z) := by ring
+    _ = 1 := by rw [hi,hab,mul_one]
+
+theorem bloch_square_exclusion_global_primitive {M : ℝ → ℝ} {T : ℝ}
+    (I : RigidityBlochInvariant M T) (b : ℝ)
+    (h : NoNonconstantSquareFactor (I.P b^2+I.Q b^2+I.R b^2)) :
+    ∀ t, PrimitiveBlochTriple (I.P t) (I.Q t) (I.R t) := by
+  intro t
+  obtain ⟨g,x,y,z,hg,hp,hq,hr,hprim⟩ := bloch_primitive_slice_exists I t
+  have gn : g ≠ 0 := by intro hz; exact hg 0 (by simp [hz])
+  have hd := h g (x^2+y^2+z^2) gn
+    ((bloch_spectrum_polynomial_conserved I b t).trans
+      (primitive_slice_spectrum_factor _ _ _ _ _ _ _ hp hq hr))
+  exact primitive_constant_factor_transfer _ _ _ _ _ _ _ gn hd hp hq hr hprim
+
+theorem bloch_common_factor_spectrum_bound {M : ℝ → ℝ} {T : ℝ}
+    (I : RigidityBlochInvariant M T) (b t : ℝ) (g x y z : Polynomial ℝ)
+    (hp : I.P t=g*x) (hq : I.Q t=g*y) (hr : I.R t=g*z) :
+    g^2 ∣ I.P b^2+I.Q b^2+I.R b^2 := by
+  exact ⟨x^2+y^2+z^2,(bloch_spectrum_polynomial_conserved I b t).trans
+    (primitive_slice_spectrum_factor _ _ _ _ _ _ _ hp hq hr)⟩
+
+theorem bloch_common_factor_degree_bound {M : ℝ → ℝ} {T : ℝ}
+    (I : RigidityBlochInvariant M T) (b t : ℝ) (g x y z : Polynomial ℝ)
+    (hp : I.P t=g*x) (hq : I.Q t=g*y) (hr : I.R t=g*z) :
+    2*g.natDegree ≤ (I.P b^2+I.Q b^2+I.R b^2).natDegree := by
+  have gn : g ≠ 0 := by
+    intro hz
+    exact bloch_spectrum_nonzero I t (by simp [hp,hq,hr,hz])
+  have hn : x^2+y^2+z^2 ≠ 0 := by
+    intro hz
+    exact bloch_spectrum_nonzero I t (by rw [primitive_slice_spectrum_factor _ _ _ _ _ _ _ hp hq hr,hz,mul_zero])
+  rw [bloch_spectrum_polynomial_conserved I b t,
+    primitive_slice_spectrum_degree _ _ _ _ _ _ _ gn hn hp hq hr]
+  omega
+
+theorem bloch_square_exclusion_no_common_degree {M : ℝ → ℝ} {T : ℝ}
+    (I : RigidityBlochInvariant M T) (b t : ℝ)
+    (h : NoNonconstantSquareFactor (I.P b^2+I.Q b^2+I.R b^2))
+    (g x y z : Polynomial ℝ) (hp : I.P t=g*x) (hq : I.Q t=g*y) (hr : I.R t=g*z) :
+    g.natDegree=0 := by
+  exact primitive_slice_no_nonconstant_common_factor _ _ _ _ _ _ _
+    (bloch_square_exclusion_global_primitive I b h t) hp hq hr
 
 end GLTRigidity
 
@@ -3550,3 +3626,10 @@ end GLTRigidity
 #print axioms GLTRigidity.primitive_triple_positive
 #print axioms GLTRigidity.primitive_slice_degree_minimal
 #print axioms GLTRigidity.primitive_slice_no_nonconstant_common_factor
+
+#print axioms GLTRigidity.bloch_spectrum_polynomial_conserved
+#print axioms GLTRigidity.primitive_constant_factor_transfer
+#print axioms GLTRigidity.bloch_square_exclusion_global_primitive
+#print axioms GLTRigidity.bloch_common_factor_spectrum_bound
+#print axioms GLTRigidity.bloch_common_factor_degree_bound
+#print axioms GLTRigidity.bloch_square_exclusion_no_common_degree
