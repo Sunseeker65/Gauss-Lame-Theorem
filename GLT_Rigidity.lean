@@ -2653,6 +2653,8 @@ theorem bloch_triple_derivative {M : ℝ → ℝ} {T U V : ℝ}
   obtain ⟨ha,hb,hc⟩ := K.exact_bloch k t
   unfold blochDet
   convert ((hp.mul ((hy.mul hc).sub (hz.mul hb))).sub (hq.mul ((hx.mul hc).sub (hz.mul ha)))).add (hr.mul ((hx.mul hb).sub (hy.mul ha))) using 1
+  dsimp
+  ring
 
 theorem bloch_triple_global {M : ℝ → ℝ} {T U V : ℝ}
     (I : RigidityBlochInvariant M T) (J : RigidityBlochInvariant M U) (K : RigidityBlochInvariant M V) (k b t : ℝ) :
