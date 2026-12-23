@@ -3722,12 +3722,12 @@ theorem bloch_energy_zero_transport (E F : ℝ → ℝ) (c b : ℝ)
   have hminus (t : ℝ) : HasDerivAt (fun u => Real.exp (-c*u)*E u)
       (Real.exp (-c*t)*(F t-c*E t)) t := by
     have hlin : HasDerivAt (fun u : ℝ => -c*u) (-c) t := by
-      simpa only [mul_one] using (hasDerivAt_id t).const_mul (-c)
+      simpa only [id_eq, mul_one] using (hasDerivAt_id t).const_mul (-c)
     convert hlin.exp.mul (hd t) using 1 <;> ring
   have hplus (t : ℝ) : HasDerivAt (fun u => Real.exp (c*u)*E u)
       (Real.exp (c*t)*(F t+c*E t)) t := by
     have hlin : HasDerivAt (fun u : ℝ => c*u) c t := by
-      simpa only [mul_one] using (hasDerivAt_id t).const_mul c
+      simpa only [id_eq, mul_one] using (hasDerivAt_id t).const_mul c
     convert hlin.exp.mul (hd t) using 1 <;> ring
   have hm : Antitone (fun u => Real.exp (-c*u)*E u) := by
     apply antitone_of_deriv_nonpos
