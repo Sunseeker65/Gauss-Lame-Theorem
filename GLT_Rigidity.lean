@@ -3702,6 +3702,90 @@ theorem bloch_bezout_spectrum_primitive_reduction {M : ℝ → ℝ} {T U V W : �
     bloch_global_division_primitive_at_base I s hs hdiv b x y z hp hq hr hprim,
     bloch_global_division_components I s hs hdiv⟩
 
+/-! R77: energy uniqueness for the realification of complex Bloch dynamics.
+The evaluation/jet transfer from real polynomial evaluations is a separate step. -/
+theorem bloch_complex_energy_bound (b p q r x y z : ℝ) :
+    |8*b*(p*y-x*q)| ≤ 4*|b|*(p^2+q^2+r^2+x^2+y^2+z^2) := by
+  have h : |2*(p*y-x*q)| ≤ p^2+q^2+x^2+y^2 := by
+    apply abs_le.mpr
+    constructor <;> nlinarith [sq_nonneg (p+y),sq_nonneg (p-y),sq_nonneg (x+q),sq_nonneg (x-q)]
+  have hh := mul_le_mul_of_nonneg_left h (show 0 ≤ 4*|b| by positivity)
+  calc
+    |8*b*(p*y-x*q)| = 4*|b|*|2*(p*y-x*q)| := by
+      rw [show 8*b*(p*y-x*q)=4*b*(2*(p*y-x*q)) by ring,abs_mul,abs_mul,abs_of_nonneg (show (0:ℝ) ≤ 4 by norm_num)]
+    _ ≤ 4*|b|*(p^2+q^2+x^2+y^2) := hh
+    _ ≤ _ := mul_le_mul_of_nonneg_left (by nlinarith [sq_nonneg r,sq_nonneg z]) (by positivity)
+
+theorem bloch_energy_zero_transport (E F : ℝ → ℝ) (c b : ℝ)
+    (hn : ∀ t, 0 ≤ E t) (hd : ∀ t, HasDerivAt E (F t) t)
+    (hb : ∀ t, |F t| ≤ c*E t) (hz : E b=0) : ∀ t, E t=0 := by
+  have hminus (t : ℝ) : HasDerivAt (fun u => Real.exp (-c*u)*E u)
+      (Real.exp (-c*t)*(F t-c*E t)) t := by
+    have he := ((hasDerivAt_id t).const_mul (-c)).exp
+    convert he.mul (hd t) using 1 <;> ring
+  have hplus (t : ℝ) : HasDerivAt (fun u => Real.exp (c*u)*E u)
+      (Real.exp (c*t)*(F t+c*E t)) t := by
+    have he := ((hasDerivAt_id t).const_mul c).exp
+    convert he.mul (hd t) using 1 <;> ring
+  have hm : Antitone (fun u => Real.exp (-c*u)*E u) := by
+    apply antitone_of_deriv_nonpos
+    · exact fun t => (hminus t).differentiableAt
+    · intro t
+      rw [(hminus t).deriv]
+      exact mul_nonpos_of_nonneg_of_nonpos (Real.exp_pos _).le (by linarith [(abs_le.mp (hb t)).2])
+  have hp : Monotone (fun u => Real.exp (c*u)*E u) := by
+    apply monotone_of_deriv_nonneg
+    · exact fun t => (hplus t).differentiableAt
+    · intro t
+      rw [(hplus t).deriv]
+      exact mul_nonneg (Real.exp_pos _).le (by linarith [(abs_le.mp (hb t)).1])
+  intro t
+  rcases le_total b t with h | h
+  · have hh := hm h
+    simp only [hz,mul_zero] at hh
+    exact le_antisymm (nonpos_of_mul_nonpos_left hh (Real.exp_pos _)) (hn t)
+  · have hh := hp h
+    simp only [hz,mul_zero] at hh
+    exact le_antisymm (nonpos_of_mul_nonpos_left hh (Real.exp_pos _)) (hn t)
+
+theorem bloch_realified_energy_derivative (M p q r x y z : ℝ → ℝ) (a b t : ℝ)
+    (hp : HasDerivAt p (-2*a*q t+2*b*y t) t)
+    (hq : HasDerivAt q (2*a*p t-2*b*x t-2*M t*r t) t)
+    (hr : HasDerivAt r (2*M t*q t) t)
+    (hx : HasDerivAt x (-2*a*y t-2*b*q t) t)
+    (hy : HasDerivAt y (2*a*x t+2*b*p t-2*M t*z t) t)
+    (hz : HasDerivAt z (2*M t*y t) t) :
+    HasDerivAt (fun u => p u^2+q u^2+r u^2+x u^2+y u^2+z u^2)
+      (8*b*(p t*y t-x t*q t)) t := by
+  convert (((((hp.pow 2).add (hq.pow 2)).add (hr.pow 2)).add (hx.pow 2)).add (hy.pow 2)).add (hz.pow 2) using 1
+  ring
+
+theorem bloch_realified_zero_unique (M p q r x y z : ℝ → ℝ) (a b s : ℝ)
+    (hp : ∀ t, HasDerivAt p (-2*a*q t+2*b*y t) t)
+    (hq : ∀ t, HasDerivAt q (2*a*p t-2*b*x t-2*M t*r t) t)
+    (hr : ∀ t, HasDerivAt r (2*M t*q t) t)
+    (hx : ∀ t, HasDerivAt x (-2*a*y t-2*b*q t) t)
+    (hy : ∀ t, HasDerivAt y (2*a*x t+2*b*p t-2*M t*z t) t)
+    (hz : ∀ t, HasDerivAt z (2*M t*y t) t)
+    (h0 : p s=0 ∧ q s=0 ∧ r s=0 ∧ x s=0 ∧ y s=0 ∧ z s=0) :
+    ∀ t, p t=0 ∧ q t=0 ∧ r t=0 ∧ x t=0 ∧ y t=0 ∧ z t=0 := by
+  have h := bloch_energy_zero_transport
+    (fun u => p u^2+q u^2+r u^2+x u^2+y u^2+z u^2)
+    (fun u => 8*b*(p u*y u-x u*q u)) (4*|b|) s
+    (fun t => by positivity)
+    (fun t => bloch_realified_energy_derivative M p q r x y z a b t (hp t) (hq t) (hr t) (hx t) (hy t) (hz t))
+    (fun t => bloch_complex_energy_bound b (p t) (q t) (r t) (x t) (y t) (z t))
+    (by obtain ⟨h1,h2,h3,h4,h5,h6⟩ := h0; simp [h1,h2,h3,h4,h5,h6])
+  intro t
+  have he := h t
+  have h1 : p t^2=0 := by nlinarith [sq_nonneg (q t),sq_nonneg (r t),sq_nonneg (x t),sq_nonneg (y t),sq_nonneg (z t)]
+  have h2 : q t^2=0 := by nlinarith [sq_nonneg (p t),sq_nonneg (r t),sq_nonneg (x t),sq_nonneg (y t),sq_nonneg (z t)]
+  have h3 : r t^2=0 := by nlinarith [sq_nonneg (p t),sq_nonneg (q t),sq_nonneg (x t),sq_nonneg (y t),sq_nonneg (z t)]
+  have h4 : x t^2=0 := by nlinarith [sq_nonneg (p t),sq_nonneg (q t),sq_nonneg (r t),sq_nonneg (y t),sq_nonneg (z t)]
+  have h5 : y t^2=0 := by nlinarith [sq_nonneg (p t),sq_nonneg (q t),sq_nonneg (r t),sq_nonneg (x t),sq_nonneg (z t)]
+  have h6 : z t^2=0 := by nlinarith [sq_nonneg (p t),sq_nonneg (q t),sq_nonneg (r t),sq_nonneg (x t),sq_nonneg (y t)]
+  exact ⟨pow_eq_zero h1,pow_eq_zero h2,pow_eq_zero h3,pow_eq_zero h4,pow_eq_zero h5,pow_eq_zero h6⟩
+
 end GLTRigidity
 
 #print axioms GLTRigidity.kdv_energy_forward
@@ -4122,3 +4206,8 @@ end GLTRigidity
 #print axioms GLTRigidity.bezout_of_divisor
 #print axioms GLTRigidity.bloch_bezout_spectrum_transport
 #print axioms GLTRigidity.bloch_bezout_spectrum_primitive_reduction
+
+#print axioms GLTRigidity.bloch_complex_energy_bound
+#print axioms GLTRigidity.bloch_energy_zero_transport
+#print axioms GLTRigidity.bloch_realified_energy_derivative
+#print axioms GLTRigidity.bloch_realified_zero_unique
