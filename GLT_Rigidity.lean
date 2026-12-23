@@ -1403,9 +1403,12 @@ theorem rank_one_factor_derivative (a v q w : ℝ → ℝ) (s K P t A V : ℝ)
   have fx : q = (fun x => s*a x^2) := funext hx
   have fy : w = (fun x => 2*s*a x*v x) := funext hy
   have fz : (fun x => spectralB (q x) K P) = (fun x => s*v x^2) := funext hz
-  have dx := (ha.pow 2).const_mul s
-  have dy := (ha.const_mul (2*s)).mul hv
-  have dz := (hv.pow 2).const_mul s
+  have dx : HasDerivAt (fun x => s*a x^2) (2*s*a t*A) t := by
+    convert (ha.pow 2).const_mul s using 1 <;> simp [Pi.pow_apply] <;> ring
+  have dy : HasDerivAt (fun x => 2*s*a x*v x) (2*s*A*v t+2*s*a t*V) t := by
+    convert (ha.const_mul (2*s)).mul hv using 1 <;> simp [Pi.mul_apply]
+  have dz : HasDerivAt (fun x => s*v x^2) (2*s*v t*V) t := by
+    convert (hv.pow 2).const_mul s using 1 <;> simp [Pi.pow_apply] <;> ring
   rw [← fx] at dx
   rw [← fy] at dy
   rw [← fz] at dz
@@ -1417,9 +1420,9 @@ theorem rank_one_factor_derivative (a v q w : ℝ → ℝ) (s K P t A V : ℝ)
   · rw [hy t] at ex
     nlinarith only [ex]
   · have h := spectral_rank_one_evolution (q t) K P
-    rw [hx t, hz t] at h
-    rw [hx t] at ey
-    nlinarith only [ey,h]
+    rw [hz t] at h
+    have hh : (q t-K)*q t = (q t-K)*(s*a t^2) := congrArg (fun z : ℝ => (q t-K)*z) (hx t)
+    nlinarith only [ey,h,hh]
   · rw [hy t] at ez
     nlinarith only [ez]
 
@@ -1468,6 +1471,224 @@ theorem intrinsic_ivp_unique (a v r u q w : ℝ → ℝ) (K P b : ℝ)
   constructor
   · funext t; simpa [← hc1] using (hc t).1
   · funext t; simpa [← hc1] using (hc t).2
+
+/-! R38: normalized spectral projector, regular even at zeros of q. -/
+theorem normalized_projector_trace (x z : ℝ) (h : x+z ≠ 0) :
+    x/(x+z)+z/(x+z)=1 := by
+  rw [← add_div, div_self h]
+
+theorem normalized_projector_diagonal (x y z : ℝ) (h : x+z ≠ 0)
+    (hd : x*z=y^2) : (x/(x+z))^2+(y/(x+z))^2=x/(x+z) := by
+  field_simp [h]
+  linear_combination -hd
+
+theorem normalized_projector_offdiagonal (x y z : ℝ) (h : x+z ≠ 0) :
+    (x/(x+z))*(y/(x+z))+(y/(x+z))*(z/(x+z))=y/(x+z) := by
+  field_simp [h]
+  ring
+
+theorem normalized_projector_complement (x y z : ℝ) (h : x+z ≠ 0)
+    (hd : x*z=y^2) : (z/(x+z))^2+(y/(x+z))^2=z/(x+z) := by
+  field_simp [h]
+  linear_combination -hd
+
+theorem normalized_projector_nonnegative (x y z : ℝ) (h : x+z ≠ 0)
+    (hd : x*z=y^2) : 0 ≤ x/(x+z) ∧ 0 ≤ z/(x+z) := by
+  constructor
+  · rw [← normalized_projector_diagonal x y z h hd]; positivity
+  · rw [← normalized_projector_complement x y z h hd]; positivity
+
+/-! R39: global pointwise spectral factorization with intrinsic trace normalization. -/
+theorem spectral_projector_factor (q w K P : ℝ) (hP : P ≠ 0)
+    (he : w^2=spectralCubic K P q) :
+    ∃ a v : ℝ, q=(q+spectralB q K P)*a^2 ∧
+      w/2=(q+spectralB q K P)*a*v ∧
+      spectralB q K P=(q+spectralB q K P)*v^2 := by
+  have ht := spectral_trace_nonzero q w K P hP he
+  have hd := spectral_rank_one_determinant q w K P he
+  apply rank_one_signed_factor _ _ _ _ ht (by linarith only [hd])
+  rw [div_self ht]
+  norm_num
+
+theorem spectral_projector_unit_factor (q w K P : ℝ) (hP : P ≠ 0)
+    (he : w^2=spectralCubic K P q) :
+    ∃ a v : ℝ, a^2+v^2=1 ∧ q=(q+spectralB q K P)*a^2 ∧
+      w/2=(q+spectralB q K P)*a*v ∧
+      spectralB q K P=(q+spectralB q K P)*v^2 := by
+  obtain ⟨a,v,ha,hav,hv⟩ := spectral_projector_factor q w K P hP he
+  have ht := spectral_trace_nonzero q w K P hP he
+  have hh : (q+spectralB q K P)*(a^2+v^2-1)=0 := by
+    linear_combination -ha-hv
+  have hn := (mul_eq_zero.mp hh).resolve_left ht
+  exact ⟨a,v,by linarith,ha,hav,hv⟩
+
+/-! R40: angular evolution without division by either amplitude component. -/
+theorem phase_angular_numerator (a v k : ℝ) :
+    a*(k*a)-v*v=k*a^2-v^2 := by ring
+
+theorem phase_angular_spectral (a v q B s k : ℝ) (hs : s ≠ 0)
+    (ha : q=s*a^2) (hv : B=s*v^2) :
+    (k*q-B)/s=k*a^2-v^2 := by
+  apply (div_eq_iff hs).2
+  linear_combination k*ha-hv
+
+theorem phase_angular_trace (a v q B s k : ℝ) (hs : s ≠ 0)
+    (hn : a^2+v^2 ≠ 0) (ha : q=s*a^2) (hv : B=s*v^2) :
+    (k*q-B)/(q+B)=(k*a^2-v^2)/(a^2+v^2) := by
+  rw [ha,hv]
+  have ht : s*a^2+s*v^2 ≠ 0 := by
+    rw [← mul_add]; exact mul_ne_zero hs hn
+  apply (div_eq_div_iff ht hn).2
+  ring
+
+/-! R41: intrinsic reconstruction is unique whenever the linear IVP exists. -/
+theorem intrinsic_ivp_exists_unique_pair (q w : ℝ → ℝ) (K P b : ℝ)
+    (hP : P ≠ 0) (hq : ∀ t, HasDerivAt q (w t) t)
+    (hw : ∀ t, HasDerivAt w (3*q t^2-4*K*q t-4*P) t)
+    (hqb : q b=0) (hwb : w b=0)
+    (hex : ∃ a v : ℝ → ℝ, a b=0 ∧ v b=1 ∧
+      (∀ t, HasDerivAt a (v t) t) ∧ (∀ t, HasDerivAt v ((q t-K)*a t) t)) :
+    ∃! p : (ℝ → ℝ) × (ℝ → ℝ), p.1 b=0 ∧ p.2 b=1 ∧
+      (∀ t, HasDerivAt p.1 (p.2 t) t) ∧
+      (∀ t, HasDerivAt p.2 ((q t-K)*p.1 t) t) ∧
+      (∀ t, q t= -2*P*p.1 t^2 ∧ p.2 t^2=1-K*p.1 t^2-P*p.1 t^4) := by
+  obtain ⟨a,v,ha0,hv1,ha,hv,hrec⟩ := intrinsic_ivp_reconstruction q w K P b hP hq hw hqb hwb hex
+  refine ⟨(a,v),⟨ha0,hv1,ha,hv,hrec⟩,?_⟩
+  rintro ⟨r,u⟩ ⟨hr0,hu1,hr,hu,_⟩
+  obtain ⟨h1,h2⟩ := intrinsic_ivp_unique r u a v q w K P b hP hq hw hqb hwb hr hu ha hv hr0 ha0 hu1 hv1
+  exact Prod.ext h1 h2
+
+/-! R42: global lift via an integrated regular angle. -/
+theorem intrinsic_global_ivp (q w : ℝ → ℝ) (K P b : ℝ)
+    (hP : P ≠ 0) (hq : ∀ t, HasDerivAt q (w t) t)
+    (hw : ∀ t, HasDerivAt w (3*q t^2-4*K*q t-4*P) t)
+    (hqb : q b=0) (hwb : w b=0) :
+    ∃ a v : ℝ → ℝ, a b=0 ∧ v b=1 ∧
+      (∀ t, HasDerivAt a (v t) t) ∧ (∀ t, HasDerivAt v ((q t-K)*a t) t) := by
+  let B := fun t => spectralB (q t) K P
+  let D := fun t => q t+B t
+  let s : ℝ := -2*P
+  have hs : s ≠ 0 := by dsimp [s]; exact mul_ne_zero (by norm_num) hP
+  have he := spectral_energy_from_boundary q w K P b hq hw hqb hwb
+  have hD : ∀ t, D t ≠ 0 := fun t => spectral_trace_nonzero (q t) (w t) K P hP (he t)
+  have hBd : ∀ t, HasDerivAt B ((q t-K)*w t) t := fun t => spectralB_deriv q t (w t) K P (hq t)
+  have hDd : ∀ t, HasDerivAt D (w t+(q t-K)*w t) t := fun t => (hq t).add (hBd t)
+  have hDb : D b=s := by simp [D,B,s,spectralB,hqb]
+  have hcD : Continuous D := continuous_iff_continuousAt.mpr fun t => (hDd t).continuousAt
+  have hpos : ∀ t, 0 < D t/s := by
+    intro t
+    have hc : Continuous (fun x => D x/s) := hcD.div_const s
+    have hb : D b/s=1 := by rw [hDb,div_self hs]
+    by_contra! hn
+    have hnz : D t/s ≠ 0 := div_ne_zero (hD t) hs
+    have ht : D t/s < 0 := lt_of_le_of_ne hn hnz
+    rcases le_total b t with h | h
+    · obtain ⟨x,_,hx⟩ := intermediate_value_Icc' h hc.continuousOn (show (0:ℝ) ∈ Set.Icc (D t/s) (D b/s) from ⟨ht.le,by rw [hb]; norm_num⟩)
+      exact (div_ne_zero (hD x) hs) hx
+    · obtain ⟨x,_,hx⟩ := intermediate_value_Icc h hc.continuousOn (show (0:ℝ) ∈ Set.Icc (D t/s) (D b/s) from ⟨ht.le,by rw [hb]; norm_num⟩)
+      exact (div_ne_zero (hD x) hs) hx
+  let X := fun t => (q t-B t)/D t
+  let Y := fun t => w t/D t
+  let O := fun t => ((q t-K)*q t-B t)/D t
+  have hcq : Continuous q := continuous_iff_continuousAt.mpr fun t => (hq t).continuousAt
+  have hcB : Continuous B := continuous_iff_continuousAt.mpr fun t => (hBd t).continuousAt
+  have hcO : Continuous O := (((hcq.sub continuous_const).mul hcq).sub hcB).div hcD hD
+  have hxy : ∀ t, HasDerivAt X (-2*O t*Y t) t ∧ HasDerivAt Y (2*O t*X t) t := by
+    intro t
+    have hE : w t^2=4*q t*B t := by
+      have h := he t
+      unfold spectralCubic at h
+      dsimp [B,spectralB]
+      linarith
+    constructor
+    · convert ((hq t).sub (hBd t)).div (hDd t) (hD t) using 1
+      dsimp [O,Y,D]
+      field_simp [show q t+B t ≠ 0 from hD t]
+      <;> ring
+    · convert (hw t).div (hDd t) (hD t) using 1
+      dsimp [O,X,D]
+      field_simp [show q t+B t ≠ 0 from hD t]
+      dsimp [B,spectralB] at hE ⊢
+      nlinarith only [hE, congrArg (fun x : ℝ => (q t-K+1)*x) hE]
+  let θ := fun t => ∫ x in b..t, O x
+  have hθ : ∀ t, HasDerivAt θ (O t) t := by
+    intro t
+    apply intervalIntegral.integral_hasDerivAt_right (hcO.intervalIntegrable b t)
+    all_goals first | exact hcO.continuousAt | exact hcO.stronglyMeasurable.stronglyMeasurableAtFilter
+  let c := fun t => Real.cos (2*θ t)
+  let d := fun t => Real.sin (2*θ t)
+  have hcd : ∀ t, HasDerivAt c (-2*O t*d t) t ∧ HasDerivAt d (2*O t*c t) t := by
+    intro t
+    constructor
+    · convert ((hθ t).const_mul 2).cos using 1 <;> dsimp [d] <;> ring
+    · convert ((hθ t).const_mul 2).sin using 1 <;> dsimp [c] <;> ring
+  have hrot1 : ∀ t, HasDerivAt (fun x => X x*c x+Y x*d x) 0 t := by
+    intro t
+    convert (((hxy t).1.mul (hcd t).1).add ((hxy t).2.mul (hcd t).2)) using 1 <;> ring
+  have hrot2 : ∀ t, HasDerivAt (fun x => Y x*c x-X x*d x) 0 t := by
+    intro t
+    convert (((hxy t).2.mul (hcd t).1).sub ((hxy t).1.mul (hcd t).2)) using 1 <;> ring
+  have hXb : X b = -1 := by dsimp [X]; rw [hqb,hDb]; have h : B b=s := by simp [B,s,spectralB,hqb]; rw [h]; field_simp
+  have hYb : Y b = 0 := by simp [Y,hwb]
+  have hcb : c b=1 := by simp [c,θ]
+  have hdb : d b=0 := by simp [d,θ]
+  have hrot : ∀ t, X t= -c t ∧ Y t= -d t := by
+    intro t
+    have h1 := rigidity_global_const _ hrot1 t b
+    have h2 := rigidity_global_const _ hrot2 t b
+    rw [hXb,hYb,hcb,hdb] at h1 h2
+    have hn : c t^2+d t^2=1 := by dsimp [c,d]; nlinarith [Real.sin_sq_add_cos_sq (2*θ t)]
+    constructor
+    · linear_combination c t*h1-d t*h2-X t*hn
+    · linear_combination d t*h1+c t*h2-Y t*hn
+  let r := fun t => Real.sqrt (D t/s)
+  let a := fun t => -r t*Real.sin (θ t)
+  let v := fun t => r t*Real.cos (θ t)
+  have hr2 : ∀ t, r t^2=D t/s := fun t => Real.sq_sqrt (hpos t).le
+  have hrd : ∀ t, HasDerivAt r ((w t+(q t-K)*w t)/s/(2*r t)) t := by
+    intro t
+    exact ((hDd t).div_const s).sqrt (ne_of_gt (hpos t))
+  have had : ∀ t, HasDerivAt a (-( (w t+(q t-K)*w t)/s/(2*r t))*Real.sin (θ t)-r t*(Real.cos (θ t)*O t)) t := by
+    intro t
+    convert ((hrd t).neg.mul (hθ t).sin) using 1 <;> ring
+  have hvd : ∀ t, HasDerivAt v (((w t+(q t-K)*w t)/s/(2*r t))*Real.cos (θ t)-r t*(Real.sin (θ t)*O t)) t := by
+    intro t
+    convert ((hrd t).mul (hθ t).cos) using 1 <;> ring
+  have hfac : ∀ t, q t=s*a t^2 ∧ w t=2*s*a t*v t ∧ B t=s*v t^2 := by
+    intro t
+    obtain ⟨hx,hy⟩ := hrot t
+    have hxx : q t-B t= -c t*D t := (div_eq_iff (hD t)).mp hx
+    have hyy : w t= -d t*D t := (div_eq_iff (hD t)).mp hy
+    have hr := (eq_div_iff hs).mp (hr2 t)
+    have hn := Real.sin_sq_add_cos_sq (θ t)
+    dsimp [c] at hxx
+    dsimp [d] at hyy
+    rw [Real.cos_two_mul] at hxx
+    rw [Real.sin_two_mul] at hyy
+    dsimp [a,v]
+    have hq' : q t=s*r t^2*Real.sin (θ t)^2 := by
+      have hsum : D t=q t+B t := rfl
+      linear_combination (hxx - hsum + D t*hn + 2*Real.sin (θ t)^2*hr)/2
+    refine ⟨by nlinarith only [hq'],?_,?_⟩
+    · rw [← hr] at hyy
+      nlinarith only [hyy]
+    · have hsum : D t=q t+B t := rfl
+      linear_combination -hr-hsum-hq'+s*r t^2*hn
+  have hder := rank_one_global_differential_lift a v q w _ _ s K P hs hP had hvd hq hw he (fun t => (hfac t).1) (fun t => (hfac t).2.1) (fun t => (hfac t).2.2)
+  refine ⟨a,v,?_,?_,fun t => (hder t).1,fun t => (hder t).2⟩
+  · simp [a,θ]
+  · simp [v,r,θ,hDb,hs]
+
+theorem intrinsic_global_exists_unique (q w : ℝ → ℝ) (K P b : ℝ)
+    (hP : P ≠ 0) (hq : ∀ t, HasDerivAt q (w t) t)
+    (hw : ∀ t, HasDerivAt w (3*q t^2-4*K*q t-4*P) t)
+    (hqb : q b=0) (hwb : w b=0) :
+    ∃! p : (ℝ → ℝ) × (ℝ → ℝ), p.1 b=0 ∧ p.2 b=1 ∧
+      (∀ t, HasDerivAt p.1 (p.2 t) t) ∧
+      (∀ t, HasDerivAt p.2 ((q t-K)*p.1 t) t) ∧
+      (∀ t, q t= -2*P*p.1 t^2 ∧ p.2 t^2=1-K*p.1 t^2-P*p.1 t^4) := by
+  exact intrinsic_ivp_exists_unique_pair q w K P b hP hq hw hqb hwb
+    (intrinsic_global_ivp q w K P b hP hq hw hqb hwb)
 
 end GLTRigidity
 
@@ -1656,3 +1877,18 @@ end GLTRigidity
 #print axioms GLTRigidity.rank_one_global_differential_lift
 #print axioms GLTRigidity.intrinsic_ivp_reconstruction
 #print axioms GLTRigidity.intrinsic_ivp_unique
+
+#print axioms GLTRigidity.normalized_projector_trace
+#print axioms GLTRigidity.normalized_projector_diagonal
+#print axioms GLTRigidity.normalized_projector_offdiagonal
+#print axioms GLTRigidity.normalized_projector_complement
+#print axioms GLTRigidity.normalized_projector_nonnegative
+#print axioms GLTRigidity.spectral_projector_factor
+#print axioms GLTRigidity.spectral_projector_unit_factor
+#print axioms GLTRigidity.phase_angular_numerator
+#print axioms GLTRigidity.phase_angular_spectral
+#print axioms GLTRigidity.phase_angular_trace
+#print axioms GLTRigidity.intrinsic_ivp_exists_unique_pair
+
+#print axioms GLTRigidity.intrinsic_global_ivp
+#print axioms GLTRigidity.intrinsic_global_exists_unique
