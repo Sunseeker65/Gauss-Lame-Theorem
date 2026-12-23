@@ -4400,6 +4400,129 @@ theorem bloch_primitive_iff_of_separation {M : ℝ → ℝ} {T : ℝ}
     PrimitiveBlochTriple (I.P s) (I.Q s) (I.R s) ↔ PrimitiveBlochTriple (I.P t) (I.Q t) (I.R t) :=
   bloch_divisor_transport_primitive_iff I (bloch_divisor_transport_of_separation I hsep) s t
 
+/-! R90: algebraic separation by induction on complex polynomial degree. -/
+noncomputable def blochComplexShift (c : ℂ) : Polynomial ℂ →+* Polynomial ℂ :=
+  Polynomial.eval₂RingHom Polynomial.C (Polynomial.X + Polynomial.C c)
+
+theorem bloch_complex_shift_X_sub (c : ℂ) :
+    blochComplexShift c (Polynomial.X - Polynomial.C c) = Polynomial.X := by
+  simp [blochComplexShift]
+
+theorem bloch_complex_shift_map (c : ℂ) (p : Polynomial ℝ) :
+    blochComplexShift c (p.map Complex.ofRealHom) = blochShiftHom c p := by
+  induction p using Polynomial.induction_on' with
+  | add p q hp hq => simp [map_add, hp, hq]
+  | monomial n a => simp [Polynomial.monomial_eq_C_mul_X, blochComplexShift, blochShiftHom]
+
+theorem bloch_complex_shift_coeff_zero (c : ℂ) (p : Polynomial ℂ) :
+    (blochComplexShift c p).coeff 0 = p.eval c := by
+  induction p using Polynomial.induction_on' with
+  | add p q hp hq => simp [map_add, hp, hq]
+  | monomial n a =>
+    simp [Polynomial.monomial_eq_C_mul_X, blochComplexShift, Polynomial.coeff_zero_eq_eval_zero]
+
+theorem bloch_complex_shift_linear_dvd (c : ℂ) (p : Polynomial ℂ)
+    (h : Polynomial.X ∣ blochComplexShift c p) : Polynomial.X - Polynomial.C c ∣ p := by
+  have hz : (blochComplexShift c p).coeff 0 = 0 := by
+    obtain ⟨q,hq⟩ := h
+    rw [hq]
+    simp
+  rw [bloch_complex_shift_coeff_zero] at hz
+  exact Polynomial.dvd_iff_isRoot.mpr hz
+
+theorem bloch_complex_shift_separation (g p : Polynomial ℂ) (hg : g ≠ 0)
+    (h : ∀ (c : ℂ) (N : ℕ), Polynomial.X^N ∣ blochComplexShift c g →
+      Polynomial.X^N ∣ blochComplexShift c p) : g ∣ p := by
+  induction hn : g.natDegree using Nat.strong_induction_on generalizing g p with
+  | h n ih =>
+    by_cases hz : g.natDegree = 0
+    · have he : g = Polynomial.C (g.coeff 0) := by exact?
+      have hc : g.coeff 0 ≠ 0 := by
+        intro hc
+        apply hg
+        rw [he,hc,map_zero]
+      refine ⟨Polynomial.C (g.coeff 0)⁻¹ * p, ?_⟩
+      rw [he, ← mul_assoc, ← map_mul, mul_inv_cancel₀ hc, map_one, one_mul]
+    · have hr : ∃ c : ℂ, g.IsRoot c := by exact?
+      obtain ⟨c,hc⟩ := hr
+      obtain ⟨q,hq⟩ := Polynomial.dvd_iff_isRoot.mpr hc
+      have hq0 : q ≠ 0 := by
+        intro e
+        apply hg
+        simp [hq,e]
+      have hd : q.natDegree < n := by
+        have he : g.natDegree = 1 + q.natDegree := by
+          rw [hq, Polynomial.natDegree_mul (by simp) hq0]
+          simp
+        omega
+      have hx : Polynomial.X ∣ blochComplexShift c g := by
+        rw [hq,map_mul,bloch_complex_shift_X_sub]
+        exact dvd_mul_right _ _
+      obtain ⟨r,hr⟩ := bloch_complex_shift_linear_dvd c p (h c 1 (by simpa using hx))
+      have ht : ∀ (a : ℂ) (N : ℕ), Polynomial.X^N ∣ blochComplexShift a q →
+          Polynomial.X^N ∣ blochComplexShift a r := by
+        intro a N ha
+        by_cases e : a = c
+        · subst a
+          have hb : Polynomial.X^(N+1) ∣ blochComplexShift c g := by
+            rw [hq,map_mul,bloch_complex_shift_X_sub,pow_succ']
+            exact mul_dvd_mul_left _ ha
+          have hh := h c (N+1) hb
+          rw [hr,map_mul,bloch_complex_shift_X_sub,pow_succ'] at hh
+          exact (mul_dvd_mul_iff_left (by simp : (Polynomial.X : Polynomial ℂ) ≠ 0)).mp hh
+        · have hb : Polynomial.X^N ∣ blochComplexShift a g := by
+            rw [hq,map_mul]
+            exact dvd_mul_of_dvd_right ha _
+          have hh := h a N hb
+          rw [hr,map_mul] at hh
+          have hu : IsCoprime (Polynomial.X : Polynomial ℂ) (blochComplexShift a (Polynomial.X - Polynomial.C c)) := by
+            have hne : a-c ≠ 0 := sub_ne_zero.mpr e
+            refine ⟨-Polynomial.C (a-c)⁻¹, Polynomial.C (a-c)⁻¹, ?_⟩
+            have he : blochComplexShift a (Polynomial.X - Polynomial.C c) = Polynomial.X + Polynomial.C (a-c) := by
+              simp [blochComplexShift, map_sub]; ring
+            rw [he]
+            calc
+              -Polynomial.C (a-c)⁻¹ * Polynomial.X + Polynomial.C (a-c)⁻¹ * (Polynomial.X + Polynomial.C (a-c)) = Polynomial.C (a-c)⁻¹ * Polynomial.C (a-c) := by ring
+              _ = 1 := by rw [← map_mul, inv_mul_cancel₀ hne, map_one]
+          exact (hu.pow_left N).dvd_of_dvd_mul_left hh
+      obtain ⟨v,hv⟩ := ih q.natDegree hd q r hq0 ht rfl
+      refine ⟨v,?_⟩
+      rw [hq,hr,hv]; ring
+
+theorem bloch_shift_divisor_separation : BlochShiftDivisorSeparation := by
+  intro g p hg h
+  have hg' : g.map Complex.ofRealHom ≠ 0 := by
+    intro hz
+    apply hg
+    exact (Polynomial.map_injective Complex.ofRealHom Complex.ofReal_injective) (by simpa using hz)
+  have hd : g.map Complex.ofRealHom ∣ p.map Complex.ofRealHom := by
+    apply bloch_complex_shift_separation _ _ hg'
+    intro c N hc
+    rw [bloch_complex_shift_map] at hc ⊢
+    exact h c N hc
+  exact?
+
+theorem bloch_global_divisor_transport {M : ℝ → ℝ} {T : ℝ}
+    (I : RigidityBlochInvariant M T) : BlochDivisorTransport I :=
+  bloch_divisor_transport_of_separation I bloch_shift_divisor_separation
+
+theorem bloch_global_primitive_normalization {M : ℝ → ℝ} {T : ℝ}
+    (I : RigidityBlochInvariant M T) (s : ℝ) :
+    ∃ (g : Polynomial ℝ) (J : RigidityBlochInvariant M T), (∀ k : ℝ, g.eval k ≠ 0) ∧
+      (∀ t, PrimitiveBlochTriple (J.P t) (J.Q t) (J.R t)) ∧
+      ∀ t, I.P t=g*J.P t ∧ I.Q t=g*J.Q t ∧ I.R t=g*J.R t :=
+  bloch_global_primitive_of_separation I bloch_shift_divisor_separation s
+
+theorem bloch_global_common_divisors_iff {M : ℝ → ℝ} {T : ℝ}
+    (I : RigidityBlochInvariant M T) (g : Polynomial ℝ) (s t : ℝ) :
+    (g ∣ I.P s ∧ g ∣ I.Q s ∧ g ∣ I.R s) ↔ (g ∣ I.P t ∧ g ∣ I.Q t ∧ g ∣ I.R t) :=
+  bloch_common_divisors_iff_of_separation I bloch_shift_divisor_separation g s t
+
+theorem bloch_global_primitive_iff {M : ℝ → ℝ} {T : ℝ}
+    (I : RigidityBlochInvariant M T) (s t : ℝ) :
+    PrimitiveBlochTriple (I.P s) (I.Q s) (I.R s) ↔ PrimitiveBlochTriple (I.P t) (I.Q t) (I.R t) :=
+  bloch_primitive_iff_of_separation I bloch_shift_divisor_separation s t
+
 end GLTRigidity
 
 #print axioms GLTRigidity.kdv_energy_forward
@@ -4883,3 +5006,14 @@ end GLTRigidity
 #print axioms GLTRigidity.bloch_global_primitive_of_separation
 #print axioms GLTRigidity.bloch_common_divisors_iff_of_separation
 #print axioms GLTRigidity.bloch_primitive_iff_of_separation
+
+#print axioms GLTRigidity.bloch_complex_shift_X_sub
+#print axioms GLTRigidity.bloch_complex_shift_map
+#print axioms GLTRigidity.bloch_complex_shift_coeff_zero
+#print axioms GLTRigidity.bloch_complex_shift_linear_dvd
+#print axioms GLTRigidity.bloch_complex_shift_separation
+#print axioms GLTRigidity.bloch_shift_divisor_separation
+#print axioms GLTRigidity.bloch_global_divisor_transport
+#print axioms GLTRigidity.bloch_global_primitive_normalization
+#print axioms GLTRigidity.bloch_global_common_divisors_iff
+#print axioms GLTRigidity.bloch_global_primitive_iff
