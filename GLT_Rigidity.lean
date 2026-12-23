@@ -3461,6 +3461,140 @@ theorem bloch_global_division_primitive_at_base {M : ℝ → ℝ} {T : ℝ}
   rw [e1,e2,e3]
   exact h
 
+/-! R75: conserved polynomial pairings and determinant certificates for
+ global divisibility and primitive normalization. Auxiliary frames are explicit
+ hypotheses; their existence is not asserted. -/
+noncomputable def polyPair (p q r x y z : Polynomial ℝ) : Polynomial ℝ := p*x+q*y+r*z
+
+noncomputable def polyTriple (p q r x y z a b c : Polynomial ℝ) : Polynomial ℝ :=
+  p*(y*c-z*b)-q*(x*c-z*a)+r*(x*b-y*a)
+
+theorem polyPair_factor (g p q r x y z : Polynomial ℝ) :
+    polyPair (g*p) (g*q) (g*r) x y z = g*polyPair p q r x y z := by
+  unfold polyPair
+  ring
+
+theorem polyTriple_factor (g p q r x y z a b c : Polynomial ℝ) :
+    polyTriple (g*p) (g*q) (g*r) x y z a b c = g*polyTriple p q r x y z a b c := by
+  unfold polyTriple
+  ring
+
+theorem polyTriple_conserved {M : ℝ → ℝ} {T U V : ℝ}
+    (I : RigidityBlochInvariant M T) (J : RigidityBlochInvariant M U)
+    (K : RigidityBlochInvariant M V) (b t : ℝ) :
+    polyTriple (I.P t) (I.Q t) (I.R t) (J.P t) (J.Q t) (J.R t) (K.P t) (K.Q t) (K.R t) =
+    polyTriple (I.P b) (I.Q b) (I.R b) (J.P b) (J.Q b) (J.R b) (K.P b) (K.Q b) (K.R b) := by
+  apply Polynomial.funext
+  intro k
+  simpa only [polyTriple, blochDet, Polynomial.eval_add, Polynomial.eval_sub, Polynomial.eval_mul] using
+    bloch_triple_global I J K k b t
+
+theorem polyPair_conserved {M : ℝ → ℝ} {T U : ℝ}
+    (I : RigidityBlochInvariant M T) (J : RigidityBlochInvariant M U) (b t : ℝ) :
+    polyPair (I.P t) (I.Q t) (I.R t) (J.P t) (J.Q t) (J.R t) =
+    polyPair (I.P b) (I.Q b) (I.R b) (J.P b) (J.Q b) (J.R b) := by
+  exact bloch_joint_polynomial I J t b
+
+theorem polyPair_divisor_transport {M : ℝ → ℝ} {T U : ℝ}
+    (I : RigidityBlochInvariant M T) (J : RigidityBlochInvariant M U) (g : Polynomial ℝ) (b t : ℝ)
+    (hp : g ∣ I.P b) (hq : g ∣ I.Q b) (hr : g ∣ I.R b) :
+    g ∣ polyPair (I.P t) (I.Q t) (I.R t) (J.P t) (J.Q t) (J.R t) := by
+  obtain ⟨p,hp⟩ := hp
+  obtain ⟨q,hq⟩ := hq
+  obtain ⟨r,hr⟩ := hr
+  rw [polyPair_conserved I J b t,hp,hq,hr,polyPair_factor]
+  exact dvd_mul_right _ _
+
+theorem polyTriple_divisor_transport {M : ℝ → ℝ} {T U V : ℝ}
+    (I : RigidityBlochInvariant M T) (J : RigidityBlochInvariant M U) (K : RigidityBlochInvariant M V)
+    (g : Polynomial ℝ) (b t : ℝ) (hp : g ∣ I.P b) (hq : g ∣ I.Q b) (hr : g ∣ I.R b) :
+    g ∣ polyTriple (I.P t) (I.Q t) (I.R t) (J.P t) (J.Q t) (J.R t) (K.P t) (K.Q t) (K.R t) := by
+  obtain ⟨p,hp⟩ := hp
+  obtain ⟨q,hq⟩ := hq
+  obtain ⟨r,hr⟩ := hr
+  rw [polyTriple_conserved I J K b t,hp,hq,hr,polyTriple_factor]
+  exact dvd_mul_right _ _
+
+theorem polyPair_unit_primitive (p q r x y z : Polynomial ℝ)
+    (h : polyPair p q r x y z=1) : PrimitiveBlochTriple p q r := by
+  refine ⟨x,y,z,?_⟩
+  unfold polyPair at h
+  linear_combination h
+
+theorem polyTriple_unit_primitive (p q r x y z a b c : Polynomial ℝ)
+    (h : polyTriple p q r x y z a b c=1) : PrimitiveBlochTriple p q r := by
+  refine ⟨y*c-z*b,z*a-x*c,x*b-y*a,?_⟩
+  unfold polyTriple at h
+  linear_combination h
+
+theorem bloch_pair_certificate_global {M : ℝ → ℝ} {T U : ℝ}
+    (I : RigidityBlochInvariant M T) (J : RigidityBlochInvariant M U) (b : ℝ)
+    (h : polyPair (I.P b) (I.Q b) (I.R b) (J.P b) (J.Q b) (J.R b)=1) :
+    ∀ t, PrimitiveBlochTriple (I.P t) (I.Q t) (I.R t) := by
+  intro t
+  apply polyPair_unit_primitive _ _ _ (J.P t) (J.Q t) (J.R t)
+  exact (polyPair_conserved I J b t).trans h
+
+theorem bloch_triple_certificate_global {M : ℝ → ℝ} {T U V : ℝ}
+    (I : RigidityBlochInvariant M T) (J : RigidityBlochInvariant M U) (K : RigidityBlochInvariant M V) (b : ℝ)
+    (h : polyTriple (I.P b) (I.Q b) (I.R b) (J.P b) (J.Q b) (J.R b) (K.P b) (K.Q b) (K.R b)=1) :
+    ∀ t, PrimitiveBlochTriple (I.P t) (I.Q t) (I.R t) := by
+  intro t
+  apply polyTriple_unit_primitive _ _ _ (J.P t) (J.Q t) (J.R t) (K.P t) (K.Q t) (K.R t)
+  exact (polyTriple_conserved I J K b t).trans h
+
+theorem polyPair_adjugate (p q r a b c d e f g h i : Polynomial ℝ) :
+    polyTriple a b c d e f g h i*p =
+      (e*i-f*h)*polyPair p q r a b c+(c*h-b*i)*polyPair p q r d e f+(b*f-c*e)*polyPair p q r g h i ∧
+    polyTriple a b c d e f g h i*q =
+      (f*g-d*i)*polyPair p q r a b c+(a*i-c*g)*polyPair p q r d e f+(c*d-a*f)*polyPair p q r g h i ∧
+    polyTriple a b c d e f g h i*r =
+      (d*h-e*g)*polyPair p q r a b c+(b*g-a*h)*polyPair p q r d e f+(a*e-b*d)*polyPair p q r g h i := by
+  unfold polyTriple polyPair
+  exact ⟨by ring,by ring,by ring⟩
+
+theorem polyPair_unit_frame_divisibility (s p q r a b c d e f g h i : Polynomial ℝ)
+    (hd : polyTriple a b c d e f g h i=1)
+    (h1 : s ∣ polyPair p q r a b c) (h2 : s ∣ polyPair p q r d e f)
+    (h3 : s ∣ polyPair p q r g h i) : s ∣ p ∧ s ∣ q ∧ s ∣ r := by
+  obtain ⟨x,hx⟩ := h1
+  obtain ⟨y,hy⟩ := h2
+  obtain ⟨z,hz⟩ := h3
+  obtain ⟨hp,hq,hr⟩ := polyPair_adjugate p q r a b c d e f g h i
+  rw [hd,one_mul,hx,hy,hz] at hp hq hr
+  refine ⟨⟨(e*i-f*h)*x+(c*h-b*i)*y+(b*f-c*e)*z,?_⟩,
+    ⟨(f*g-d*i)*x+(a*i-c*g)*y+(c*d-a*f)*z,?_⟩,
+    ⟨(d*h-e*g)*x+(b*g-a*h)*y+(a*e-b*d)*z,?_⟩⟩
+  · linear_combination hp
+  · linear_combination hq
+  · linear_combination hr
+
+theorem bloch_unit_frame_global_divisibility {M : ℝ → ℝ} {T U V W : ℝ}
+    (I : RigidityBlochInvariant M T) (J : RigidityBlochInvariant M U)
+    (K : RigidityBlochInvariant M V) (L : RigidityBlochInvariant M W) (s : Polynomial ℝ) (b : ℝ)
+    (hd : polyTriple (J.P b) (J.Q b) (J.R b) (K.P b) (K.Q b) (K.R b) (L.P b) (L.Q b) (L.R b)=1)
+    (hp : s ∣ I.P b) (hq : s ∣ I.Q b) (hr : s ∣ I.R b) :
+    ∀ t, s ∣ I.P t ∧ s ∣ I.Q t ∧ s ∣ I.R t := by
+  intro t
+  exact polyPair_unit_frame_divisibility s _ _ _ _ _ _ _ _ _ _ _ _
+    ((polyTriple_conserved J K L b t).trans hd)
+    (polyPair_divisor_transport I J s b t hp hq hr)
+    (polyPair_divisor_transport I K s b t hp hq hr)
+    (polyPair_divisor_transport I L s b t hp hq hr)
+
+theorem bloch_unit_frame_primitive_reduction {M : ℝ → ℝ} {T U V W : ℝ}
+    (I : RigidityBlochInvariant M T) (J : RigidityBlochInvariant M U)
+    (K : RigidityBlochInvariant M V) (L : RigidityBlochInvariant M W) (b : ℝ)
+    (hd : polyTriple (J.P b) (J.Q b) (J.R b) (K.P b) (K.Q b) (K.R b) (L.P b) (L.Q b) (L.R b)=1) :
+    ∃ s : Polynomial ℝ, ∃ N : RigidityBlochInvariant M T,
+      (∀ k : ℝ, s.eval k ≠ 0) ∧ PrimitiveBlochTriple (N.P b) (N.Q b) (N.R b) ∧
+      (∀ t, I.P t=s*N.P t ∧ I.Q t=s*N.Q t ∧ I.R t=s*N.R t) := by
+  obtain ⟨s,x,y,z,hs,hp,hq,hr,hprim⟩ := bloch_primitive_slice_exists I b
+  have hdiv := bloch_unit_frame_global_divisibility I J K L s b hd ⟨x,hp⟩ ⟨y,hq⟩ ⟨z,hr⟩
+  exact ⟨s,blochUngauge I s hs hdiv,hs,
+    bloch_global_division_primitive_at_base I s hs hdiv b x y z hp hq hr hprim,
+    bloch_global_division_components I s hs hdiv⟩
+
 end GLTRigidity
 
 #print axioms GLTRigidity.kdv_energy_forward
@@ -3857,3 +3991,18 @@ end GLTRigidity
 #print axioms GLTRigidity.bloch_global_division_components
 #print axioms GLTRigidity.bloch_global_division_spectrum
 #print axioms GLTRigidity.bloch_global_division_primitive_at_base
+
+#print axioms GLTRigidity.polyPair_factor
+#print axioms GLTRigidity.polyTriple_factor
+#print axioms GLTRigidity.polyTriple_conserved
+#print axioms GLTRigidity.polyPair_conserved
+#print axioms GLTRigidity.polyPair_divisor_transport
+#print axioms GLTRigidity.polyTriple_divisor_transport
+#print axioms GLTRigidity.polyPair_unit_primitive
+#print axioms GLTRigidity.polyTriple_unit_primitive
+#print axioms GLTRigidity.bloch_pair_certificate_global
+#print axioms GLTRigidity.bloch_triple_certificate_global
+#print axioms GLTRigidity.polyPair_adjugate
+#print axioms GLTRigidity.polyPair_unit_frame_divisibility
+#print axioms GLTRigidity.bloch_unit_frame_global_divisibility
+#print axioms GLTRigidity.bloch_unit_frame_primitive_reduction
