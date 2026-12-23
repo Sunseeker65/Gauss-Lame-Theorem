@@ -3705,15 +3705,15 @@ theorem bloch_bezout_spectrum_primitive_reduction {M : ℝ → ℝ} {T U V W : �
 /-! R77: energy uniqueness for the realification of complex Bloch dynamics.
 The evaluation/jet transfer from real polynomial evaluations is a separate step. -/
 theorem bloch_complex_energy_bound (b p q r x y z : ℝ) :
-    |8*b*(p*y-x*q)| ≤ 4*|b|*(p^2+q^2+r^2+x^2+y^2+z^2) := by
+    |8*b*(p*y-x*q)| ≤ 4 * |b| * (p^2+q^2+r^2+x^2+y^2+z^2) := by
   have h : |2*(p*y-x*q)| ≤ p^2+q^2+x^2+y^2 := by
     apply abs_le.mpr
     constructor <;> nlinarith [sq_nonneg (p+y),sq_nonneg (p-y),sq_nonneg (x+q),sq_nonneg (x-q)]
-  have hh := mul_le_mul_of_nonneg_left h (show 0 ≤ 4*|b| by positivity)
+  have hh := mul_le_mul_of_nonneg_left h (show 0 ≤ 4 * |b| by positivity)
   calc
-    |8*b*(p*y-x*q)| = 4*|b|*|2*(p*y-x*q)| := by
-      rw [show 8*b*(p*y-x*q)=4*b*(2*(p*y-x*q)) by ring,abs_mul,abs_mul,abs_of_nonneg (show (0:ℝ) ≤ 4 by norm_num)]
-    _ ≤ 4*|b|*(p^2+q^2+x^2+y^2) := hh
+    |8*b*(p*y-x*q)| = 4 * |b| * |2*(p*y-x*q)| := by
+      rw [show 8*b*(p*y-x*q)= (4*b)*(2*(p*y-x*q)) by ring, abs_mul (4*b), abs_mul (4:ℝ), abs_of_nonneg (show (0:ℝ) ≤ 4 by norm_num)]
+    _ ≤ 4 * |b| * (p^2+q^2+x^2+y^2) := hh
     _ ≤ _ := mul_le_mul_of_nonneg_left (by nlinarith [sq_nonneg r,sq_nonneg z]) (by positivity)
 
 theorem bloch_energy_zero_transport (E F : ℝ → ℝ) (c b : ℝ)
@@ -3721,12 +3721,14 @@ theorem bloch_energy_zero_transport (E F : ℝ → ℝ) (c b : ℝ)
     (hb : ∀ t, |F t| ≤ c*E t) (hz : E b=0) : ∀ t, E t=0 := by
   have hminus (t : ℝ) : HasDerivAt (fun u => Real.exp (-c*u)*E u)
       (Real.exp (-c*t)*(F t-c*E t)) t := by
-    have he := ((hasDerivAt_id t).const_mul (-c)).exp
-    convert he.mul (hd t) using 1 <;> ring
+    have hlin : HasDerivAt (fun u : ℝ => -c*u) (-c) t := by
+      simpa only [mul_one] using (hasDerivAt_id t).const_mul (-c)
+    convert hlin.exp.mul (hd t) using 1 <;> ring
   have hplus (t : ℝ) : HasDerivAt (fun u => Real.exp (c*u)*E u)
       (Real.exp (c*t)*(F t+c*E t)) t := by
-    have he := ((hasDerivAt_id t).const_mul c).exp
-    convert he.mul (hd t) using 1 <;> ring
+    have hlin : HasDerivAt (fun u : ℝ => c*u) c t := by
+      simpa only [mul_one] using (hasDerivAt_id t).const_mul c
+    convert hlin.exp.mul (hd t) using 1 <;> ring
   have hm : Antitone (fun u => Real.exp (-c*u)*E u) := by
     apply antitone_of_deriv_nonpos
     · exact fun t => (hminus t).differentiableAt
@@ -3743,10 +3745,14 @@ theorem bloch_energy_zero_transport (E F : ℝ → ℝ) (c b : ℝ)
   rcases le_total b t with h | h
   · have hh := hm h
     simp only [hz,mul_zero] at hh
-    exact le_antisymm (nonpos_of_mul_nonpos_left hh (Real.exp_pos _)) (hn t)
+    apply le_antisymm _ (hn t)
+    by_contra! hpos
+    exact (not_lt_of_ge hh) (mul_pos (Real.exp_pos _) hpos)
   · have hh := hp h
     simp only [hz,mul_zero] at hh
-    exact le_antisymm (nonpos_of_mul_nonpos_left hh (Real.exp_pos _)) (hn t)
+    apply le_antisymm _ (hn t)
+    by_contra! hpos
+    exact (not_lt_of_ge hh) (mul_pos (Real.exp_pos _) hpos)
 
 theorem bloch_realified_energy_derivative (M p q r x y z : ℝ → ℝ) (a b t : ℝ)
     (hp : HasDerivAt p (-2*a*q t+2*b*y t) t)
@@ -3771,7 +3777,7 @@ theorem bloch_realified_zero_unique (M p q r x y z : ℝ → ℝ) (a b s : ℝ)
     ∀ t, p t=0 ∧ q t=0 ∧ r t=0 ∧ x t=0 ∧ y t=0 ∧ z t=0 := by
   have h := bloch_energy_zero_transport
     (fun u => p u^2+q u^2+r u^2+x u^2+y u^2+z u^2)
-    (fun u => 8*b*(p u*y u-x u*q u)) (4*|b|) s
+    (fun u => 8*b*(p u*y u-x u*q u)) (4 * |b|) s
     (fun t => by positivity)
     (fun t => bloch_realified_energy_derivative M p q r x y z a b t (hp t) (hq t) (hr t) (hx t) (hy t) (hz t))
     (fun t => bloch_complex_energy_bound b (p t) (q t) (r t) (x t) (y t) (z t))
@@ -3785,6 +3791,121 @@ theorem bloch_realified_zero_unique (M p q r x y z : ℝ → ℝ) (a b s : ℝ)
   have h5 : y t^2=0 := by nlinarith [sq_nonneg (p t),sq_nonneg (q t),sq_nonneg (r t),sq_nonneg (x t),sq_nonneg (z t)]
   have h6 : z t^2=0 := by nlinarith [sq_nonneg (p t),sq_nonneg (q t),sq_nonneg (r t),sq_nonneg (x t),sq_nonneg (y t)]
   exact ⟨pow_eq_zero h1,pow_eq_zero h2,pow_eq_zero h3,pow_eq_zero h4,pow_eq_zero h5,pow_eq_zero h6⟩
+
+/-! R78: jet induction and consequences of exact common-divisor transport.
+The jet realization from polynomial evaluations remains a separate obligation. -/
+def BlochJetSystem (M : ℝ → ℝ) (a b : ℝ)
+    (p q r x y z : ℕ → ℝ → ℝ) : Prop :=
+  ∀ n t, HasDerivAt (p n) (-2*a*q n t+2*b*y n t-2*(if n=0 then 0 else q (n-1) t)) t ∧
+    HasDerivAt (q n) (2*a*p n t-2*b*x n t-2*M t*r n t+2*(if n=0 then 0 else p (n-1) t)) t ∧
+    HasDerivAt (r n) (2*M t*q n t) t ∧
+    HasDerivAt (x n) (-2*a*y n t-2*b*q n t-2*(if n=0 then 0 else y (n-1) t)) t ∧
+    HasDerivAt (y n) (2*a*x n t+2*b*p n t-2*M t*z n t+2*(if n=0 then 0 else x (n-1) t)) t ∧
+    HasDerivAt (z n) (2*M t*y n t) t
+
+def BlochJetZero (p q r x y z : ℕ → ℝ → ℝ) (n : ℕ) (t : ℝ) : Prop :=
+  p n t=0 ∧ q n t=0 ∧ r n t=0 ∧ x n t=0 ∧ y n t=0 ∧ z n t=0
+
+theorem bloch_jet_zero_base (M : ℝ → ℝ) (a b s : ℝ)
+    (p q r x y z : ℕ → ℝ → ℝ) (h : BlochJetSystem M a b p q r x y z)
+    (h0 : BlochJetZero p q r x y z 0 s) : ∀ t, BlochJetZero p q r x y z 0 t := by
+  apply bloch_realified_zero_unique M (p 0) (q 0) (r 0) (x 0) (y 0) (z 0) a b s
+  · intro t; simpa using (h 0 t).1
+  · intro t; simpa using (h 0 t).2.1
+  · exact fun t => (h 0 t).2.2.1
+  · intro t; simpa using (h 0 t).2.2.2.1
+  · intro t; simpa using (h 0 t).2.2.2.2.1
+  · exact fun t => (h 0 t).2.2.2.2.2
+  · exact h0
+
+theorem bloch_jet_zero_step (M : ℝ → ℝ) (a b s : ℝ)
+    (p q r x y z : ℕ → ℝ → ℝ) (h : BlochJetSystem M a b p q r x y z) (n : ℕ)
+    (hl : ∀ t, BlochJetZero p q r x y z n t)
+    (h0 : BlochJetZero p q r x y z (n+1) s) : ∀ t, BlochJetZero p q r x y z (n+1) t := by
+  apply bloch_realified_zero_unique M (p (n+1)) (q (n+1)) (r (n+1)) (x (n+1)) (y (n+1)) (z (n+1)) a b s
+  · intro t; have e := (hl t).2.1; simpa [e] using (h (n+1) t).1
+  · intro t; have e := (hl t).1; simpa [e] using (h (n+1) t).2.1
+  · exact fun t => (h (n+1) t).2.2.1
+  · intro t; have e := (hl t).2.2.2.2.1; simpa [e] using (h (n+1) t).2.2.2.1
+  · intro t; have e := (hl t).2.2.2.1; simpa [e] using (h (n+1) t).2.2.2.2.1
+  · exact fun t => (h (n+1) t).2.2.2.2.2
+  · exact h0
+
+theorem bloch_jet_zero_prefix (M : ℝ → ℝ) (a b s : ℝ)
+    (p q r x y z : ℕ → ℝ → ℝ) (h : BlochJetSystem M a b p q r x y z)
+    (N : ℕ) (h0 : ∀ n ≤ N, BlochJetZero p q r x y z n s) :
+    ∀ n ≤ N, ∀ t, BlochJetZero p q r x y z n t := by
+  intro n
+  induction n with
+  | zero => intro hn; exact bloch_jet_zero_base M a b s p q r x y z h (h0 0 hn)
+  | succ n ih =>
+    intro hn
+    exact bloch_jet_zero_step M a b s p q r x y z h n (ih (by omega)) (h0 (n+1) hn)
+
+theorem bloch_jet_zero_prefix_iff (M : ℝ → ℝ) (a b s t : ℝ)
+    (p q r x y z : ℕ → ℝ → ℝ) (h : BlochJetSystem M a b p q r x y z) (N : ℕ) :
+    (∀ n ≤ N, BlochJetZero p q r x y z n s) ↔ (∀ n ≤ N, BlochJetZero p q r x y z n t) := by
+  constructor
+  · intro hs n hn; exact bloch_jet_zero_prefix M a b s p q r x y z h N hs n hn t
+  · intro ht n hn; exact bloch_jet_zero_prefix M a b t p q r x y z h N ht n hn s
+
+def BlochDivisorTransport {M : ℝ → ℝ} {T : ℝ} (I : RigidityBlochInvariant M T) : Prop :=
+  ∀ (g : Polynomial ℝ) (s t : ℝ),
+    (g ∣ I.P s ∧ g ∣ I.Q s ∧ g ∣ I.R s) → (g ∣ I.P t ∧ g ∣ I.Q t ∧ g ∣ I.R t)
+
+theorem bloch_divisor_transport_iff {M : ℝ → ℝ} {T : ℝ} (I : RigidityBlochInvariant M T)
+    (h : BlochDivisorTransport I) (g : Polynomial ℝ) (s t : ℝ) :
+    (g ∣ I.P s ∧ g ∣ I.Q s ∧ g ∣ I.R s) ↔ (g ∣ I.P t ∧ g ∣ I.Q t ∧ g ∣ I.R t) :=
+  ⟨h g s t,h g t s⟩
+
+theorem bloch_divisor_transport_primitive {M : ℝ → ℝ} {T : ℝ} (I : RigidityBlochInvariant M T)
+    (h : BlochDivisorTransport I) (s : ℝ) (hs : PrimitiveBlochTriple (I.P s) (I.Q s) (I.R s)) :
+    ∀ t, PrimitiveBlochTriple (I.P t) (I.Q t) (I.R t) := by
+  intro t
+  obtain ⟨g,x,y,z,hg,hp,hq,hr,hprim⟩ := bloch_primitive_slice_exists I t
+  obtain ⟨⟨u,hu⟩,⟨v,hv⟩,⟨w,hw⟩⟩ := h g t s ⟨⟨x,hp⟩,⟨y,hq⟩,⟨z,hr⟩⟩
+  have hd := primitive_slice_no_nonconstant_common_factor _ _ _ _ _ _ _ hs hu hv hw
+  have gn : g ≠ 0 := by intro e; exact hg 0 (by simp [e])
+  exact primitive_constant_factor_transfer _ _ _ _ _ _ _ gn hd hp hq hr hprim
+
+theorem bloch_divisor_transport_primitive_iff {M : ℝ → ℝ} {T : ℝ} (I : RigidityBlochInvariant M T)
+    (h : BlochDivisorTransport I) (s t : ℝ) :
+    PrimitiveBlochTriple (I.P s) (I.Q s) (I.R s) ↔ PrimitiveBlochTriple (I.P t) (I.Q t) (I.R t) :=
+  ⟨fun hs => bloch_divisor_transport_primitive I h s hs t,fun ht => bloch_divisor_transport_primitive I h t ht s⟩
+
+theorem bloch_divisor_transport_reduction {M : ℝ → ℝ} {T : ℝ} (I : RigidityBlochInvariant M T)
+    (h : BlochDivisorTransport I) (s : ℝ) :
+    ∃ (g : Polynomial ℝ) (J : RigidityBlochInvariant M T), (∀ k : ℝ, g.eval k ≠ 0) ∧
+      PrimitiveBlochTriple (J.P s) (J.Q s) (J.R s) ∧
+      ∀ t, I.P t=g*J.P t ∧ I.Q t=g*J.Q t ∧ I.R t=g*J.R t := by
+  obtain ⟨g,x,y,z,hg,hp,hq,hr,hprim⟩ := bloch_primitive_slice_exists I s
+  have hd : ∀ t, g ∣ I.P t ∧ g ∣ I.Q t ∧ g ∣ I.R t := fun t => h g s t ⟨⟨x,hp⟩,⟨y,hq⟩,⟨z,hr⟩⟩
+  exact ⟨g,blochUngauge I g hg hd,hg,bloch_global_division_primitive_at_base I g hg hd s x y z hp hq hr hprim,bloch_global_division_components I g hg hd⟩
+
+theorem bloch_divisor_transport_descends {M : ℝ → ℝ} {T U : ℝ}
+    (I : RigidityBlochInvariant M T) (J : RigidityBlochInvariant M U) (g : Polynomial ℝ)
+    (hg : g ≠ 0) (h : BlochDivisorTransport I)
+    (hf : ∀ t, I.P t=g*J.P t ∧ I.Q t=g*J.Q t ∧ I.R t=g*J.R t) : BlochDivisorTransport J := by
+  intro d s t hs
+  obtain ⟨⟨u,hu⟩,⟨v,hv⟩,⟨w,hw⟩⟩ := hs
+  obtain ⟨a,b,c⟩ := hf s
+  have hd : g*d ∣ I.P s ∧ g*d ∣ I.Q s ∧ g*d ∣ I.R s := by
+    exact ⟨⟨u,by rw [a,hu]; ring⟩,⟨v,by rw [b,hv]; ring⟩,⟨w,by rw [c,hw]; ring⟩⟩
+  obtain ⟨⟨i,hi⟩,⟨j,hj⟩,⟨k,hk⟩⟩ := h (g*d) s t hd
+  obtain ⟨e,f,l⟩ := hf t
+  refine ⟨⟨i,mul_left_cancel₀ hg ?_⟩,⟨j,mul_left_cancel₀ hg ?_⟩,⟨k,mul_left_cancel₀ hg ?_⟩⟩
+  · rw [← e,hi]; ring
+  · rw [← f,hj]; ring
+  · rw [← l,hk]; ring
+
+theorem bloch_divisor_transport_global_reduction {M : ℝ → ℝ} {T : ℝ} (I : RigidityBlochInvariant M T)
+    (h : BlochDivisorTransport I) (s : ℝ) :
+    ∃ (g : Polynomial ℝ) (J : RigidityBlochInvariant M T), (∀ k : ℝ, g.eval k ≠ 0) ∧
+      (∀ t, PrimitiveBlochTriple (J.P t) (J.Q t) (J.R t)) ∧
+      ∀ t, I.P t=g*J.P t ∧ I.Q t=g*J.Q t ∧ I.R t=g*J.R t := by
+  obtain ⟨g,J,hg,hp,hf⟩ := bloch_divisor_transport_reduction I h s
+  have gn : g ≠ 0 := by intro e; exact hg 0 (by simp [e])
+  exact ⟨g,J,hg,bloch_divisor_transport_primitive J (bloch_divisor_transport_descends I J g gn h hf) s hp,hf⟩
 
 end GLTRigidity
 
@@ -4211,3 +4332,14 @@ end GLTRigidity
 #print axioms GLTRigidity.bloch_energy_zero_transport
 #print axioms GLTRigidity.bloch_realified_energy_derivative
 #print axioms GLTRigidity.bloch_realified_zero_unique
+
+#print axioms GLTRigidity.bloch_jet_zero_base
+#print axioms GLTRigidity.bloch_jet_zero_step
+#print axioms GLTRigidity.bloch_jet_zero_prefix
+#print axioms GLTRigidity.bloch_jet_zero_prefix_iff
+#print axioms GLTRigidity.bloch_divisor_transport_iff
+#print axioms GLTRigidity.bloch_divisor_transport_primitive
+#print axioms GLTRigidity.bloch_divisor_transport_primitive_iff
+#print axioms GLTRigidity.bloch_divisor_transport_reduction
+#print axioms GLTRigidity.bloch_divisor_transport_descends
+#print axioms GLTRigidity.bloch_divisor_transport_global_reduction
