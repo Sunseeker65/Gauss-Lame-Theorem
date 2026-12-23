@@ -4026,11 +4026,11 @@ theorem bloch_square_top_coeff (p : Polynomial ℝ) (N : ℕ) (h : p.natDegree �
   by_cases hz : p = 0
   · subst p; simp
   by_cases he : p.natDegree = N
-  · simp only [he, if_true]
+  · simp only [he, ite_true]
     have hd : (p^2).natDegree = 2*N := by
       rw [Polynomial.natDegree_pow, he]
     rw [← hd, Polynomial.coeff_natDegree, Polynomial.leadingCoeff_pow]
-  · simp only [he, if_false]
+  · simp only [he, ite_false]
     apply Polynomial.coeff_eq_zero_of_natDegree_lt
     rw [Polynomial.natDegree_pow]; omega
 
@@ -4060,15 +4060,15 @@ theorem bloch_sum_square_degree_bound (p q r : Polynomial ℝ) :
   rcases hm with he | he | he
   · have hz : p ≠ 0 := by intro e; simp [e] at he; omega
     have hl : p.leadingCoeff ≠ 0 := by simpa using hz
-    simp only [he, if_true] at hc
+    simp only [he, ite_true] at hc
     nlinarith [nonneg q, nonneg r, sq_pos_of_ne_zero hl]
   · have hz : q ≠ 0 := by intro e; simp [e] at he; omega
     have hl : q.leadingCoeff ≠ 0 := by simpa using hz
-    simp only [he, if_true] at hc
+    simp only [he, ite_true] at hc
     nlinarith [nonneg p, nonneg r, sq_pos_of_ne_zero hl]
   · have hz : r ≠ 0 := by intro e; simp [e] at he; omega
     have hl : r.leadingCoeff ≠ 0 := by simpa using hz
-    simp only [he, if_true] at hc
+    simp only [he, ite_true] at hc
     nlinarith [nonneg p, nonneg q, sq_pos_of_ne_zero hl]
 
 theorem bloch_uniform_degree_bound {M : ℝ → ℝ} {T : ℝ} (I : RigidityBlochInvariant M T)
@@ -4130,6 +4130,94 @@ theorem bloch_sample_coeff_derivative (S : Finset ℝ) (L : ℝ → Polynomial �
   have hh := bloch_sample_derivative S (fun k => (L k).coeff n) P F t hd
   rw [e, bloch_sample_coeff_realization S L N h F hf n] at hh
   exact hh
+
+/-! R87: unconditional finite interpolation and coefficient dynamics. -/
+theorem bloch_lagrange_reconstruction (S : Finset ℝ) (N : ℕ)
+    (hc : S.card = N+1) (p : Polynomial ℝ) (hp : p.natDegree ≤ N) :
+    blochSampleReconstruct S (Lagrange.basis S id) p = p := by
+  have hdeg : p.degree < (S.card : WithBot ℕ) := by
+    apply lt_of_le_of_lt Polynomial.degree_le_natDegree
+    exact_mod_cast (show p.natDegree < S.card by omega)
+  have hpol := Lagrange.eq_interpolate (s := S) (v := id) (f := p)
+    (fun _ _ _ _ he => he) hdeg
+  rw [Lagrange.interpolate_apply] at hpol
+  simpa only [blochSampleReconstruct, id_eq] using hpol.symm
+
+theorem bloch_interpolation_exists (N : ℕ) :
+    ∃ (S : Finset ℝ) (L : ℝ → Polynomial ℝ), S.card = N+1 ∧
+      ∀ p : Polynomial ℝ, p.natDegree ≤ N → blochSampleReconstruct S L p = p := by
+  obtain ⟨S,_,hc⟩ := (Set.infinite_univ : (Set.univ : Set ℝ).Infinite).exists_subset_card_eq (N+1)
+  exact ⟨S,Lagrange.basis S id,hc,bloch_lagrange_reconstruction S N hc⟩
+
+theorem bloch_interpolation_uniform {M : ℝ → ℝ} {T : ℝ} (I : RigidityBlochInvariant M T) (s : ℝ) :
+    ∃ (S : Finset ℝ) (L : ℝ → Polynomial ℝ), ∀ t,
+      blochSampleReconstruct S L (I.P t) = I.P t ∧
+      blochSampleReconstruct S L (I.Q t) = I.Q t ∧
+      blochSampleReconstruct S L (I.R t) = I.R t ∧
+      blochSampleReconstruct S L (Polynomial.X*I.P t) = Polynomial.X*I.P t ∧
+      blochSampleReconstruct S L (Polynomial.X*I.Q t) = Polynomial.X*I.Q t := by
+  let N := (I.P s^2+I.Q s^2+I.R s^2).natDegree+1
+  obtain ⟨S,L,_,h⟩ := bloch_interpolation_exists N
+  refine ⟨S,L,fun t => ?_⟩
+  obtain ⟨hp,hq,hr⟩ := bloch_uniform_degree_bound I s t
+  obtain ⟨hx,hy⟩ := bloch_uniform_shifted_degree_bound I s t
+  exact ⟨h _ (by dsimp [N]; omega),h _ (by dsimp [N]; omega),h _ (by dsimp [N]; omega),h _ hx,h _ hy⟩
+
+theorem bloch_linear_sample_realization (S : Finset ℝ) (L : ℝ → Polynomial ℝ)
+    (f : Polynomial ℝ →ₗ[ℝ] ℝ) (p : Polynomial ℝ)
+    (h : blochSampleReconstruct S L p = p) :
+    blochSample S (fun k => f (L k)) p = f p := by
+  have he := congrArg (fun q : Polynomial ℝ => f q) h
+  change f (blochSampleReconstruct S L p) = f p at he
+  rw [blochSampleReconstruct, map_sum] at he
+  have hs (k : ℝ) : f (Polynomial.C (p.eval k) * L k) = p.eval k * f (L k) := by
+    calc
+      f (Polynomial.C (p.eval k) * L k) = f (p.eval k • L k) := by rw [Polynomial.smul_eq_C_mul]
+      _ = p.eval k * f (L k) := map_smul f _ _
+  simp only [hs] at he
+  unfold blochSample
+  rw [← he]
+  apply Finset.sum_congr rfl
+  intro k hk
+  ring
+
+theorem bloch_linear_P_derivative {M : ℝ → ℝ} {T : ℝ} (I : RigidityBlochInvariant M T)
+    (f : Polynomial ℝ →ₗ[ℝ] ℝ) (t : ℝ) :
+    HasDerivAt (fun u => f (I.P u)) (-2*f (Polynomial.X*I.Q t)) t := by
+  obtain ⟨S,L,h⟩ := bloch_interpolation_uniform I t
+  have e : (fun u => blochSample S (fun k => f (L k)) (I.P u)) = (fun u => f (I.P u)) := by
+    funext u; exact bloch_linear_sample_realization S L f _ (h u).1
+  have hd := bloch_sample_P I S (fun k => f (L k)) t
+  rw [e,bloch_linear_sample_realization S L f _ (h t).2.2.2.2] at hd
+  exact hd
+
+theorem bloch_linear_Q_derivative {M : ℝ → ℝ} {T : ℝ} (I : RigidityBlochInvariant M T)
+    (f : Polynomial ℝ →ₗ[ℝ] ℝ) (t : ℝ) :
+    HasDerivAt (fun u => f (I.Q u)) (2*f (Polynomial.X*I.P t)-2*M t*f (I.R t)) t := by
+  obtain ⟨S,L,h⟩ := bloch_interpolation_uniform I t
+  have e : (fun u => blochSample S (fun k => f (L k)) (I.Q u)) = (fun u => f (I.Q u)) := by
+    funext u; exact bloch_linear_sample_realization S L f _ (h u).2.1
+  have hd := bloch_sample_Q I S (fun k => f (L k)) t
+  rw [e,bloch_linear_sample_realization S L f _ (h t).2.2.2.1,
+    bloch_linear_sample_realization S L f _ (h t).2.2.1] at hd
+  exact hd
+
+theorem bloch_linear_R_derivative {M : ℝ → ℝ} {T : ℝ} (I : RigidityBlochInvariant M T)
+    (f : Polynomial ℝ →ₗ[ℝ] ℝ) (t : ℝ) :
+    HasDerivAt (fun u => f (I.R u)) (2*M t*f (I.Q t)) t := by
+  obtain ⟨S,L,h⟩ := bloch_interpolation_uniform I t
+  have e : (fun u => blochSample S (fun k => f (L k)) (I.R u)) = (fun u => f (I.R u)) := by
+    funext u; exact bloch_linear_sample_realization S L f _ (h u).2.2.1
+  have hd := bloch_sample_R I S (fun k => f (L k)) t
+  rw [e,bloch_linear_sample_realization S L f _ (h t).2.1] at hd
+  exact hd
+
+theorem bloch_linear_dynamics {M : ℝ → ℝ} {T : ℝ} (I : RigidityBlochInvariant M T)
+    (f : Polynomial ℝ →ₗ[ℝ] ℝ) (t : ℝ) :
+    HasDerivAt (fun u => f (I.P u)) (-2*f (Polynomial.X*I.Q t)) t ∧
+    HasDerivAt (fun u => f (I.Q u)) (2*f (Polynomial.X*I.P t)-2*M t*f (I.R t)) t ∧
+    HasDerivAt (fun u => f (I.R u)) (2*M t*f (I.Q t)) t :=
+  ⟨bloch_linear_P_derivative I f t,bloch_linear_Q_derivative I f t,bloch_linear_R_derivative I f t⟩
 
 end GLTRigidity
 
@@ -4587,3 +4675,12 @@ end GLTRigidity
 #print axioms GLTRigidity.bloch_sample_reconstruct_coeff
 #print axioms GLTRigidity.bloch_sample_coeff_realization
 #print axioms GLTRigidity.bloch_sample_coeff_derivative
+
+#print axioms GLTRigidity.bloch_lagrange_reconstruction
+#print axioms GLTRigidity.bloch_interpolation_exists
+#print axioms GLTRigidity.bloch_interpolation_uniform
+#print axioms GLTRigidity.bloch_linear_sample_realization
+#print axioms GLTRigidity.bloch_linear_P_derivative
+#print axioms GLTRigidity.bloch_linear_Q_derivative
+#print axioms GLTRigidity.bloch_linear_R_derivative
+#print axioms GLTRigidity.bloch_linear_dynamics
