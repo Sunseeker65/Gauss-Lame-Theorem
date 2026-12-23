@@ -2362,19 +2362,27 @@ theorem fourth_square_factor_derivative (e f A k : ℝ) (h : k^2+e=0) :
   have hB : DifferentiableAt ℝ B k := by dsimp [B]; fun_prop
   have hH : DifferentiableAt ℝ H k := by dsimp [H]; fun_prop
   have hz : B k = 0 := h
-  have hd := hB.hasDerivAt.mul hB.hasDerivAt
-  have hs : HasDerivAt (fun u => B u * B u) 0 k := by
-    simpa only [hz, zero_mul, mul_zero, add_zero] using hd
-  have ht := hs.mul hH.hasDerivAt
-  have ht0 : HasDerivAt (fun u => (B u * B u) * H u) 0 k := by
-    simpa only [hz, zero_mul, mul_zero, add_zero] using ht
+  have hd : HasDerivAt (fun u => B u * B u)
+      (deriv B k * B k + B k * deriv B k) k :=
+    hB.hasDerivAt.mul hB.hasDerivAt
+  have hd0 : deriv B k * B k + B k * deriv B k = 0 := by
+    rw [hz]
+    ring
+  rw [hd0] at hd
+  have ht : HasDerivAt (fun u => (B u * B u) * H u)
+      (0 * H k + (B k * B k) * deriv H k) k :=
+    hd.mul hH.hasDerivAt
+  have htval : 0 * H k + (B k * B k) * deriv H k = 0 := by
+    rw [hz]
+    ring
+  rw [htval] at ht
   have heq : (fun u => (B u * B u) * H u) =
       (fun u : ℝ => (u^2+e)^2*(u^4+2*f*u^2+A)) := by
     funext u
     dsimp [B, H]
     ring
-  rw [heq] at ht0
-  exact ht0
+  rw [heq] at ht
+  exact ht
 
 theorem fourth_positive_excludes_real_factor (e f A : ℝ)
     (h : ∀ k : ℝ, 0 < (k^2+e)^2*(k^4+2*f*k^2+A)) : 0 < e := by
