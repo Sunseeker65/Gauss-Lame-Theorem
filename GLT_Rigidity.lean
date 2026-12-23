@@ -1329,9 +1329,145 @@ theorem spectral_factor_nondegenerate (q w K P s a v : ℝ) (hP : P ≠ 0)
   · right
     intro hv
     apply spectral_trace_nonzero q w K P hP he
-    rw [hx,hz,ha,hv]
-    ring
+    calc
+      q + spectralB q K P = s*a^2 + s*v^2 := congrArg₂ (· + ·) hx hz
+      _ = 0 := by simp [ha, hv]
   · exact Or.inl ha
+
+/-! R33: pointwise real factor existence for the nonzero rank-one matrix. -/
+theorem rank_one_trace_sign_x (x y z : ℝ) (hd : x*z=y^2) (ht : 0 < x+z) : 0 ≤ x := by
+  by_contra h
+  have hx : x < 0 := lt_of_not_ge h
+  have hz : 0 < z := by linarith
+  have hh := mul_neg_of_neg_of_pos hx hz
+  nlinarith [sq_nonneg y]
+
+theorem rank_one_trace_sign_z (x y z : ℝ) (hd : x*z=y^2) (ht : 0 < x+z) : 0 ≤ z := by
+  apply rank_one_trace_sign_x z y x
+  · nlinarith only [hd]
+  · linarith
+
+theorem rank_one_positive_factor (x y z : ℝ) (hd : x*z=y^2) (ht : 0 < x+z) :
+    ∃ a v : ℝ, x=a^2 ∧ y=a*v ∧ z=v^2 := by
+  have hx := rank_one_trace_sign_x x y z hd ht
+  have hz := rank_one_trace_sign_z x y z hd ht
+  by_cases h : x=0
+  · have hy : y=0 := by rw [h, zero_mul] at hd; nlinarith
+    exact ⟨0, Real.sqrt z, by simp [h], by simp [hy], (Real.sq_sqrt hz).symm⟩
+  · have ha : Real.sqrt x ≠ 0 := ne_of_gt (Real.sqrt_pos.2 (lt_of_le_of_ne hx (Ne.symm h)))
+    have hh := chart_x_factor x y z 1 (Real.sqrt x) ha one_ne_zero (by simpa using (Real.sq_sqrt hx).symm) hd
+    refine ⟨Real.sqrt x, y/Real.sqrt x, (Real.sq_sqrt hx).symm, ?_, ?_⟩
+    · field_simp [ha]
+    · simpa using hh
+
+theorem rank_one_signed_factor (x y z s : ℝ) (hs : s ≠ 0) (hd : x*z=y^2)
+    (ht : 0 < (x+z)/s) : ∃ a v : ℝ, x=s*a^2 ∧ y=s*a*v ∧ z=s*v^2 := by
+  have hd' : (x/s)*(z/s)=(y/s)^2 := by field_simp [hs]; nlinarith only [hd]
+  have ht' : 0 < x/s+z/s := by rw [← add_div]; exact ht
+  obtain ⟨a,v,ha,hav,hv⟩ := rank_one_positive_factor (x/s) (y/s) (z/s) hd' ht'
+  refine ⟨a,v,?_,?_,?_⟩
+  · have h := (div_eq_iff hs).mp ha; nlinarith only [h]
+  · have h := (div_eq_iff hs).mp hav; nlinarith only [h]
+  · have h := (div_eq_iff hs).mp hv; nlinarith only [h]
+
+/-! R34: factor uniqueness without a preferred chart. -/
+theorem rank_one_factor_unique (s a v r u : ℝ) (hs : s ≠ 0)
+    (hn : a ≠ 0 ∨ v ≠ 0) (hx : s*a^2=s*r^2) (hy : s*a*v=s*r*u)
+    (hz : s*v^2=s*u^2) : (a=r ∧ v=u) ∨ (a= -r ∧ v= -u) := by
+  rcases hn with ha | hv
+  · exact chart_pair_sign_unique s a v r u hs ha hx hy
+  · have hy' : s*v*a=s*u*r := by nlinarith only [hy]
+    rcases chart_pair_sign_unique s v a u r hs hv hz hy' with h | h
+    · exact Or.inl ⟨h.2,h.1⟩
+    · exact Or.inr ⟨h.2,h.1⟩
+
+theorem rank_one_factor_boundary (s a v P : ℝ) (hs : s ≠ 0) (hP : P ≠ 0)
+    (hx : 0=s*a^2) (hz : -2*P=s*v^2) : a=0 ∧ v ≠ 0 := by
+  constructor
+  · have h := (mul_eq_zero.mp hx.symm).resolve_left hs
+    nlinarith
+  · intro h
+    rw [h] at hz
+    apply hP
+    linarith
+
+/-! R35: lift a differentiable matrix factor to the linear system. -/
+theorem rank_one_factor_derivative (a v q w : ℝ → ℝ) (s K P t A V : ℝ)
+    (hs : s ≠ 0) (hP : P ≠ 0)
+    (ha : HasDerivAt a A t) (hv : HasDerivAt v V t)
+    (hq : HasDerivAt q (w t) t)
+    (hw : HasDerivAt w (3*q t^2-4*K*q t-4*P) t)
+    (he : w t^2=spectralCubic K P (q t))
+    (hx : ∀ x, q x=s*a x^2) (hy : ∀ x, w x=2*s*a x*v x)
+    (hz : ∀ x, spectralB (q x) K P=s*v x^2) : A=v t ∧ V=(q t-K)*a t := by
+  have fx : q = (fun x => s*a x^2) := funext hx
+  have fy : w = (fun x => 2*s*a x*v x) := funext hy
+  have fz : (fun x => spectralB (q x) K P) = (fun x => s*v x^2) := funext hz
+  have dx := (ha.pow 2).const_mul s
+  have dy := (ha.const_mul (2*s)).mul hv
+  have dz := (hv.pow 2).const_mul s
+  rw [← fx] at dx
+  rw [← fy] at dy
+  rw [← fz] at dz
+  have ex := dx.unique hq
+  have ey := dy.unique hw
+  have ez := dz.unique (spectralB_deriv q t (w t) K P hq)
+  have hn := spectral_factor_nondegenerate (q t) (w t) K P s (a t) (v t) hP he (hx t) (hz t)
+  apply chart_global_jet_lift s (a t) (v t) A V (q t-K) hs hn
+  · rw [hy t] at ex
+    nlinarith only [ex]
+  · have h := spectral_rank_one_evolution (q t) K P
+    rw [hx t, hz t] at h
+    rw [hx t] at ey
+    nlinarith only [ey,h]
+  · rw [hy t] at ez
+    nlinarith only [ez]
+
+theorem rank_one_global_differential_lift (a v q w A V : ℝ → ℝ) (s K P : ℝ)
+    (hs : s ≠ 0) (hP : P ≠ 0)
+    (ha : ∀ t, HasDerivAt a (A t) t) (hv : ∀ t, HasDerivAt v (V t) t)
+    (hq : ∀ t, HasDerivAt q (w t) t)
+    (hw : ∀ t, HasDerivAt w (3*q t^2-4*K*q t-4*P) t)
+    (he : ∀ t, w t^2=spectralCubic K P (q t))
+    (hx : ∀ t, q t=s*a t^2) (hy : ∀ t, w t=2*s*a t*v t)
+    (hz : ∀ t, spectralB (q t) K P=s*v t^2) :
+    ∀ t, HasDerivAt a (v t) t ∧ HasDerivAt v ((q t-K)*a t) t := by
+  intro t
+  obtain ⟨hA,hV⟩ := rank_one_factor_derivative a v q w s K P t (A t) (V t) hs hP (ha t) (hv t) (hq t) (hw t) (he t) hx hy hz
+  exact ⟨hA ▸ ha t,hV ▸ hv t⟩
+
+/-! R36: reduction of intrinsic existence to the linear initial value problem. -/
+theorem intrinsic_ivp_reconstruction (q w : ℝ → ℝ) (K P b : ℝ)
+    (hP : P ≠ 0) (hq : ∀ t, HasDerivAt q (w t) t)
+    (hw : ∀ t, HasDerivAt w (3*q t^2-4*K*q t-4*P) t)
+    (hqb : q b=0) (hwb : w b=0)
+    (hex : ∃ a v : ℝ → ℝ, a b=0 ∧ v b=1 ∧
+      (∀ t, HasDerivAt a (v t) t) ∧ (∀ t, HasDerivAt v ((q t-K)*a t) t)) :
+    ∃ a v : ℝ → ℝ, a b=0 ∧ v b=1 ∧
+      (∀ t, HasDerivAt a (v t) t) ∧ (∀ t, HasDerivAt v ((q t-K)*a t) t) ∧
+      (∀ t, q t= -2*P*a t^2 ∧ v t^2=1-K*a t^2-P*a t^4) := by
+  obtain ⟨a,v,hab,hvb,ha,hv⟩ := hex
+  have hn : v b ≠ 0 := by rw [hvb]; exact one_ne_zero
+  have h := geometry_from_local_boundary_data a v q w K P b ha hv hq hw hP hab hqb hwb hn
+  refine ⟨a,v,hab,hvb,ha,hv,fun t => ?_⟩
+  simpa [hvb] using h t
+
+theorem intrinsic_ivp_unique (a v r u q w : ℝ → ℝ) (K P b : ℝ)
+    (hP : P ≠ 0) (hq : ∀ t, HasDerivAt q (w t) t)
+    (hw : ∀ t, HasDerivAt w (3*q t^2-4*K*q t-4*P) t)
+    (hqb : q b=0) (hwb : w b=0)
+    (ha : ∀ t, HasDerivAt a (v t) t) (hv : ∀ t, HasDerivAt v ((q t-K)*a t) t)
+    (hr : ∀ t, HasDerivAt r (u t) t) (hu : ∀ t, HasDerivAt u ((q t-K)*r t) t)
+    (hab : a b=0) (hrb : r b=0) (hvb : v b=1) (hub : u b=1) : a=r ∧ v=u := by
+  have he := spectral_energy_from_boundary q w K P b hq hw hqb hwb
+  have hn : u b ≠ 0 := by rw [hub]; exact one_ne_zero
+  have hnd := boundary_implies_global_nondegeneracy r u q w K P b hr hu hq hw he hP hrb hqb hn
+  obtain ⟨c,hc⟩ := phase_global_proportionality a r v u q K b ha hr hv hu hnd hab hrb
+  have hc1 := (hc b).2
+  rw [hvb,hub,mul_one] at hc1
+  constructor
+  · funext t; simpa [← hc1] using (hc t).1
+  · funext t; simpa [← hc1] using (hc t).2
 
 end GLTRigidity
 
@@ -1509,3 +1645,14 @@ end GLTRigidity
 #print axioms GLTRigidity.spectral_chart_cover
 #print axioms GLTRigidity.spectral_chart_determinant
 #print axioms GLTRigidity.spectral_factor_nondegenerate
+
+#print axioms GLTRigidity.rank_one_trace_sign_x
+#print axioms GLTRigidity.rank_one_trace_sign_z
+#print axioms GLTRigidity.rank_one_positive_factor
+#print axioms GLTRigidity.rank_one_signed_factor
+#print axioms GLTRigidity.rank_one_factor_unique
+#print axioms GLTRigidity.rank_one_factor_boundary
+#print axioms GLTRigidity.rank_one_factor_derivative
+#print axioms GLTRigidity.rank_one_global_differential_lift
+#print axioms GLTRigidity.intrinsic_ivp_reconstruction
+#print axioms GLTRigidity.intrinsic_ivp_unique
