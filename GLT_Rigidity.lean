@@ -4561,7 +4561,8 @@ theorem mixed_bloch_dot_conserved {M N : ℝ → ℝ} {T U : ℝ}
     (h : ∀ u, (I.Q u).eval k*(J.R u).eval k=(I.R u).eval k*(J.Q u).eval k) :
     (I.P t).eval k*(J.P t).eval k+(I.Q t).eval k*(J.Q t).eval k+(I.R t).eval k*(J.R t).eval k =
     (I.P b).eval k*(J.P b).eval k+(I.Q b).eval k*(J.Q b).eval k+(I.R b).eval k*(J.R b).eval k := by
-  apply rigidity_global_const
+  refine rigidity_global_const (fun u => (I.P u).eval k*(J.P u).eval k +
+    (I.Q u).eval k*(J.Q u).eval k + (I.R u).eval k*(J.R u).eval k) ?_ t b
   intro u
   simpa only [h u, sub_self, mul_zero] using mixed_bloch_dot_derivative I J k u
 
@@ -4646,11 +4647,19 @@ noncomputable def degreeTwoFrame (m v : ℝ → ℝ) (c T b : ℝ)
   R t := Polynomial.X^2+Polynomial.C (c-m t^2/2)
   positive_norm t k := by
     simp only [Polynomial.eval_mul,Polynomial.eval_C,Polynomial.eval_X,Polynomial.eval_add,Polynomial.eval_pow]
-    rw [degree_two_spectral_polynomial m v c b t k hm hv hb]
+    have he := degree_two_spectral_polynomial m v c b t k hm hv hb
+    rw [add_sub_assoc] at he
+    rw [he]
     exact degree_two_spectral_positive c (v b) k hn
-  periodic_P t := by rw [pm t]
-  periodic_Q t := by rw [pv t]
-  periodic_R t := by rw [pm t]
+  periodic_P t := by
+    change Polynomial.C (m (t+T))*Polynomial.X = Polynomial.C (m t)*Polynomial.X
+    rw [pm t]
+  periodic_Q t := by
+    change Polynomial.C (-v (t+T)/2) = Polynomial.C (-v t/2)
+    rw [pv t]
+  periodic_R t := by
+    change Polynomial.X^2+Polynomial.C (c-m (t+T)^2/2) = Polynomial.X^2+Polynomial.C (c-m t^2/2)
+    rw [pm t]
   exact_bloch k t := by
     simp only [Polynomial.eval_mul,Polynomial.eval_C,Polynomial.eval_X,Polynomial.eval_add,Polynomial.eval_pow]
     constructor
