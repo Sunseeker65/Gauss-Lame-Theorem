@@ -4995,6 +4995,77 @@ theorem fourth_positive_reduction_obstruction (c d A B e f H : ℝ)
   have h4' : 0 < 4*e^3 := by positivity
   linarith
 
+-- R106: exact crossing fibre, reduction converse, and quantitative obstruction.
+theorem fourth_crossing_fibre_coordinates (v w j c d : ℝ) :
+    fourthA 0 v w j c d = w^2/16-v*(-c*v/2+j/8)+2*c*(d-v^2/8) := by
+  rw [fourth_crossing_A]
+  ring
+
+theorem fourth_crossing_fibre_exact (v c d A B : ℝ) :
+    (∃ w j : ℝ, fourthA 0 v w j c d=A ∧ fourthB 0 v w j c d=B) ↔
+    ∃ q : ℝ, q^2+(d-v^2/8)^2=B ∧ 0 ≤ A+v*q-2*c*(d-v^2/8) := by
+  constructor
+  · rintro ⟨w,j,ha,hb⟩
+    refine ⟨-c*v/2+j/8,?_,?_⟩
+    · exact (fourth_crossing_B v w j c d).symm.trans hb
+    · rw [fourth_crossing_fibre_coordinates] at ha
+      linarith [sq_nonneg w]
+  · rintro ⟨q,hb,ha⟩
+    exact fourth_crossing_fibre_parameterization v q (d-v^2/8) c d A B rfl hb ha
+
+theorem fourth_crossing_reduction_jet (v w j c e D : ℝ)
+    (hw : w=0) (hj : j=4*c*v) (hD : D=v^2) (k : ℝ) :
+    (fourthP 0 w (c+e)*k)^2+(-v/2*k^2+fourthQ 0 v j (c+e))^2+
+      (k^4+(c+e)*k^2+fourthR 0 v w (c+e) (c*e+D/8))^2 =
+      (k^2+e)^2*((k^2+c)^2+v^2/4) := by
+  rw [hw,hj,hD]
+  unfold fourthP fourthQ fourthR
+  ring
+
+theorem fourth_quadratic_reduction_converse (c d A B e : ℝ)
+    (ha : A=4*e*d+2*e*c^2-6*e^2*c+4*e^3)
+    (hb : B=e^2*(c^2+2*d+3*e^2-4*e*c)) (k : ℝ) :
+    k^8+2*c*k^6+(c^2+2*d)*k^4+A*k^2+B =
+    (k^2+e)^2*(k^4+2*(c-e)*k^2+(c^2+2*d+3*e^2-4*e*c)) := by
+  rw [ha,hb]
+  ring
+
+theorem fourth_reduction_positive_parameter_bound (d A e : ℝ)
+    (he : 0 < e) (ha : A=4*e*d+4*e^3) :
+    4*e*d < A := by
+  have h : 0 < 4*e^3 := by positivity
+  linarith
+
+theorem fourth_example_no_positive_quadratic_factor (e : ℝ) (he : 0 < e) :
+    ¬ (1/16=4*e+4*e^3 ∧ 49/64=e^2*(2+3*e^2)) := by
+  rintro ⟨ha,hb⟩
+  have h := fourth_reduction_positive_parameter_bound 1 (1/16) e he (by simpa using ha)
+  have hsmall : e < 1/64 := by linarith
+  have h1 : e^2 < 1/4096 := by nlinarith [mul_pos (sub_pos.mpr hsmall) (show 0 < 1/64+e by positivity)]
+  have h2 : e^4 < 1/16777216 := by
+    nlinarith [mul_pos (sub_pos.mpr h1) (show 0 < 1/4096+e^2 by positivity)]
+  nlinarith
+
+theorem fourth_positive_example_no_quadratic_reduction (e f H : ℝ)
+    (hp : ∀ k : ℝ, 0 < (k^2+e)^2*(k^4+2*f*k^2+H))
+    (h6 : 0=2*(e+f)) (h4 : 2=e^2+4*e*f+H)
+    (h2 : 1/16=2*e*H+2*e^2*f) (h0 : 49/64=e^2*H) : False := by
+  have he := fourth_positive_excludes_real_factor e f H hp
+  have ⟨ha,hb⟩ := fourth_quadratic_reduction_coefficients 0 1 (1/16) (49/64) e f H
+    (by simpa using h6) (by simpa using h4) h2 h0
+  apply fourth_example_no_positive_quadratic_factor e he
+  constructor
+  · calc
+      1/16 = _ := ha
+      _ = _ := by ring
+  · calc
+      49/64 = _ := hb
+      _ = _ := by ring
+
+theorem fourth_example_positive_spectral_obstruction (k : ℝ) :
+    0 < k^8+2*k^4+k^2/16+49/64 := by
+  nlinarith [sq_nonneg (k^4),sq_nonneg (k^2),sq_nonneg k]
+
 end GLTRigidity
 
 #print axioms GLTRigidity.kdv_energy_forward
@@ -5523,3 +5594,12 @@ end GLTRigidity
 #print axioms GLTRigidity.fourth_quadratic_reduction_coefficients
 #print axioms GLTRigidity.fourth_quadratic_reduction_discriminant
 #print axioms GLTRigidity.fourth_positive_reduction_obstruction
+
+#print axioms GLTRigidity.fourth_crossing_fibre_coordinates
+#print axioms GLTRigidity.fourth_crossing_fibre_exact
+#print axioms GLTRigidity.fourth_crossing_reduction_jet
+#print axioms GLTRigidity.fourth_quadratic_reduction_converse
+#print axioms GLTRigidity.fourth_reduction_positive_parameter_bound
+#print axioms GLTRigidity.fourth_example_no_positive_quadratic_factor
+#print axioms GLTRigidity.fourth_positive_example_no_quadratic_reduction
+#print axioms GLTRigidity.fourth_example_positive_spectral_obstruction
