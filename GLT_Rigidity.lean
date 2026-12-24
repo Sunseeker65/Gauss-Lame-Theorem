@@ -4827,6 +4827,74 @@ theorem degree_two_spectral_global_inverse (m v n w : ℝ → ℝ) (c e b x y : 
     · simp [hnb]
     · exact hd
 
+/-! R102: phase-independent inverse rigidity and fourth-order spectral obstructions. -/
+
+theorem degree_two_phase_inverse (m v n w : ℝ → ℝ) (c e b a x y : ℝ)
+    (hm : ∀ t, HasDerivAt m (v t) t) (hn : ∀ t, HasDerivAt n (w t) t)
+    (hv : ∀ t, HasDerivAt v (4*c*m t-2*m t^3) t)
+    (hw : ∀ t, HasDerivAt w (4*e*n t-2*n t^3) t)
+    (hb : m b=0) (ha : n a=0) (hxy : x^2 ≠ y^2)
+    (hx : (x^2+c)^2+v b^2/4=(x^2+e)^2+w a^2/4)
+    (hy : (y^2+c)^2+v b^2/4=(y^2+e)^2+w a^2/4) :
+    c=e ∧ ((∀ t, m (t+b)=n (t+a) ∧ v (t+b)=w (t+a)) ∨
+      (∀ t, m (t+b)= -n (t+a) ∧ v (t+b)= -w (t+a))) := by
+  have h := degree_two_spectral_global_inverse
+    (fun t => m (t+b)) (fun t => v (t+b)) (fun t => n (t+a)) (fun t => w (t+a)) c e 0 x y
+    (fun t => by simpa only [mul_one] using (hm (t+b)).comp t ((hasDerivAt_id t).add_const b))
+    (fun t => by simpa only [mul_one] using (hn (t+a)).comp t ((hasDerivAt_id t).add_const a))
+    (fun t => by simpa only [mul_one] using (hv (t+b)).comp t ((hasDerivAt_id t).add_const b))
+    (fun t => by simpa only [mul_one] using (hw (t+a)).comp t ((hasDerivAt_id t).add_const a))
+    (by simpa using hb) (by simpa using ha) hxy (by simpa using hx) (by simpa using hy)
+  refine ⟨h.1,?_⟩
+  rcases h.2 with ⟨hp,hq⟩ | ⟨hp,hq⟩
+  · exact Or.inl (fun t => ⟨congrFun hp t,congrFun hq t⟩)
+  · exact Or.inr (fun t => ⟨congrFun hp t,congrFun hq t⟩)
+
+theorem fourth_crossing_jet_reconstruction (v w j c d p q r : ℝ)
+    (hp : fourthP 0 w c=p) (hq : fourthQ 0 v j c=q)
+    (hr : fourthR 0 v w c d=r) :
+    w= -4*p ∧ j=8*q+4*c*v ∧ v^2=8*(d-r) := by
+  unfold fourthP at hp
+  unfold fourthQ at hq
+  unfold fourthR at hr
+  exact ⟨by linarith,by linarith,by linarith⟩
+
+theorem fourth_crossing_positive_example (k : ℝ) :
+    (k^4+7/8)^2 ≤ (-k/4)^2+(-k^2/2)^2+(k^4+7/8)^2 := by
+  nlinarith [sq_nonneg (k/4),sq_nonneg (k^2/2)]
+
+theorem fourth_crossing_positive_isospectral_jets (k : ℝ) :
+    let S := fun w : ℝ => (fourthP 0 w 0*k)^2+
+      (-1/2*k^2+fourthQ 0 1 0 0)^2+(k^4+fourthR 0 1 w 0 1)^2
+    S 1=S (-1) ∧ 0<S 1 := by
+  dsimp
+  unfold fourthP fourthQ fourthR
+  constructor
+  · ring
+  · have h : 0 < k^4+7/8 := by nlinarith [sq_nonneg (k^2)]
+    have hs := sq_pos_of_pos h
+    nlinarith [sq_nonneg (k/4),sq_nonneg (k^2/2)]
+
+theorem fourth_crossing_spectral_jet_constraint (v w j c d A B : ℝ)
+    (ha : fourthA 0 v w j c d=A) (hb : fourthB 0 v w j c d=B) :
+    w^2=16*A-4*c*v^2+2*v*j-32*c*d ∧
+    (j-4*c*v)^2+(8*d-v^2)^2=64*B := by
+  rw [fourth_crossing_A] at ha
+  rw [fourth_crossing_B] at hb
+  exact ⟨by linarith,by nlinarith⟩
+
+theorem fourth_crossing_speed_bound (v w j c d : ℝ) :
+    v^2 ≤ 8*d+8*Real.sqrt (fourthB 0 v w j c d) := by
+  have hb := fourth_B_nonnegative 0 v w j c d
+  have hs := Real.sq_sqrt hb
+  have hn := Real.sqrt_nonneg (fourthB 0 v w j c d)
+  rw [fourth_crossing_B] at hs
+  by_contra! h
+  have hp : 0 < v^2/8-d-Real.sqrt (fourthB 0 v w j c d) := by linarith
+  have hq : 0 < v^2/8-d+Real.sqrt (fourthB 0 v w j c d) := by linarith
+  nlinarith [mul_pos hp hq,sq_nonneg (-c*v/2+j/8)]
+
+
 end GLTRigidity
 
 #print axioms GLTRigidity.kdv_energy_forward
@@ -5341,3 +5409,10 @@ end GLTRigidity
 #print axioms GLTRigidity.degree_two_difference_bound
 #print axioms GLTRigidity.degree_two_global_ivp_unique
 #print axioms GLTRigidity.degree_two_spectral_global_inverse
+
+#print axioms GLTRigidity.degree_two_phase_inverse
+#print axioms GLTRigidity.fourth_crossing_jet_reconstruction
+#print axioms GLTRigidity.fourth_crossing_positive_example
+#print axioms GLTRigidity.fourth_crossing_positive_isospectral_jets
+#print axioms GLTRigidity.fourth_crossing_spectral_jet_constraint
+#print axioms GLTRigidity.fourth_crossing_speed_bound
