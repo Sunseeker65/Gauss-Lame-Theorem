@@ -5335,6 +5335,186 @@ theorem fourth_weighted_pair_bound (a b k H : ℝ) (hk : |k| ≤ H) :
     _ = _ := by ring
 
 
+
+-- R114: global uniqueness and continuation estimates.
+theorem fourth_abs_sum_bound (a b A B : ℝ) (ha : |a| ≤ A) (hb : |b| ≤ B) :
+    |a+b| ≤ A+B := (abs_add_le a b).trans (add_le_add ha hb)
+
+theorem fourth_abs_product_bound (a b A B : ℝ) (ha : |a| ≤ A) (hb : |b| ≤ B) :
+    |a*b| ≤ A*B := by
+  rw [abs_mul]
+  exact mul_le_mul ha hb (abs_nonneg b) ((abs_nonneg a).trans ha)
+
+set_option maxHeartbeats 4000000 in
+theorem fourth_first_coefficient_bound (m n v w c d H : ℝ) (hm : |m| ≤ H) (hn : |n| ≤ H) (hv : |v| ≤ H) (hw : |w| ≤ H) (hc : |c| ≤ H) (hd : |d| ≤ H) :
+    |-10*v^2-10*(m+n)*w+8*c*(m^2+m*n+n^2)-6*(m^4+m^3*n+m^2*n^2+m*n^3+n^4)-16*d| ≤ 16*H^1+30*H^2+24*H^3+30*H^4 := by
+  have h := (fourth_abs_sum_bound ((-10:ℝ)*v*v+(-10:ℝ)*m*w+(-10:ℝ)*n*w+(8:ℝ)*c*m*m+(8:ℝ)*c*m*n+(8:ℝ)*c*n*n+(-6:ℝ)*m*m*m*m+(-6:ℝ)*m*m*m*n+(-6:ℝ)*m*m*n*n+(-6:ℝ)*m*n*n*n+(-6:ℝ)*n*n*n*n) ((-16:ℝ)*d) (10*H*H+10*H*H+10*H*H+8*H*H*H+8*H*H*H+8*H*H*H+6*H*H*H*H+6*H*H*H*H+6*H*H*H*H+6*H*H*H*H+6*H*H*H*H) (16*H) (fourth_abs_sum_bound ((-10:ℝ)*v*v+(-10:ℝ)*m*w+(-10:ℝ)*n*w+(8:ℝ)*c*m*m+(8:ℝ)*c*m*n+(8:ℝ)*c*n*n+(-6:ℝ)*m*m*m*m+(-6:ℝ)*m*m*m*n+(-6:ℝ)*m*m*n*n+(-6:ℝ)*m*n*n*n) ((-6:ℝ)*n*n*n*n) (10*H*H+10*H*H+10*H*H+8*H*H*H+8*H*H*H+8*H*H*H+6*H*H*H*H+6*H*H*H*H+6*H*H*H*H+6*H*H*H*H) (6*H*H*H*H) (fourth_abs_sum_bound ((-10:ℝ)*v*v+(-10:ℝ)*m*w+(-10:ℝ)*n*w+(8:ℝ)*c*m*m+(8:ℝ)*c*m*n+(8:ℝ)*c*n*n+(-6:ℝ)*m*m*m*m+(-6:ℝ)*m*m*m*n+(-6:ℝ)*m*m*n*n) ((-6:ℝ)*m*n*n*n) (10*H*H+10*H*H+10*H*H+8*H*H*H+8*H*H*H+8*H*H*H+6*H*H*H*H+6*H*H*H*H+6*H*H*H*H) (6*H*H*H*H) (fourth_abs_sum_bound ((-10:ℝ)*v*v+(-10:ℝ)*m*w+(-10:ℝ)*n*w+(8:ℝ)*c*m*m+(8:ℝ)*c*m*n+(8:ℝ)*c*n*n+(-6:ℝ)*m*m*m*m+(-6:ℝ)*m*m*m*n) ((-6:ℝ)*m*m*n*n) (10*H*H+10*H*H+10*H*H+8*H*H*H+8*H*H*H+8*H*H*H+6*H*H*H*H+6*H*H*H*H) (6*H*H*H*H) (fourth_abs_sum_bound ((-10:ℝ)*v*v+(-10:ℝ)*m*w+(-10:ℝ)*n*w+(8:ℝ)*c*m*m+(8:ℝ)*c*m*n+(8:ℝ)*c*n*n+(-6:ℝ)*m*m*m*m) ((-6:ℝ)*m*m*m*n) (10*H*H+10*H*H+10*H*H+8*H*H*H+8*H*H*H+8*H*H*H+6*H*H*H*H) (6*H*H*H*H) (fourth_abs_sum_bound ((-10:ℝ)*v*v+(-10:ℝ)*m*w+(-10:ℝ)*n*w+(8:ℝ)*c*m*m+(8:ℝ)*c*m*n+(8:ℝ)*c*n*n) ((-6:ℝ)*m*m*m*m) (10*H*H+10*H*H+10*H*H+8*H*H*H+8*H*H*H+8*H*H*H) (6*H*H*H*H) (fourth_abs_sum_bound ((-10:ℝ)*v*v+(-10:ℝ)*m*w+(-10:ℝ)*n*w+(8:ℝ)*c*m*m+(8:ℝ)*c*m*n) ((8:ℝ)*c*n*n) (10*H*H+10*H*H+10*H*H+8*H*H*H+8*H*H*H) (8*H*H*H) (fourth_abs_sum_bound ((-10:ℝ)*v*v+(-10:ℝ)*m*w+(-10:ℝ)*n*w+(8:ℝ)*c*m*m) ((8:ℝ)*c*m*n) (10*H*H+10*H*H+10*H*H+8*H*H*H) (8*H*H*H) (fourth_abs_sum_bound ((-10:ℝ)*v*v+(-10:ℝ)*m*w+(-10:ℝ)*n*w) ((8:ℝ)*c*m*m) (10*H*H+10*H*H+10*H*H) (8*H*H*H) (fourth_abs_sum_bound ((-10:ℝ)*v*v+(-10:ℝ)*m*w) ((-10:ℝ)*n*w) (10*H*H+10*H*H) (10*H*H) (fourth_abs_sum_bound ((-10:ℝ)*v*v) ((-10:ℝ)*m*w) (10*H*H) (10*H*H) (fourth_abs_product_bound ((-10:ℝ)*v) v (10*H) H (fourth_abs_product_bound ((-10:ℝ)) v (10) H (show |(-10:ℝ)| ≤ 10 by norm_num) hv) hv) (fourth_abs_product_bound ((-10:ℝ)*m) w (10*H) H (fourth_abs_product_bound ((-10:ℝ)) m (10) H (show |(-10:ℝ)| ≤ 10 by norm_num) hm) hw)) (fourth_abs_product_bound ((-10:ℝ)*n) w (10*H) H (fourth_abs_product_bound ((-10:ℝ)) n (10) H (show |(-10:ℝ)| ≤ 10 by norm_num) hn) hw)) (fourth_abs_product_bound ((8:ℝ)*c*m) m (8*H*H) H (fourth_abs_product_bound ((8:ℝ)*c) m (8*H) H (fourth_abs_product_bound ((8:ℝ)) c (8) H (show |(8:ℝ)| ≤ 8 by norm_num) hc) hm) hm)) (fourth_abs_product_bound ((8:ℝ)*c*m) n (8*H*H) H (fourth_abs_product_bound ((8:ℝ)*c) m (8*H) H (fourth_abs_product_bound ((8:ℝ)) c (8) H (show |(8:ℝ)| ≤ 8 by norm_num) hc) hm) hn)) (fourth_abs_product_bound ((8:ℝ)*c*n) n (8*H*H) H (fourth_abs_product_bound ((8:ℝ)*c) n (8*H) H (fourth_abs_product_bound ((8:ℝ)) c (8) H (show |(8:ℝ)| ≤ 8 by norm_num) hc) hn) hn)) (fourth_abs_product_bound ((-6:ℝ)*m*m*m) m (6*H*H*H) H (fourth_abs_product_bound ((-6:ℝ)*m*m) m (6*H*H) H (fourth_abs_product_bound ((-6:ℝ)*m) m (6*H) H (fourth_abs_product_bound ((-6:ℝ)) m (6) H (show |(-6:ℝ)| ≤ 6 by norm_num) hm) hm) hm) hm)) (fourth_abs_product_bound ((-6:ℝ)*m*m*m) n (6*H*H*H) H (fourth_abs_product_bound ((-6:ℝ)*m*m) m (6*H*H) H (fourth_abs_product_bound ((-6:ℝ)*m) m (6*H) H (fourth_abs_product_bound ((-6:ℝ)) m (6) H (show |(-6:ℝ)| ≤ 6 by norm_num) hm) hm) hm) hn)) (fourth_abs_product_bound ((-6:ℝ)*m*m*n) n (6*H*H*H) H (fourth_abs_product_bound ((-6:ℝ)*m*m) n (6*H*H) H (fourth_abs_product_bound ((-6:ℝ)*m) m (6*H) H (fourth_abs_product_bound ((-6:ℝ)) m (6) H (show |(-6:ℝ)| ≤ 6 by norm_num) hm) hm) hn) hn)) (fourth_abs_product_bound ((-6:ℝ)*m*n*n) n (6*H*H*H) H (fourth_abs_product_bound ((-6:ℝ)*m*n) n (6*H*H) H (fourth_abs_product_bound ((-6:ℝ)*m) n (6*H) H (fourth_abs_product_bound ((-6:ℝ)) m (6) H (show |(-6:ℝ)| ≤ 6 by norm_num) hm) hn) hn) hn)) (fourth_abs_product_bound ((-6:ℝ)*n*n*n) n (6*H*H*H) H (fourth_abs_product_bound ((-6:ℝ)*n*n) n (6*H*H) H (fourth_abs_product_bound ((-6:ℝ)*n) n (6*H) H (fourth_abs_product_bound ((-6:ℝ)) n (6) H (show |(-6:ℝ)| ≤ 6 by norm_num) hn) hn) hn) hn)) (fourth_abs_product_bound ((-16:ℝ)) d (16) H (show |(-16:ℝ)| ≤ 16 by norm_num) hd))
+  have he : -10*v^2-10*(m+n)*w+8*c*(m^2+m*n+n^2)-6*(m^4+m^3*n+m^2*n^2+m*n^3+n^4)-16*d = (-10:ℝ)*v*v+(-10:ℝ)*m*w+(-10:ℝ)*n*w+(8:ℝ)*c*m*m+(8:ℝ)*c*m*n+(8:ℝ)*c*n*n+(-6:ℝ)*m*m*m*m+(-6:ℝ)*m*m*m*n+(-6:ℝ)*m*m*n*n+(-6:ℝ)*m*n*n*n+(-6:ℝ)*n*n*n*n+(-16:ℝ)*d := by ring
+  rw [he]
+  calc
+    _ ≤ 10*H*H+10*H*H+10*H*H+8*H*H*H+8*H*H*H+8*H*H*H+6*H*H*H*H+6*H*H*H*H+6*H*H*H*H+6*H*H*H*H+6*H*H*H*H+16*H := h
+    _ = _ := by ring
+
+set_option maxHeartbeats 4000000 in
+theorem fourth_second_coefficient_bound (n v u H : ℝ) (hn : |n| ≤ H) (hv : |v| ≤ H) (hu : |u| ≤ H) :
+    |-10*n*(v+u)| ≤ 20*H^2 := by
+  have h := (fourth_abs_sum_bound ((-10:ℝ)*n*v) ((-10:ℝ)*n*u) (10*H*H) (10*H*H) (fourth_abs_product_bound ((-10:ℝ)*n) v (10*H) H (fourth_abs_product_bound ((-10:ℝ)) n (10) H (show |(-10:ℝ)| ≤ 10 by norm_num) hn) hv) (fourth_abs_product_bound ((-10:ℝ)*n) u (10*H) H (fourth_abs_product_bound ((-10:ℝ)) n (10) H (show |(-10:ℝ)| ≤ 10 by norm_num) hn) hu))
+  have he : -10*n*(v+u) = (-10:ℝ)*n*v+(-10:ℝ)*n*u := by ring
+  rw [he]
+  calc
+    _ ≤ 10*H*H+10*H*H := h
+    _ = _ := by ring
+
+set_option maxHeartbeats 4000000 in
+theorem fourth_third_coefficient_bound (n c H : ℝ) (hn : |n| ≤ H) (hc : |c| ≤ H) :
+    |4*c-10*n^2| ≤ 4*H^1+10*H^2 := by
+  have h := (fourth_abs_sum_bound ((4:ℝ)*c) ((-10:ℝ)*n*n) (4*H) (10*H*H) (fourth_abs_product_bound ((4:ℝ)) c (4) H (show |(4:ℝ)| ≤ 4 by norm_num) hc) (fourth_abs_product_bound ((-10:ℝ)*n) n (10*H) H (fourth_abs_product_bound ((-10:ℝ)) n (10) H (show |(-10:ℝ)| ≤ 10 by norm_num) hn) hn))
+  have he : 4*c-10*n^2 = (4:ℝ)*c+(-10:ℝ)*n*n := by ring
+  rw [he]
+  calc
+    _ ≤ 4*H+10*H*H := h
+    _ = _ := by ring
+
+set_option maxHeartbeats 4000000 in
+theorem fourth_flow_abs_bound (m v w c d H : ℝ) (hm : |m| ≤ H) (hv : |v| ≤ H) (hw : |w| ≤ H) (hc : |c| ≤ H) (hd : |d| ≤ H) :
+    |fourthFlow m v w c d| ≤ 20*H^2+20*H^3+8*H^4+6*H^5 := by
+  have h := (fourth_abs_sum_bound ((4:ℝ)*c*w+(-10:ℝ)*m*v*v+(-10:ℝ)*m*m*w+(8:ℝ)*c*m*m*m+(-6:ℝ)*m*m*m*m*m) ((-16:ℝ)*d*m) (4*H*H+10*H*H*H+10*H*H*H+8*H*H*H*H+6*H*H*H*H*H) (16*H*H) (fourth_abs_sum_bound ((4:ℝ)*c*w+(-10:ℝ)*m*v*v+(-10:ℝ)*m*m*w+(8:ℝ)*c*m*m*m) ((-6:ℝ)*m*m*m*m*m) (4*H*H+10*H*H*H+10*H*H*H+8*H*H*H*H) (6*H*H*H*H*H) (fourth_abs_sum_bound ((4:ℝ)*c*w+(-10:ℝ)*m*v*v+(-10:ℝ)*m*m*w) ((8:ℝ)*c*m*m*m) (4*H*H+10*H*H*H+10*H*H*H) (8*H*H*H*H) (fourth_abs_sum_bound ((4:ℝ)*c*w+(-10:ℝ)*m*v*v) ((-10:ℝ)*m*m*w) (4*H*H+10*H*H*H) (10*H*H*H) (fourth_abs_sum_bound ((4:ℝ)*c*w) ((-10:ℝ)*m*v*v) (4*H*H) (10*H*H*H) (fourth_abs_product_bound ((4:ℝ)*c) w (4*H) H (fourth_abs_product_bound ((4:ℝ)) c (4) H (show |(4:ℝ)| ≤ 4 by norm_num) hc) hw) (fourth_abs_product_bound ((-10:ℝ)*m*v) v (10*H*H) H (fourth_abs_product_bound ((-10:ℝ)*m) v (10*H) H (fourth_abs_product_bound ((-10:ℝ)) m (10) H (show |(-10:ℝ)| ≤ 10 by norm_num) hm) hv) hv)) (fourth_abs_product_bound ((-10:ℝ)*m*m) w (10*H*H) H (fourth_abs_product_bound ((-10:ℝ)*m) m (10*H) H (fourth_abs_product_bound ((-10:ℝ)) m (10) H (show |(-10:ℝ)| ≤ 10 by norm_num) hm) hm) hw)) (fourth_abs_product_bound ((8:ℝ)*c*m*m) m (8*H*H*H) H (fourth_abs_product_bound ((8:ℝ)*c*m) m (8*H*H) H (fourth_abs_product_bound ((8:ℝ)*c) m (8*H) H (fourth_abs_product_bound ((8:ℝ)) c (8) H (show |(8:ℝ)| ≤ 8 by norm_num) hc) hm) hm) hm)) (fourth_abs_product_bound ((-6:ℝ)*m*m*m*m) m (6*H*H*H*H) H (fourth_abs_product_bound ((-6:ℝ)*m*m*m) m (6*H*H*H) H (fourth_abs_product_bound ((-6:ℝ)*m*m) m (6*H*H) H (fourth_abs_product_bound ((-6:ℝ)*m) m (6*H) H (fourth_abs_product_bound ((-6:ℝ)) m (6) H (show |(-6:ℝ)| ≤ 6 by norm_num) hm) hm) hm) hm) hm)) (fourth_abs_product_bound ((-16:ℝ)*d) m (16*H) H (fourth_abs_product_bound ((-16:ℝ)) d (16) H (show |(-16:ℝ)| ≤ 16 by norm_num) hd) hm))
+  have he : fourthFlow m v w c d = (4:ℝ)*c*w+(-10:ℝ)*m*v*v+(-10:ℝ)*m*m*w+(8:ℝ)*c*m*m*m+(-6:ℝ)*m*m*m*m*m+(-16:ℝ)*d*m := by unfold fourthFlow; ring
+  rw [he]
+  calc
+    _ ≤ 4*H*H+10*H*H*H+10*H*H*H+8*H*H*H*H+6*H*H*H*H*H+16*H*H := h
+    _ = _ := by ring
+
+set_option maxHeartbeats 4000000 in
+theorem fourth_difference_energy_bound (m v w j n u z l c d H : ℝ)
+    (hm : |m| ≤ H) (hv : |v| ≤ H) (hw : |w| ≤ H)
+    (hn : |n| ≤ H) (hu : |u| ≤ H) (hc : |c| ≤ H) (hd : |d| ≤ H) :
+    |2*(m-n)*(v-u)+2*(v-u)*(w-z)+2*(w-z)*(j-l)+
+      2*(j-l)*(fourthFlow m v w c d-fourthFlow n u z c d)| ≤
+      (3+(16*H^1+30*H^2+24*H^3+30*H^4)+(20*H^2)+(4*H^1+10*H^2))*
+        ((m-n)^2+(v-u)^2+(w-z)^2+(j-l)^2) := by
+  let A := -10*v^2-10*(m+n)*w+8*c*(m^2+m*n+n^2)-6*(m^4+m^3*n+m^2*n^2+m*n^3+n^4)-16*d
+  let B := -10*n*(v+u)
+  let C := 4*c-10*n^2
+  have hA : |A| ≤ 16*H^1+30*H^2+24*H^3+30*H^4 := fourth_first_coefficient_bound m n v w c d H hm hn hv hw hc hd
+  have hB : |B| ≤ 20*H^2 := fourth_second_coefficient_bound n v u H hn hv hu
+  have hC : |C| ≤ 4*H^1+10*H^2 := fourth_third_coefficient_bound n c H hn hc
+  have he : 2*(m-n)*(v-u)+2*(v-u)*(w-z)+2*(w-z)*(j-l)+
+      2*(j-l)*(fourthFlow m v w c d-fourthFlow n u z c d) =
+      2*(m-n)*(v-u)+2*(v-u)*(w-z)+2*(w-z)*(j-l)+
+      2*(j-l)*(m-n)*A+2*(j-l)*(v-u)*B+2*(j-l)*(w-z)*C := by
+    rw [fourth_flow_difference]
+    dsimp [A,B,C]
+    ring
+  rw [he]
+  have h1 := fourth_pair_energy_bound (m-n) (v-u)
+  have h2 := fourth_pair_energy_bound (v-u) (w-z)
+  have h3 := fourth_pair_energy_bound (w-z) (j-l)
+  have h4 := fourth_weighted_pair_bound (j-l) (m-n) A _ hA
+  have h5 := fourth_weighted_pair_bound (j-l) (v-u) B _ hB
+  have h6 := fourth_weighted_pair_bound (j-l) (w-z) C _ hC
+  have hs := fourth_abs_sum_bound _ _ _ _ (fourth_abs_sum_bound _ _ _ _ (fourth_abs_sum_bound _ _ _ _ (fourth_abs_sum_bound _ _ _ _ (fourth_abs_sum_bound _ _ _ _ h1 h2) h3) h4) h5) h6
+  refine hs.trans ?_
+  have hH : 0 ≤ H := (abs_nonneg m).trans hm
+  have hA0 : 0 ≤ 16*H^1+30*H^2+24*H^3+30*H^4 := by positivity
+  have hB0 : 0 ≤ 20*H^2 := by positivity
+  have hC0 : 0 ≤ 4*H^1+10*H^2 := by positivity
+  nlinarith only [sq_nonneg (m-n),sq_nonneg (v-u),sq_nonneg (w-z),sq_nonneg (j-l),
+    mul_nonneg hA0 (sq_nonneg (v-u)),mul_nonneg hA0 (sq_nonneg (w-z)),
+    mul_nonneg hB0 (sq_nonneg (m-n)),mul_nonneg hB0 (sq_nonneg (w-z)),
+    mul_nonneg hC0 (sq_nonneg (m-n)),mul_nonneg hC0 (sq_nonneg (v-u))]
+
+set_option maxHeartbeats 4000000 in
+theorem fourth_global_ivp_unique (m v w j n u z l : ℝ → ℝ) (c d b : ℝ)
+    (hm : ∀ t, HasDerivAt m (v t) t) (hv : ∀ t, HasDerivAt v (w t) t)
+    (hw : ∀ t, HasDerivAt w (j t) t)
+    (hj : ∀ t, HasDerivAt j (fourthFlow (m t) (v t) (w t) c d) t)
+    (hn : ∀ t, HasDerivAt n (u t) t) (hu : ∀ t, HasDerivAt u (z t) t)
+    (hz : ∀ t, HasDerivAt z (l t) t)
+    (hl : ∀ t, HasDerivAt l (fourthFlow (n t) (u t) (z t) c d) t)
+    (hmb : m b=n b) (hvb : v b=u b) (hwb : w b=z b) (hjb : j b=l b) :
+    m=n ∧ v=u ∧ w=z ∧ j=l := by
+  obtain ⟨L,hL⟩ := fourth_trajectory_uniform_bound m v w j c d b hm hv hw hj
+  obtain ⟨K,hK⟩ := fourth_trajectory_uniform_bound n u z l c d b hn hu hz hl
+  let H := |L| + |K| + |c| + |d|
+  have hLH : L ≤ H := by dsimp [H]; linarith [le_abs_self L,abs_nonneg K,abs_nonneg c,abs_nonneg d]
+  have hKH : K ≤ H := by dsimp [H]; linarith [le_abs_self K,abs_nonneg L,abs_nonneg c,abs_nonneg d]
+  have hc : |c| ≤ H := by dsimp [H]; linarith [abs_nonneg L,abs_nonneg K,abs_nonneg d]
+  have hd : |d| ≤ H := by dsimp [H]; linarith [abs_nonneg L,abs_nonneg K,abs_nonneg c]
+  have he := bloch_energy_zero_transport
+    (fun t => (m t-n t)^2+(v t-u t)^2+(w t-z t)^2+(j t-l t)^2)
+    (fun t => 2*(m t-n t)*(v t-u t)+2*(v t-u t)*(w t-z t)+2*(w t-z t)*(j t-l t)+
+      2*(j t-l t)*(fourthFlow (m t) (v t) (w t) c d-fourthFlow (n t) (u t) (z t) c d))
+    (3+(16*H^1+30*H^2+24*H^3+30*H^4)+(20*H^2)+(4*H^1+10*H^2)) b (fun t => by positivity)
+    (fun t => fourth_difference_energy m v w j n u z l c d t (hm t) (hv t) (hw t) (hj t) (hn t) (hu t) (hz t) (hl t))
+    (fun t => fourth_difference_energy_bound (m t) (v t) (w t) (j t) (n t) (u t) (z t) (l t) c d H
+      ((hL t).1.trans hLH) ((hL t).2.1.trans hLH) ((hL t).2.2.1.trans hLH)
+      ((hK t).1.trans hKH) ((hK t).2.1.trans hKH) hc hd)
+    (by simp [hmb,hvb,hwb,hjb])
+  have hp (t : ℝ) : m t=n t ∧ v t=u t ∧ w t=z t ∧ j t=l t := by
+    have h := he t
+    constructor
+    · have h0 : (m t-n t)^2=0 := le_antisymm (by linarith [h,sq_nonneg (v t-u t),sq_nonneg (w t-z t),sq_nonneg (j t-l t)]) (sq_nonneg _)
+      have h1 := mul_eq_zero.mp (by simpa only [pow_two] using h0 : (m t-n t)*(m t-n t)=0)
+      exact sub_eq_zero.mp (h1.elim id id)
+    constructor
+    · have h0 : (v t-u t)^2=0 := le_antisymm (by linarith [h,sq_nonneg (m t-n t),sq_nonneg (w t-z t),sq_nonneg (j t-l t)]) (sq_nonneg _)
+      have h1 := mul_eq_zero.mp (by simpa only [pow_two] using h0 : (v t-u t)*(v t-u t)=0)
+      exact sub_eq_zero.mp (h1.elim id id)
+    constructor
+    · have h0 : (w t-z t)^2=0 := le_antisymm (by linarith [h,sq_nonneg (m t-n t),sq_nonneg (v t-u t),sq_nonneg (j t-l t)]) (sq_nonneg _)
+      have h1 := mul_eq_zero.mp (by simpa only [pow_two] using h0 : (w t-z t)*(w t-z t)=0)
+      exact sub_eq_zero.mp (h1.elim id id)
+    · have h0 : (j t-l t)^2=0 := le_antisymm (by linarith [h,sq_nonneg (m t-n t),sq_nonneg (v t-u t),sq_nonneg (w t-z t)]) (sq_nonneg _)
+      have h1 := mul_eq_zero.mp (by simpa only [pow_two] using h0 : (j t-l t)*(j t-l t)=0)
+      exact sub_eq_zero.mp (h1.elim id id)
+  exact ⟨funext (fun t => (hp t).1),funext (fun t => (hp t).2.1),
+    funext (fun t => (hp t).2.2.1),funext (fun t => (hp t).2.2.2)⟩
+
+theorem fourth_trajectory_derivative_bound (m v w j : ℝ → ℝ) (c d b : ℝ)
+    (hm : ∀ t, HasDerivAt m (v t) t) (hv : ∀ t, HasDerivAt v (w t) t)
+    (hw : ∀ t, HasDerivAt w (j t) t)
+    (hj : ∀ t, HasDerivAt j (fourthFlow (m t) (v t) (w t) c d) t) :
+    ∃ H : ℝ, ∀ t, |v t| ≤ H ∧ |w t| ≤ H ∧ |j t| ≤ H ∧
+      |fourthFlow (m t) (v t) (w t) c d| ≤ H := by
+  obtain ⟨L,hL⟩ := fourth_trajectory_uniform_bound m v w j c d b hm hv hw hj
+  let H := |L| + |c| + |d|
+  have hLH : L ≤ H := by dsimp [H]; linarith [le_abs_self L,abs_nonneg c,abs_nonneg d]
+  have hc : |c| ≤ H := by dsimp [H]; linarith [abs_nonneg L,abs_nonneg d]
+  have hd : |d| ≤ H := by dsimp [H]; linarith [abs_nonneg L,abs_nonneg c]
+  have hH : 0 ≤ H := by dsimp [H]; positivity
+  let J := 20*H^2+20*H^3+8*H^4+6*H^5
+  have hJ : 0 ≤ J := by dsimp [J]; positivity
+  refine ⟨H+J,fun t => ?_⟩
+  have h := fourth_flow_abs_bound (m t) (v t) (w t) c d H
+    ((hL t).1.trans hLH) ((hL t).2.1.trans hLH) ((hL t).2.2.1.trans hLH) hc hd
+  exact ⟨((hL t).2.1.trans hLH).trans (by linarith),
+    ((hL t).2.2.1.trans hLH).trans (by linarith),
+    ((hL t).2.2.2.trans hLH).trans (by linarith),h.trans (by change J ≤ H+J; linarith)⟩
+
+theorem fourth_example_positive_trajectory (m v w j : ℝ → ℝ) (b t k : ℝ)
+    (hm : ∀ t, HasDerivAt m (v t) t) (hv : ∀ t, HasDerivAt v (w t) t)
+    (hw : ∀ t, HasDerivAt w (j t) t)
+    (hj : ∀ t, HasDerivAt j (fourthFlow (m t) (v t) (w t) 0 1) t)
+    (hmb : m b=0) (hvb : v b=1) (hwb : w b=1) (hjb : j b=0) :
+    0 < (m t*k^3+fourthP (m t) (w t) 0*k)^2+
+      (-v t/2*k^2+fourthQ (m t) (v t) (j t) 0)^2+
+      (k^4+(0-m t^2/2)*k^2+fourthR (m t) (v t) (w t) 0 1)^2 := by
+  rw [fourth_example_dynamic_spectrum m v w j b t k hm hv hw hj hmb hvb hwb hjb]
+  exact fourth_example_positive_spectral_obstruction k
+
+theorem bloch_primitive_global_no_factor {M : ℝ → ℝ} {T : ℝ}
+    (I : RigidityBlochInvariant M T) (b : ℝ)
+    (hp : PrimitiveBlochTriple (I.P b) (I.Q b) (I.R b)) :
+    ∀ t (g : Polynomial ℝ), 0 < g.natDegree →
+      ¬ (g ∣ I.P t ∧ g ∣ I.Q t ∧ g ∣ I.R t) := by
+  intro t g hg ht
+  obtain ⟨⟨x,hx⟩,⟨y,hy⟩,⟨z,hz⟩⟩ := ht
+  have hprim := (bloch_global_primitive_iff I b t).mp hp
+  obtain ⟨a,ha⟩ := primitive_common_factor_unit (I.P t) (I.Q t) (I.R t) g x y z hprim hx hy hz
+  have hdeg := primitive_factor_degree_zero g a ha
+  omega
+
 end GLTRigidity
 
 #print axioms GLTRigidity.kdv_energy_forward
@@ -5896,3 +6076,15 @@ end GLTRigidity
 #print axioms GLTRigidity.fourth_trajectory_uniform_bound
 #print axioms GLTRigidity.fourth_pair_energy_bound
 #print axioms GLTRigidity.fourth_weighted_pair_bound
+
+#print axioms GLTRigidity.fourth_abs_sum_bound
+#print axioms GLTRigidity.fourth_abs_product_bound
+#print axioms GLTRigidity.fourth_first_coefficient_bound
+#print axioms GLTRigidity.fourth_second_coefficient_bound
+#print axioms GLTRigidity.fourth_third_coefficient_bound
+#print axioms GLTRigidity.fourth_flow_abs_bound
+#print axioms GLTRigidity.fourth_difference_energy_bound
+#print axioms GLTRigidity.fourth_global_ivp_unique
+#print axioms GLTRigidity.fourth_trajectory_derivative_bound
+#print axioms GLTRigidity.fourth_example_positive_trajectory
+#print axioms GLTRigidity.bloch_primitive_global_no_factor
