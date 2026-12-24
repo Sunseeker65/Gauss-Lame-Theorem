@@ -4663,10 +4663,10 @@ noncomputable def degreeTwoFrame (m v : ℝ → ℝ) (c T b : ℝ)
   exact_bloch k t := by
     simp only [Polynomial.eval_mul,Polynomial.eval_C,Polynomial.eval_X,Polynomial.eval_add,Polynomial.eval_pow]
     constructor
-    · convert (hm t).mul_const k using 1 <;> ring
+    · convert (hm t).mul_const k using 1 ; ring
     constructor
-    · convert (hv t).neg.div_const 2 using 1 <;> ring
-    · convert (hasDerivAt_const t (k^2)).add ((hasDerivAt_const t c).sub (((hm t).pow 2).div_const 2)) using 1 <;> ring
+    · convert (hv t).neg.div_const 2 using 1 ; ring
+    · convert (hasDerivAt_const t (k^2)).add ((hasDerivAt_const t c).sub (((hm t).pow 2).div_const 2)) using 1 ; ring
 
 theorem degree_two_frame_global_primitive (m v : ℝ → ℝ) (c T b : ℝ)
     (hm : ∀ t, HasDerivAt m (v t) t) (hv : ∀ t, HasDerivAt v (4*c*m t-2*m t^3) t)
@@ -4676,6 +4676,65 @@ theorem degree_two_frame_global_primitive (m v : ℝ → ℝ) (c T b : ℝ)
   dsimp only
   apply (bloch_global_primitive_iff (degreeTwoFrame m v c T b hm hv pm pv hb hn) b t).mp
   exact degree_two_crossing_primitive (m b) (v b) c hn
+
+/-! R98: spectral identification from finite observations and mixed-frame
+inverse rigidity without a prescribed common mass. -/
+
+theorem mixed_bloch_equal_spectrum_inverse {M N : ℝ → ℝ} {T U : ℝ}
+    (I : RigidityBlochInvariant M T) (J : RigidityBlochInvariant N U) (b : ℝ)
+    (hp : PrimitiveBlochTriple (I.P b) (I.Q b) (I.R b))
+    (h1 : I.P b*J.Q b=I.Q b*J.P b) (h2 : I.P b*J.R b=I.R b*J.P b)
+    (h3 : ∀ t, I.Q t*J.R t=I.R t*J.Q t)
+    (hs : J.P b^2+J.Q b^2+J.R b^2=I.P b^2+I.Q b^2+I.R b^2)
+    (hm : Continuous M) (hn : Continuous N) :
+    M=N ∧ ∃ A : Polynomial ℝ, (A=1 ∨ A= -1) ∧
+      J.P=(fun t => A*I.P t) ∧ J.Q=(fun t => A*I.Q t) ∧ J.R=(fun t => A*I.R t) := by
+  have h := mixed_bloch_projective_inverse I J b hp h1 h2 h3 hm hn
+  subst N
+  exact ⟨rfl, primitive_equal_spectrum_sign I J b hp h1 h2 (h3 b) hs⟩
+
+theorem degree_two_two_frequency_inverse (c d e f x y : ℝ) (hxy : x^2 ≠ y^2)
+    (hx : (x^2+c)^2+d^2/4=(x^2+e)^2+f^2/4)
+    (hy : (y^2+c)^2+d^2/4=(y^2+e)^2+f^2/4) : c=e ∧ d^2=f^2 := by
+  have h : (x^2-y^2)*(c-e)=0 := by linear_combination (hx-hy)/2
+  have hc : c=e := sub_eq_zero.mp ((mul_eq_zero.mp h).resolve_left (sub_ne_zero.mpr hxy))
+  subst e
+  exact ⟨rfl, by nlinarith⟩
+
+theorem degree_two_frequency_reconstruction (c d x y Sx Sy : ℝ) (hxy : x^2 ≠ y^2)
+    (hx : Sx=(x^2+c)^2+d^2/4) (hy : Sy=(y^2+c)^2+d^2/4) :
+    c=(Sx-Sy-x^4+y^4)/(2*(x^2-y^2)) ∧ d^2=4*(Sx-(x^2+c)^2) := by
+  constructor
+  · apply (eq_div_iff (mul_ne_zero (by norm_num) (sub_ne_zero.mpr hxy))).2
+    rw [hx,hy]
+    ring
+  · rw [hx]
+    ring
+
+theorem degree_two_crossing_speed_identified (c d e f x y : ℝ) (hxy : x^2 ≠ y^2)
+    (hx : (x^2+c)^2+d^2/4=(x^2+e)^2+f^2/4)
+    (hy : (y^2+c)^2+d^2/4=(y^2+e)^2+f^2/4) : c=e ∧ (d=f ∨ d= -f) := by
+  obtain ⟨hc,hd⟩ := degree_two_two_frequency_inverse c d e f x y hxy hx hy
+  have hh : (d-f)*(d+f)=0 := by linear_combination hd
+  refine ⟨hc,?_⟩
+  rcases mul_eq_zero.mp hh with h | h
+  · exact Or.inl (sub_eq_zero.mp h)
+  · exact Or.inr (by linarith)
+
+theorem degree_two_turning_amplitude_identified (c d m : ℝ) (hd : d ≠ 0)
+    (h : 0=d^2+4*c*m^2-m^4) : m^2=2*c+Real.sqrt (4*c^2+d^2) := by
+  have hs : 0 ≤ 4*c^2+d^2 := by positivity
+  have he := Real.sq_sqrt hs
+  have hp : 0 < Real.sqrt (4*c^2+d^2) := Real.sqrt_pos.2 (by positivity)
+  have hgt : 2*c < Real.sqrt (4*c^2+d^2) := by
+    by_contra! hh
+    have hmul := mul_nonneg (sub_nonneg.mpr hh) (show 0 ≤ 2*c+Real.sqrt (4*c^2+d^2) by linarith)
+    nlinarith [sq_pos_of_ne_zero hd]
+  have hf : (m^2-2*c-Real.sqrt (4*c^2+d^2))*(m^2-2*c+Real.sqrt (4*c^2+d^2))=0 := by
+    nlinarith
+  have hn : m^2-2*c+Real.sqrt (4*c^2+d^2) ≠ 0 := by nlinarith [sq_nonneg m]
+  have hz := (mul_eq_zero.mp hf).resolve_right hn
+  linarith
 
 end GLTRigidity
 
@@ -5179,3 +5238,9 @@ end GLTRigidity
 #print axioms GLTRigidity.global_primitive_normalization_unique
 #print axioms GLTRigidity.degree_two_crossing_primitive
 #print axioms GLTRigidity.degree_two_frame_global_primitive
+
+#print axioms GLTRigidity.mixed_bloch_equal_spectrum_inverse
+#print axioms GLTRigidity.degree_two_two_frequency_inverse
+#print axioms GLTRigidity.degree_two_frequency_reconstruction
+#print axioms GLTRigidity.degree_two_crossing_speed_identified
+#print axioms GLTRigidity.degree_two_turning_amplitude_identified
