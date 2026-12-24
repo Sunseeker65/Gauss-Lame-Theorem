@@ -4412,14 +4412,14 @@ theorem bloch_complex_shift_map (c : ℂ) (p : Polynomial ℝ) :
     blochComplexShift c (p.map Complex.ofRealHom) = blochShiftHom c p := by
   induction p using Polynomial.induction_on' with
   | add p q hp hq => simp [map_add, hp, hq]
-  | monomial n a => simp [Polynomial.monomial_eq_C_mul_X, blochComplexShift, blochShiftHom]
+  | monomial n a => simp [← Polynomial.C_mul_X_pow_eq_monomial, blochComplexShift, blochShiftHom]
 
 theorem bloch_complex_shift_coeff_zero (c : ℂ) (p : Polynomial ℂ) :
     (blochComplexShift c p).coeff 0 = p.eval c := by
   induction p using Polynomial.induction_on' with
   | add p q hp hq => simp [map_add, hp, hq]
   | monomial n a =>
-    simp [Polynomial.monomial_eq_C_mul_X, blochComplexShift, Polynomial.coeff_zero_eq_eval_zero]
+    simp [← Polynomial.C_mul_X_pow_eq_monomial, blochComplexShift, Polynomial.coeff_zero_eq_eval_zero]
 
 theorem bloch_complex_shift_linear_dvd (c : ℂ) (p : Polynomial ℂ)
     (h : Polynomial.X ∣ blochComplexShift c p) : Polynomial.X - Polynomial.C c ∣ p := by
@@ -4437,7 +4437,7 @@ theorem bloch_complex_shift_separation (g p : Polynomial ℂ) (hg : g ≠ 0)
   induction hn : g.natDegree using Nat.strong_induction_on generalizing g p with
   | ind n ih =>
     by_cases hz : g.natDegree = 0
-    · have he : g = Polynomial.C (g.coeff 0) := by exact?
+    · have he : g = Polynomial.C (g.coeff 0) := Polynomial.eq_C_of_natDegree_eq_zero hz
       have hc : g.coeff 0 ≠ 0 := by
         intro hc
         apply hg
