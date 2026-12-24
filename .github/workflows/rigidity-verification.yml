@@ -118,20 +118,15 @@ jobs:
         Path('verification-report.json').write_text(json.dumps(detail, indent=2, ensure_ascii=False) + '\n')
         print(f'Reports: {len(reports)} / {len(expected)}')
         print(f'Accepted reports: {accepted} / {len(expected)}')
-        print(f'Active Lean exit status: {status}')
-        print(f'Original module build: {original}')
-        print(f'Missing reports: {missing}')
-        print(f'Unexpected reports: {unexpected}')
-        print(f'Duplicate reports: {duplicates}')
-        print(f'Errors: {len(errors)}')
-        for msg in errors: print(msg)
-        print(f'Warnings: {len(warnings)}')
-        for msg in warnings: print(msg)
-        print(f'Disallowed dependencies: {bad}')
-        print(f'Audit declarations match: {audits == Counter(expected)}')
-        print('NANODA status: not configured')
-        print('Setup status:', os.environ.get('SETUP_OUTCOME', 'missing'))
-        print('Commit:', os.environ.get('GITHUB_SHA', 'missing'))
+        print(f'Lean exit: {status} | Original: {original} | Setup: {detail["setup"]}')
+        print(f'Errors: {len(errors)} | Warnings: {len(warnings)}')
+        for kind, messages in [('Error', errors), ('Warning', warnings)]:
+            for msg in dict.fromkeys(m.splitlines()[0] for m in messages):
+                print(msg)
+        print(f'Audit: {"OK" if detail["audit_match"] else "FAIL"} | Missing: {len(missing)} | Unexpected: {len(unexpected)} | Duplicates: {len(duplicates)} | Disallowed: {len(bad)}')
+        for label, value in [('Missing', missing), ('Unexpected', unexpected), ('Duplicates', duplicates), ('Disallowed', bad)]:
+            if value: print(f'{label}: {value}')
+        if len(expected) < minimum_theorems: print(f'Minimum theorem count violated: {minimum_theorems}')
         print('Verification: GREEN (PASSED)' if ok else 'Verification: RED (FAILED)')
         Path('verification.result').write_text('0' if ok else '1')
         PY
@@ -165,12 +160,11 @@ jobs:
           echo 'Verification: RED (FAILED) - report missing'
           exit 1
         fi
-        cat verification-report.txt
-        echo "Artifact upload: $ARTIFACT_OUTCOME"
         if [ "$REPORT_OUTCOME" != success ] || [ "$ARTIFACT_OUTCOME" != success ]; then
           echo 'Verification: RED (FAILED) - reporting or artifact failure'
           exit 1
         fi
+        cat verification-report.txt
         {
           printf '## SGRT Verification Report\n\n```text\n'
           cat verification-report.txt
