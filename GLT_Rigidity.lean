@@ -4736,6 +4736,94 @@ theorem degree_two_turning_amplitude_identified (c d m : ℝ) (hd : d ≠ 0)
   have hz := (mul_eq_zero.mp hf).resolve_right hn
   linarith
 
+/-! R99: global nonlinear inverse uniqueness in the degree-two sector. -/
+
+theorem degree_two_uniform_square_bound (m v : ℝ → ℝ) (c b : ℝ)
+    (hm : ∀ t, HasDerivAt m (v t) t) (hv : ∀ t, HasDerivAt v (4*c*m t-2*m t^3) t)
+    (hb : m b=0) (t : ℝ) : m t^2 ≤ 1+v b^2+16*c^2 := by
+  have he := degree_two_boundary_energy m v c b t hm hv hb
+  nlinarith [sq_nonneg (v t), sq_nonneg (m t^2-4*c), sq_nonneg (m t^2-1)]
+
+theorem degree_two_difference_energy (m v n w : ℝ → ℝ) (c t : ℝ)
+    (hm : HasDerivAt m (v t) t) (hn : HasDerivAt n (w t) t)
+    (hv : HasDerivAt v (4*c*m t-2*m t^3) t)
+    (hw : HasDerivAt w (4*c*n t-2*n t^3) t) :
+    HasDerivAt (fun u => (m u-n u)^2+(v u-w u)^2)
+      (2*(m t-n t)*(v t-w t)*(1+4*c-2*(m t^2+m t*n t+n t^2))) t := by
+  convert ((hm.sub hn).pow 2).add ((hv.sub hw).pow 2) using 1
+  ring
+
+theorem degree_two_difference_bound (m n v w c B : ℝ)
+    (hm : m^2 ≤ B) (hn : n^2 ≤ B) :
+    |2*(m-n)*(v-w)*(1+4*c-2*(m^2+m*n+n^2))| ≤
+      (1+4*|c|+6*B)*((m-n)^2+(v-w)^2) := by
+  have hB : 0 ≤ B := le_trans (sq_nonneg m) hm
+  have hs : 0 ≤ m^2+m*n+n^2 := by nlinarith [sq_nonneg (m+n)]
+  have ht : m^2+m*n+n^2 ≤ 3*B := by nlinarith [sq_nonneg (m-n)]
+  have hc : |1+4*c-2*(m^2+m*n+n^2)| ≤ 1+4*|c|+6*B := by
+    apply abs_le.mpr
+    constructor
+    · linarith [le_abs_self c, neg_abs_le c]
+    · linarith [le_abs_self c, neg_abs_le c]
+  have hp : |2*(m-n)*(v-w)| ≤ (m-n)^2+(v-w)^2 := by
+    apply abs_le.mpr
+    constructor
+    · nlinarith [sq_nonneg ((m-n)+(v-w))]
+    · nlinarith [sq_nonneg ((m-n)+(v-w)), sq_nonneg ((m-n)-(v-w))]
+  rw [abs_mul]
+  calc
+    _ ≤ ((m-n)^2+(v-w)^2)*(1+4*|c|+6*B) :=
+      mul_le_mul hp hc (abs_nonneg _) (by positivity)
+    _ = _ := by ring
+
+theorem degree_two_global_ivp_unique (m v n w : ℝ → ℝ) (c b : ℝ)
+    (hm : ∀ t, HasDerivAt m (v t) t) (hn : ∀ t, HasDerivAt n (w t) t)
+    (hv : ∀ t, HasDerivAt v (4*c*m t-2*m t^3) t)
+    (hw : ∀ t, HasDerivAt w (4*c*n t-2*n t^3) t)
+    (hmb : m b=0) (hnb : n b=0) (hvb : v b=w b) : m=n ∧ v=w := by
+  let B := 1+v b^2+16*c^2
+  have he := bloch_energy_zero_transport
+    (fun t => (m t-n t)^2+(v t-w t)^2)
+    (fun t => 2*(m t-n t)*(v t-w t)*(1+4*c-2*(m t^2+m t*n t+n t^2)))
+    (1+4*|c|+6*B) b (fun t => by positivity)
+    (fun t => degree_two_difference_energy m v n w c t (hm t) (hn t) (hv t) (hw t))
+    (fun t => degree_two_difference_bound (m t) (n t) (v t) (w t) c B
+      (degree_two_uniform_square_bound m v c b hm hv hmb t)
+      (by dsimp [B]; rw [hvb]; exact degree_two_uniform_square_bound n w c b hn hw hnb t))
+    (by simp [hmb,hnb,hvb])
+  constructor
+  · funext t
+    have hz : (m t-n t)^2 = 0 := le_antisymm (by linarith [he t, sq_nonneg (v t-w t)]) (sq_nonneg _)
+    have hh := mul_eq_zero.mp (by simpa only [pow_two] using hz : (m t-n t)*(m t-n t)=0)
+    exact sub_eq_zero.mp (hh.elim id id)
+  · funext t
+    have hz : (v t-w t)^2 = 0 := le_antisymm (by linarith [he t, sq_nonneg (m t-n t)]) (sq_nonneg _)
+    have hh := mul_eq_zero.mp (by simpa only [pow_two] using hz : (v t-w t)*(v t-w t)=0)
+    exact sub_eq_zero.mp (hh.elim id id)
+
+theorem degree_two_spectral_global_inverse (m v n w : ℝ → ℝ) (c e b x y : ℝ)
+    (hm : ∀ t, HasDerivAt m (v t) t) (hn : ∀ t, HasDerivAt n (w t) t)
+    (hv : ∀ t, HasDerivAt v (4*c*m t-2*m t^3) t)
+    (hw : ∀ t, HasDerivAt w (4*e*n t-2*n t^3) t)
+    (hmb : m b=0) (hnb : n b=0) (hxy : x^2 ≠ y^2)
+    (hx : (x^2+c)^2+v b^2/4=(x^2+e)^2+w b^2/4)
+    (hy : (y^2+c)^2+v b^2/4=(y^2+e)^2+w b^2/4) :
+    c=e ∧ ((m=n ∧ v=w) ∨ (m=(fun t => -n t) ∧ v=(fun t => -w t))) := by
+  obtain ⟨hc,hd⟩ := degree_two_crossing_speed_identified c (v b) e (w b) x y hxy hx hy
+  subst e
+  refine ⟨rfl,?_⟩
+  rcases hd with hd | hd
+  · exact Or.inl (degree_two_global_ivp_unique m v n w c b hm hn hv hw hmb hnb hd)
+  · apply Or.inr
+    apply degree_two_global_ivp_unique m v (fun t => -n t) (fun t => -w t) c b hm
+      (fun t => (hn t).neg) hv
+    · intro t
+      convert (hw t).neg using 1
+      ring
+    · exact hmb
+    · simp [hnb]
+    · exact hd
+
 end GLTRigidity
 
 #print axioms GLTRigidity.kdv_energy_forward
@@ -5244,3 +5332,9 @@ end GLTRigidity
 #print axioms GLTRigidity.degree_two_frequency_reconstruction
 #print axioms GLTRigidity.degree_two_crossing_speed_identified
 #print axioms GLTRigidity.degree_two_turning_amplitude_identified
+
+#print axioms GLTRigidity.degree_two_uniform_square_bound
+#print axioms GLTRigidity.degree_two_difference_energy
+#print axioms GLTRigidity.degree_two_difference_bound
+#print axioms GLTRigidity.degree_two_global_ivp_unique
+#print axioms GLTRigidity.degree_two_spectral_global_inverse
