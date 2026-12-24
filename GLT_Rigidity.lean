@@ -5171,6 +5171,113 @@ theorem bloch_general_reduction_degree_obstruction {M : ℝ → ℝ} {T : ℝ}
   obtain ⟨⟨x,hx⟩,⟨y,hy⟩,⟨z,hz⟩⟩ := ht
   exact (not_lt_of_ge (bloch_common_factor_degree_bound I b t g x y z hx hy hz)) h
 
+-- R108: coercive full jets, explicit crossing criterion, primitive example.
+theorem fourth_crossing_fibre_closed (v c d A B : ℝ) :
+    (∃ w j : ℝ, fourthA 0 v w j c d=A ∧ fourthB 0 v w j c d=B) ↔
+    0 ≤ B-(d-v^2/8)^2 ∧
+      0 ≤ A+|v|*Real.sqrt (B-(d-v^2/8)^2)-2*c*(d-v^2/8) := by
+  rw [fourth_crossing_fibre_exact]
+  constructor
+  · rintro ⟨q,hq,ha⟩
+    have h : 0 ≤ B-(d-v^2/8)^2 := by nlinarith [sq_nonneg q]
+    have hs : Real.sqrt (B-(d-v^2/8)^2)=|q| := by
+      rw [show B-(d-v^2/8)^2=q^2 by linarith, Real.sqrt_sq_eq_abs]
+    refine ⟨h,?_⟩
+    rw [hs, ← abs_mul]
+    linarith [le_abs_self (v*q)]
+  · rintro ⟨h,ha⟩
+    let s := Real.sqrt (B-(d-v^2/8)^2)
+    have hs : s^2=B-(d-v^2/8)^2 := Real.sq_sqrt h
+    by_cases hv : 0 ≤ v
+    · refine ⟨s,by linarith,?_⟩
+      simpa only [abs_of_nonneg hv, s] using ha
+    · refine ⟨-s,by nlinarith,?_⟩
+      rw [abs_of_neg (lt_of_not_ge hv)] at ha
+      change 0 ≤ A+(-v)*s-2*c*(d-v^2/8) at ha
+      linarith
+
+theorem fourth_jet_abs_bound (m v w j c H : ℝ)
+    (hm : |m| ≤ H) (hv : |v| ≤ H)
+    (hp : |fourthP m w c| ≤ H) (hq : |fourthQ m v j c| ≤ H) :
+    |w| ≤ 4*|c|*H+2*H^3+4*H ∧
+    |j| ≤ 8*H+4*|c|*H+6*H^3 := by
+  have hH := le_trans (abs_nonneg m) hm
+  have hm2 : |m|^2 ≤ H^2 := by nlinarith [mul_nonneg (sub_nonneg.mpr hm) (show 0 ≤ H+|m| by positivity)]
+  have hm3 : |m|^3 ≤ H^3 := by
+    calc
+      |m|^3 = |m|^2*|m| := by ring
+      _ ≤ H^2*H := mul_le_mul hm2 hm (abs_nonneg _) (sq_nonneg _)
+      _ = H^3 := by ring
+  have hmv : |m|^2*|v| ≤ H^3 := by
+    calc
+      _ ≤ H^2*H := mul_le_mul hm2 hv (abs_nonneg _) (sq_nonneg _)
+      _ = _ := by ring
+  obtain ⟨hw,hj⟩ := fourth_level_jet_coordinates m v w j c
+  constructor
+  · calc
+      |w| = |4*c*m-2*m^3-4*fourthP m w c| := congrArg abs hw
+      _ ≤ |4*c*m-2*m^3|+|4*fourthP m w c| := abs_sub _ _
+      _ ≤ |4*c*m|+|2*m^3|+|4*fourthP m w c| := add_le_add_right (abs_sub _ _) _
+      _ ≤ _ := by
+        simp only [abs_mul, abs_pow, abs_of_nonneg (show (0:ℝ) ≤ 4 by norm_num), abs_of_nonneg (show (0:ℝ) ≤ 2 by norm_num)]
+        nlinarith [mul_le_mul_of_nonneg_left hm (abs_nonneg c)]
+  · calc
+      |j| = |8*fourthQ m v j c+4*c*v-6*m^2*v| := congrArg abs hj
+      _ ≤ |8*fourthQ m v j c+4*c*v|+|6*m^2*v| := abs_sub _ _
+      _ ≤ |8*fourthQ m v j c|+|4*c*v|+|6*m^2*v| := add_le_add_right (abs_add_le _ _) _
+      _ ≤ _ := by
+        simp only [abs_mul, abs_pow, abs_of_nonneg (show (0:ℝ) ≤ 8 by norm_num), abs_of_nonneg (show (0:ℝ) ≤ 4 by norm_num), abs_of_nonneg (show (0:ℝ) ≤ 6 by norm_num)]
+        nlinarith [mul_le_mul_of_nonneg_left hv (abs_nonneg c)]
+
+theorem fourth_square_to_abs_bound (x H : ℝ) (h : x^2 ≤ H) : |x| ≤ 1+|H| := by
+  have hs : |x|^2=x^2 := sq_abs x
+  nlinarith [sq_nonneg (|x|-1),le_abs_self H]
+
+theorem fourth_level_full_jet_bounded (c d A B : ℝ) :
+    ∃ L : ℝ, ∀ m v w j : ℝ, fourthA m v w j c d=A → fourthB m v w j c d=B →
+      |m| ≤ L ∧ |v| ≤ L ∧ |w| ≤ L ∧ |j| ≤ L := by
+  let S := 1+2*c+(c^2+2*d)+A+B
+  let U := 2*(256+128*c+16*(c^2+2*d)+4*A+B)+8*S
+  let V := 8*(S+B)
+  let P := 2*S+2*U
+  let H := 1+|U|+|V|+|P|+|B|
+  refine ⟨H+(4*|c|*H+2*H^3+4*H)+(8*H+4*|c|*H+6*H^3),?_⟩
+  intro m v w j ha hb
+  have hm := fourth_level_mass_bound m v w j c d
+  have hv := fourth_level_velocity_bound m v w j c d
+  have ⟨hp,hq⟩ := fourth_level_auxiliary_bounds m v w j c d
+  rw [ha,hb] at hm hv hp
+  rw [hb] at hq
+  have hm' : m^2 ≤ U := by dsimp [U,S]; linarith
+  have hv' : v^2 ≤ V := by dsimp [V,S]; linarith
+  have hp' : (fourthP m w c)^2 ≤ P := by dsimp [P,S,U] at *; linarith
+  have h1 : |m| ≤ H := by dsimp [H]; linarith [fourth_square_to_abs_bound m U hm',abs_nonneg V,abs_nonneg P,abs_nonneg B]
+  have h2 : |v| ≤ H := by dsimp [H]; linarith [fourth_square_to_abs_bound v V hv',abs_nonneg U,abs_nonneg P,abs_nonneg B]
+  have h3 : |fourthP m w c| ≤ H := by dsimp [H]; linarith [fourth_square_to_abs_bound _ P hp',abs_nonneg U,abs_nonneg V,abs_nonneg B]
+  have h4 : |fourthQ m v j c| ≤ H := by dsimp [H]; linarith [fourth_square_to_abs_bound _ B hq,abs_nonneg U,abs_nonneg V,abs_nonneg P]
+  obtain ⟨hw,hj⟩ := fourth_jet_abs_bound m v w j c H h1 h2 h3 h4
+  have hH : 0 ≤ H := le_trans (abs_nonneg m) h1
+  have hW : 0 ≤ 4*|c|*H+2*H^3+4*H := by positivity
+  have hJ : 0 ≤ 8*H+4*|c|*H+6*H^3 := by positivity
+  exact ⟨by linarith,by linarith,by linarith,by linarith⟩
+
+theorem fourth_example_primitive : PrimitiveBlochTriple
+    (Polynomial.C (-1/4 : ℝ)*Polynomial.X)
+    (Polynomial.C (-1/2 : ℝ)*Polynomial.X^2)
+    (Polynomial.X^4+Polynomial.C (7/8 : ℝ)) := by
+  refine ⟨0,Polynomial.C (16/7 : ℝ)*Polynomial.X^2,Polynomial.C (8/7 : ℝ),?_⟩
+  have h : Polynomial.C (16/7 : ℝ)*Polynomial.C (-1/2 : ℝ) = -Polynomial.C (8/7 : ℝ) := by
+    rw [← Polynomial.C_mul, ← Polynomial.C_neg]
+    congr 1
+    norm_num
+  have h' : Polynomial.C (8/7 : ℝ)*Polynomial.C (7/8 : ℝ) = 1 := by
+    rw [← Polynomial.C_mul]
+    norm_num
+  calc
+    _ = (Polynomial.C (16/7 : ℝ)*Polynomial.C (-1/2 : ℝ))*Polynomial.X^4 +
+        Polynomial.C (8/7 : ℝ)*Polynomial.X^4 + Polynomial.C (8/7 : ℝ)*Polynomial.C (7/8 : ℝ) := by ring
+    _ = 1 := by rw [h,h']; ring
+
 end GLTRigidity
 
 #print axioms GLTRigidity.kdv_energy_forward
@@ -5720,3 +5827,9 @@ end GLTRigidity
 #print axioms GLTRigidity.fourth_spectral_fibre_global
 #print axioms GLTRigidity.bloch_general_reduction_obstruction
 #print axioms GLTRigidity.bloch_general_reduction_degree_obstruction
+
+#print axioms GLTRigidity.fourth_crossing_fibre_closed
+#print axioms GLTRigidity.fourth_jet_abs_bound
+#print axioms GLTRigidity.fourth_square_to_abs_bound
+#print axioms GLTRigidity.fourth_level_full_jet_bounded
+#print axioms GLTRigidity.fourth_example_primitive
