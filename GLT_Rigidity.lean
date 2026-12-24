@@ -5218,14 +5218,14 @@ theorem fourth_jet_abs_bound (m v w j c H : ℝ)
   · calc
       |w| = |4*c*m-2*m^3-4*fourthP m w c| := congrArg abs hw
       _ ≤ |4*c*m-2*m^3| + |4*fourthP m w c| := abs_sub _ _
-      _ ≤ |4*c*m| + |2*m^3| + |4*fourthP m w c| := add_le_add_right (abs_sub (4*c*m) (2*m^3)) _
+      _ ≤ |4*c*m| + |2*m^3| + |4*fourthP m w c| := add_le_add (abs_sub (4*c*m) (2*m^3)) (le_refl |4*fourthP m w c|)
       _ ≤ _ := by
         simp only [abs_mul, abs_pow, abs_of_nonneg (show (0:ℝ) ≤ 4 by norm_num), abs_of_nonneg (show (0:ℝ) ≤ 2 by norm_num)]
         nlinarith [mul_le_mul_of_nonneg_left hm (abs_nonneg c)]
   · calc
       |j| = |8*fourthQ m v j c+4*c*v-6*m^2*v| := congrArg abs hj
       _ ≤ |8*fourthQ m v j c+4*c*v| + |6*m^2*v| := abs_sub _ _
-      _ ≤ |8*fourthQ m v j c| + |4*c*v| + |6*m^2*v| := add_le_add_right (abs_add_le (8*fourthQ m v j c) (4*c*v)) _
+      _ ≤ |8*fourthQ m v j c| + |4*c*v| + |6*m^2*v| := add_le_add (abs_add_le (8*fourthQ m v j c) (4*c*v)) (le_refl |6*m^2*v|)
       _ ≤ _ := by
         simp only [abs_mul, abs_pow, abs_of_nonneg (show (0:ℝ) ≤ 8 by norm_num), abs_of_nonneg (show (0:ℝ) ≤ 4 by norm_num), abs_of_nonneg (show (0:ℝ) ≤ 6 by norm_num)]
         nlinarith [mul_le_mul_of_nonneg_left hv (abs_nonneg c)]
