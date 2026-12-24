@@ -5328,7 +5328,10 @@ theorem fourth_weighted_pair_bound (a b k H : ℝ) (hk : |k| ≤ H) :
     |2*a*b*k| ≤ H*(a^2+b^2) := by
   rw [abs_mul]
   calc
-    _ ≤ (a^2+b^2)*H := mul_le_mul (fourth_pair_energy_bound a b) hk (abs_nonneg _) (le_trans (abs_nonneg _) hk)
+    |2*a*b| * |k| ≤ (a^2+b^2)*|k| :=
+      mul_le_mul_of_nonneg_right (fourth_pair_energy_bound a b) (abs_nonneg k)
+    _ ≤ (a^2+b^2)*H :=
+      mul_le_mul_of_nonneg_left hk (by positivity)
     _ = _ := by ring
 
 
