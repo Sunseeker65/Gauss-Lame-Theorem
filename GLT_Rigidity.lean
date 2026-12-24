@@ -5656,6 +5656,93 @@ theorem fourth_invariants_reversal (m v w j c d : ℝ) :
   · ring
   · ring
 
+-- R117: compact invariant levels, continuum of crossing speeds, finite general inverse.
+theorem fourth_level_compact (c d A B : ℝ) :
+    IsCompact {x : ℝ × ℝ × ℝ × ℝ |
+      fourthA x.1 x.2.1 x.2.2.1 x.2.2.2 c d=A ∧
+      fourthB x.1 x.2.1 x.2.2.1 x.2.2.2 c d=B} := by
+  obtain ⟨L,hL⟩ := fourth_level_full_jet_bounded c d A B
+  have hA : Continuous (fun x : ℝ × ℝ × ℝ × ℝ =>
+      fourthA x.1 x.2.1 x.2.2.1 x.2.2.2 c d) := by
+    unfold fourthA fourthP fourthQ fourthR
+    fun_prop
+  have hB : Continuous (fun x : ℝ × ℝ × ℝ × ℝ =>
+      fourthB x.1 x.2.1 x.2.2.1 x.2.2.2 c d) := by
+    unfold fourthB fourthQ fourthR
+    fun_prop
+  have hc : IsClosed {x : ℝ × ℝ × ℝ × ℝ |
+      fourthA x.1 x.2.1 x.2.2.1 x.2.2.2 c d=A ∧
+      fourthB x.1 x.2.1 x.2.2.1 x.2.2.2 c d=B} :=
+    (isClosed_eq hA continuous_const).inter (isClosed_eq hB continuous_const)
+  have hi : IsCompact (Set.Icc (-L) L) := isCompact_Icc
+  refine (hi.prod (hi.prod (hi.prod hi))).of_isClosed_subset hc ?_
+  intro x hx
+  obtain ⟨hm,hv,hw,hj⟩ := hL x.1 x.2.1 x.2.2.1 x.2.2.2 hx.1 hx.2
+  exact ⟨abs_le.mp hm,abs_le.mp hv,abs_le.mp hw,abs_le.mp hj⟩
+
+theorem fourth_example_crossing_speed_interval (v : ℝ) (hv : 1 ≤ v) (hu : v ≤ 3) :
+    ∃ w j : ℝ, fourthA 0 v w j 0 1=1/16 ∧ fourthB 0 v w j 0 1=49/64 := by
+  have h1 : 1 ≤ v^2 := by nlinarith [mul_nonneg (sub_nonneg.mpr hv) (show 0 ≤ v+1 by linarith)]
+  have h2 : v^2 ≤ 9 := by nlinarith [mul_nonneg (sub_nonneg.mpr hu) (show 0 ≤ 3+v by linarith)]
+  have h3 : 0 ≤ 49/64-(1-v^2/8)^2 := by
+    nlinarith [mul_nonneg (show 0 ≤ 7/8-(1-v^2/8) by linarith) (show 0 ≤ 7/8+(1-v^2/8) by linarith)]
+  let q := Real.sqrt (49/64-(1-v^2/8)^2)
+  have hq : q^2=49/64-(1-v^2/8)^2 := Real.sq_sqrt h3
+  have hq0 : 0 ≤ q := Real.sqrt_nonneg _
+  apply fourth_crossing_fibre_parameterization v q (1-v^2/8) 0 1 (1/16) (49/64) rfl
+  · linarith
+  · have hp := mul_nonneg (show 0 ≤ v by linarith) hq0
+    linarith
+
+theorem fourth_example_crossing_speed_not_sign (v u : ℝ) (hv : 1 ≤ v) (hu : 1 ≤ u) (hne : v ≠ u) :
+    v ≠ u ∧ v ≠ -u := by
+  exact ⟨hne,by intro h; linarith⟩
+
+theorem fourth_example_crossing_speed_not_reversal (v u : ℝ) (hv : 1 ≤ v) (hu : 1 ≤ u) (hne : v ≠ u) :
+    v^2 ≠ u^2 := by
+  intro h
+  have hp : (v-u)*(v+u)=0 := by nlinarith
+  rcases mul_eq_zero.mp hp with h1 | h2
+  · exact hne (sub_eq_zero.mp h1)
+  · linarith
+
+theorem bloch_finite_samples_inverse (N : ℕ) :
+    ∃ S : Finset ℝ, S.card=N+1 ∧ ∀ p q : Polynomial ℝ,
+      p.natDegree ≤ N → q.natDegree ≤ N →
+      (∀ k ∈ S, p.eval k=q.eval k) → p=q := by
+  obtain ⟨S,L,hS,hL⟩ := bloch_interpolation_exists N
+  refine ⟨S,hS,fun p q hp hq he => ?_⟩
+  have h : blochSampleReconstruct S L p=blochSampleReconstruct S L q := by
+    unfold blochSampleReconstruct
+    apply Finset.sum_congr rfl
+    intro k hk
+    rw [he k hk]
+  rw [hL p hp,hL q hq] at h
+  exact h
+
+theorem bloch_finite_global_mass_inverse {M N : ℝ → ℝ} {T U : ℝ}
+    (I : RigidityBlochInvariant M T) (J : RigidityBlochInvariant N U)
+    (hm : Continuous M) (hn : Continuous N) :
+    ∃ S : Finset ℝ, (∀ t k, k ∈ S →
+      (I.P t).eval k=(J.P t).eval k ∧ (I.Q t).eval k=(J.Q t).eval k ∧
+      (I.R t).eval k=(J.R t).eval k) → M=N := by
+  let D := (I.P 0^2+I.Q 0^2+I.R 0^2).natDegree+(J.P 0^2+J.Q 0^2+J.R 0^2).natDegree
+  obtain ⟨S,_,hS⟩ := bloch_finite_samples_inverse D
+  refine ⟨S,fun he => ?_⟩
+  have hb (t : ℝ) : (I.P t).natDegree ≤ D ∧ (I.Q t).natDegree ≤ D ∧ (I.R t).natDegree ≤ D ∧
+      (J.P t).natDegree ≤ D ∧ (J.Q t).natDegree ≤ D ∧ (J.R t).natDegree ≤ D := by
+    obtain ⟨hp,hq,hr⟩ := bloch_uniform_degree_bound I 0 t
+    obtain ⟨hp',hq',hr'⟩ := bloch_uniform_degree_bound J 0 t
+    dsimp [D]
+    omega
+  apply bloch_full_frame_continuous_mass_unique I J _ _ _ hm hn
+  · funext t
+    exact hS _ _ (hb t).1 (hb t).2.2.2.1 (fun k hk => (he t k hk).1)
+  · funext t
+    exact hS _ _ (hb t).2.1 (hb t).2.2.2.2.1 (fun k hk => (he t k hk).2.1)
+  · funext t
+    exact hS _ _ (hb t).2.2.1 (hb t).2.2.2.2.2 (fun k hk => (he t k hk).2.2)
+
 end GLTRigidity
 
 #print axioms GLTRigidity.kdv_energy_forward
@@ -6243,3 +6330,10 @@ end GLTRigidity
 #print axioms GLTRigidity.fourth_example_crossing_not_sign_related
 #print axioms GLTRigidity.fourth_flow_reversal
 #print axioms GLTRigidity.fourth_invariants_reversal
+
+#print axioms GLTRigidity.fourth_level_compact
+#print axioms GLTRigidity.fourth_example_crossing_speed_interval
+#print axioms GLTRigidity.fourth_example_crossing_speed_not_sign
+#print axioms GLTRigidity.fourth_example_crossing_speed_not_reversal
+#print axioms GLTRigidity.bloch_finite_samples_inverse
+#print axioms GLTRigidity.bloch_finite_global_mass_inverse
