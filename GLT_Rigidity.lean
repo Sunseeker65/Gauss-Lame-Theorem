@@ -4543,6 +4543,131 @@ theorem bloch_global_primitive_iff {M : ℝ → ℝ} {T : ℝ}
     PrimitiveBlochTriple (I.P s) (I.Q s) (I.R s) ↔ PrimitiveBlochTriple (I.P t) (I.Q t) (I.R t) :=
   bloch_primitive_iff_of_separation I bloch_shift_divisor_separation s t
 
+/-! R96: inverse rigidity for projective trajectories, canonical primitive
+normalization, and constructive degree-two realization. -/
+
+theorem mixed_bloch_dot_derivative {M N : ℝ → ℝ} {T U : ℝ}
+    (I : RigidityBlochInvariant M T) (J : RigidityBlochInvariant N U) (k t : ℝ) :
+    HasDerivAt (fun u => (I.P u).eval k*(J.P u).eval k +
+      (I.Q u).eval k*(J.Q u).eval k + (I.R u).eval k*(J.R u).eval k)
+      (2*(M t-N t)*((I.Q t).eval k*(J.R t).eval k-(I.R t).eval k*(J.Q t).eval k)) t := by
+  obtain ⟨hp,hq,hr⟩ := I.exact_bloch k t
+  obtain ⟨jp,jq,jr⟩ := J.exact_bloch k t
+  convert ((hp.mul jp).add (hq.mul jq)).add (hr.mul jr) using 1
+  ring
+
+theorem mixed_bloch_dot_conserved {M N : ℝ → ℝ} {T U : ℝ}
+    (I : RigidityBlochInvariant M T) (J : RigidityBlochInvariant N U) (k b t : ℝ)
+    (h : ∀ u, (I.Q u).eval k*(J.R u).eval k=(I.R u).eval k*(J.Q u).eval k) :
+    (I.P t).eval k*(J.P t).eval k+(I.Q t).eval k*(J.Q t).eval k+(I.R t).eval k*(J.R t).eval k =
+    (I.P b).eval k*(J.P b).eval k+(I.Q b).eval k*(J.Q b).eval k+(I.R b).eval k*(J.R b).eval k := by
+  apply rigidity_global_const
+  intro u
+  simpa only [h u, sub_self, mul_zero] using mixed_bloch_dot_derivative I J k u
+
+theorem mixed_bloch_weighted_transport {M N : ℝ → ℝ} {T U : ℝ}
+    (I : RigidityBlochInvariant M T) (J : RigidityBlochInvariant N U) (k b t a d : ℝ)
+    (h : ∀ u, (I.Q u).eval k*(J.R u).eval k=(I.R u).eval k*(J.Q u).eval k)
+    (hp : a*(I.P b).eval k=d*(J.P b).eval k)
+    (hq : a*(I.Q b).eval k=d*(J.Q b).eval k)
+    (hr : a*(I.R b).eval k=d*(J.R b).eval k) :
+    a*(I.P t).eval k=d*(J.P t).eval k ∧
+    a*(I.Q t).eval k=d*(J.Q t).eval k ∧
+    a*(I.R t).eval k=d*(J.R t).eval k := by
+  have hn : (a*(I.P t).eval k-d*(J.P t).eval k)^2+
+      (a*(I.Q t).eval k-d*(J.Q t).eval k)^2+
+      (a*(I.R t).eval k-d*(J.R t).eval k)^2=0 := by
+    calc
+      _ = a^2*(((I.P t).eval k)^2+((I.Q t).eval k)^2+((I.R t).eval k)^2)+
+        d^2*(((J.P t).eval k)^2+((J.Q t).eval k)^2+((J.R t).eval k)^2)-
+        2*a*d*((I.P t).eval k*(J.P t).eval k+(I.Q t).eval k*(J.Q t).eval k+(I.R t).eval k*(J.R t).eval k) := by ring
+      _ = _ := by
+        rw [bloch_norm_conserved I k t b,bloch_norm_conserved J k t b,mixed_bloch_dot_conserved I J k b t h]
+        calc
+          _ = (a*(I.P b).eval k-d*(J.P b).eval k)^2+
+              (a*(I.Q b).eval k-d*(J.Q b).eval k)^2+
+              (a*(I.R b).eval k-d*(J.R b).eval k)^2 := by ring
+          _ = 0 := by rw [hp,hq,hr]; ring
+  exact ⟨by nlinarith [sq_nonneg (a*(I.Q t).eval k-d*(J.Q t).eval k),sq_nonneg (a*(I.R t).eval k-d*(J.R t).eval k)],
+    by nlinarith [sq_nonneg (a*(I.P t).eval k-d*(J.P t).eval k),sq_nonneg (a*(I.R t).eval k-d*(J.R t).eval k)],
+    by nlinarith [sq_nonneg (a*(I.P t).eval k-d*(J.P t).eval k),sq_nonneg (a*(I.Q t).eval k-d*(J.Q t).eval k)]⟩
+
+theorem mixed_bloch_projective_inverse {M N : ℝ → ℝ} {T U : ℝ}
+    (I : RigidityBlochInvariant M T) (J : RigidityBlochInvariant N U) (b : ℝ)
+    (hprim : PrimitiveBlochTriple (I.P b) (I.Q b) (I.R b))
+    (h1 : I.P b*J.Q b=I.Q b*J.P b) (h2 : I.P b*J.R b=I.R b*J.P b)
+    (h3 : ∀ t, I.Q t*J.R t=I.R t*J.Q t)
+    (hm : Continuous M) (hn : Continuous N) : M=N := by
+  obtain ⟨A,hp,hq,hr⟩ := primitive_projective_factor _ _ _ _ _ _ hprim h1 h2 (h3 b)
+  have hA (k : ℝ) : A.eval k ≠ 0 := by
+    intro hz
+    have pos := J.positive_norm b k
+    rw [hp,hq,hr] at pos
+    simp [Polynomial.eval_mul,hz] at pos
+  let G := blochGauge I A hA
+  have ht (t k : ℝ) := mixed_bloch_weighted_transport I J k b t (A.eval k) 1
+    (fun u => by simpa only [Polynomial.eval_mul] using congrArg (Polynomial.eval k) (h3 u))
+    (by simp [hp,Polynomial.eval_mul]) (by simp [hq,Polynomial.eval_mul]) (by simp [hr,Polynomial.eval_mul])
+  apply bloch_full_frame_continuous_mass_unique G J _ _ _ hm hn
+  · funext t; apply Polynomial.funext; intro k
+    simpa [G,blochGauge,Polynomial.eval_mul] using (ht t k).1
+  · funext t; apply Polynomial.funext; intro k
+    simpa [G,blochGauge,Polynomial.eval_mul] using (ht t k).2.1
+  · funext t; apply Polynomial.funext; intro k
+    simpa [G,blochGauge,Polynomial.eval_mul] using (ht t k).2.2
+
+theorem global_primitive_normalization_unique {M : ℝ → ℝ} {T U V : ℝ}
+    (I : RigidityBlochInvariant M T) (J : RigidityBlochInvariant M U) (K : RigidityBlochInvariant M V)
+    (g h : Polynomial ℝ) (hg : g ≠ 0) (hh : h ≠ 0) (b : ℝ)
+    (hj : PrimitiveBlochTriple (J.P b) (J.Q b) (J.R b))
+    (hk : PrimitiveBlochTriple (K.P b) (K.Q b) (K.R b))
+    (hJ : I.P b=g*J.P b ∧ I.Q b=g*J.Q b ∧ I.R b=g*J.R b)
+    (hK : I.P b=h*K.P b ∧ I.Q b=h*K.Q b ∧ I.R b=h*K.R b) :
+    ∃ A B : Polynomial ℝ, A*B=1 ∧ K.P=(fun t => A*J.P t) ∧
+      K.Q=(fun t => A*J.Q t) ∧ K.R=(fun t => A*J.R t) := by
+  obtain ⟨A,B,hab,hp,hq,hr⟩ := primitive_slice_two_factorizations _ _ _ g h _ _ _ _ _ _ hg hh
+    hJ.1 hJ.2.1 hJ.2.2 hK.1 hK.2.1 hK.2.2 hj hk
+  have hA := gauge_factor_necessary J K A b hp hq hr
+  exact ⟨A,B,hab,gauge_polynomial_transport J K A hA b hp hq hr⟩
+
+theorem degree_two_crossing_primitive (m v c : ℝ) (hv : v ≠ 0) :
+    PrimitiveBlochTriple (Polynomial.C m*Polynomial.X) (Polynomial.C (-v/2))
+      (Polynomial.X^2+Polynomial.C (c-m^2/2)) := by
+  refine ⟨0,Polynomial.C (-v/2)⁻¹,0,?_⟩
+  have hn : -v/2 ≠ 0 := by exact div_ne_zero (neg_ne_zero.mpr hv) (by norm_num)
+  simp only [zero_mul,zero_add,add_zero,← map_mul,inv_mul_cancel₀ hn,map_one]
+
+noncomputable def degreeTwoFrame (m v : ℝ → ℝ) (c T b : ℝ)
+    (hm : ∀ t, HasDerivAt m (v t) t) (hv : ∀ t, HasDerivAt v (4*c*m t-2*m t^3) t)
+    (pm : Function.Periodic m T) (pv : Function.Periodic v T) (hb : m b=0) (hn : v b ≠ 0) :
+    RigidityBlochInvariant m T where
+  P t := Polynomial.C (m t)*Polynomial.X
+  Q t := Polynomial.C (-v t/2)
+  R t := Polynomial.X^2+Polynomial.C (c-m t^2/2)
+  positive_norm t k := by
+    simp only [Polynomial.eval_mul,Polynomial.eval_C,Polynomial.eval_X,Polynomial.eval_add,Polynomial.eval_pow]
+    rw [degree_two_spectral_polynomial m v c b t k hm hv hb]
+    exact degree_two_spectral_positive c (v b) k hn
+  periodic_P t := by rw [pm t]
+  periodic_Q t := by rw [pv t]
+  periodic_R t := by rw [pm t]
+  exact_bloch k t := by
+    simp only [Polynomial.eval_mul,Polynomial.eval_C,Polynomial.eval_X,Polynomial.eval_add,Polynomial.eval_pow]
+    constructor
+    · convert (hm t).mul_const k using 1 <;> ring
+    constructor
+    · convert (hv t).neg.div_const 2 using 1 <;> ring
+    · convert (hasDerivAt_const t (k^2)).add ((hasDerivAt_const t c).sub (((hm t).pow 2).div_const 2)) using 1 <;> ring
+
+theorem degree_two_frame_global_primitive (m v : ℝ → ℝ) (c T b : ℝ)
+    (hm : ∀ t, HasDerivAt m (v t) t) (hv : ∀ t, HasDerivAt v (4*c*m t-2*m t^3) t)
+    (pm : Function.Periodic m T) (pv : Function.Periodic v T) (hb : m b=0) (hn : v b ≠ 0) (t : ℝ) :
+    let I := degreeTwoFrame m v c T b hm hv pm pv hb hn
+    PrimitiveBlochTriple (I.P t) (I.Q t) (I.R t) := by
+  dsimp only
+  apply (bloch_global_primitive_iff (degreeTwoFrame m v c T b hm hv pm pv hb hn) b t).mp
+  exact degree_two_crossing_primitive (m b) (v b) c hn
+
 end GLTRigidity
 
 #print axioms GLTRigidity.kdv_energy_forward
@@ -5037,3 +5162,11 @@ end GLTRigidity
 #print axioms GLTRigidity.bloch_global_primitive_normalization
 #print axioms GLTRigidity.bloch_global_common_divisors_iff
 #print axioms GLTRigidity.bloch_global_primitive_iff
+
+#print axioms GLTRigidity.mixed_bloch_dot_derivative
+#print axioms GLTRigidity.mixed_bloch_dot_conserved
+#print axioms GLTRigidity.mixed_bloch_weighted_transport
+#print axioms GLTRigidity.mixed_bloch_projective_inverse
+#print axioms GLTRigidity.global_primitive_normalization_unique
+#print axioms GLTRigidity.degree_two_crossing_primitive
+#print axioms GLTRigidity.degree_two_frame_global_primitive
