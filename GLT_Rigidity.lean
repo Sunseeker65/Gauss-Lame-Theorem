@@ -5066,6 +5066,111 @@ theorem fourth_example_positive_spectral_obstruction (k : ℝ) :
     0 < k^8+2*k^4+k^2/16+49/64 := by
   nlinarith [sq_nonneg (k^4),sq_nonneg (k^2),sq_nonneg k]
 
+-- R107: coercive spectral levels, dynamical spectral fibres and general reduction.
+theorem fourth_level_norm (m v w j c d k : ℝ) :
+    (m*k^3+fourthP m w c*k)^2+(-v/2*k^2+fourthQ m v j c)^2+
+      (k^4+(c-m^2/2)*k^2+fourthR m v w c d)^2 =
+    k^8+2*c*k^6+(c^2+2*d)*k^4+fourthA m v w j c d*k^2+fourthB m v w j c d := by
+  simpa only [fourthA, fourthB, add_assoc] using fourth_norm_expansion m v w j c d k
+
+theorem fourth_level_mass_bound (m v w j c d : ℝ) :
+    36*m^2 ≤ 2*(256+128*c+16*(c^2+2*d)+4*fourthA m v w j c d+fourthB m v w j c d)+
+      8*(1+2*c+(c^2+2*d)+fourthA m v w j c d+fourthB m v w j c d) := by
+  have h1 := fourth_level_norm m v w j c d 1
+  have h2 := fourth_level_norm m v w j c d 2
+  norm_num at h1 h2
+  nlinarith [sq_nonneg (-v/2+fourthQ m v j c),
+    sq_nonneg (1+(c-m^2/2)+fourthR m v w c d),
+    sq_nonneg (-v/2*4+fourthQ m v j c),
+    sq_nonneg (16+(c-m^2/2)*4+fourthR m v w c d),
+    sq_nonneg ((m*8+fourthP m w c*2)+2*(m+fourthP m w c))]
+
+theorem fourth_level_velocity_bound (m v w j c d : ℝ) :
+    v^2 ≤ 8*(1+2*c+(c^2+2*d)+fourthA m v w j c d+2*fourthB m v w j c d) := by
+  have h1 := fourth_level_norm m v w j c d 1
+  norm_num at h1
+  unfold fourthB at *
+  nlinarith [sq_nonneg (m+fourthP m w c),
+    sq_nonneg (1+(c-m^2/2)+fourthR m v w c d),
+    sq_nonneg (fourthR m v w c d), sq_nonneg (-v/2+2*fourthQ m v j c)]
+
+theorem fourth_level_jet_coordinates (m v w j c : ℝ) :
+    w=4*c*m-2*m^3-4*fourthP m w c ∧
+    j=8*fourthQ m v j c+4*c*v-6*m^2*v := by
+  unfold fourthP fourthQ
+  constructor <;> ring
+
+theorem fourth_level_auxiliary_bounds (m v w j c d : ℝ) :
+    (fourthP m w c)^2 ≤ 2*(1+2*c+(c^2+2*d)+fourthA m v w j c d+fourthB m v w j c d)+2*m^2 ∧
+    (fourthQ m v j c)^2 ≤ fourthB m v w j c d := by
+  have h := fourth_level_norm m v w j c d 1
+  norm_num at h
+  constructor
+  · nlinarith [sq_nonneg (-v/2+fourthQ m v j c),
+      sq_nonneg (1+(c-m^2/2)+fourthR m v w c d),sq_nonneg (2*m+fourthP m w c)]
+  · unfold fourthB
+    nlinarith [sq_nonneg (fourthR m v w c d)]
+
+theorem fourth_example_realized_jet :
+    fourthA 0 1 1 0 0 1=1/16 ∧ fourthB 0 1 1 0 0 1=49/64 := by
+  rw [fourth_crossing_A, fourth_crossing_B]
+  norm_num
+
+theorem fourth_example_dynamic_spectrum (m v w j : ℝ → ℝ) (b t k : ℝ)
+    (hm : ∀ t, HasDerivAt m (v t) t) (hv : ∀ t, HasDerivAt v (w t) t)
+    (hw : ∀ t, HasDerivAt w (j t) t)
+    (hj : ∀ t, HasDerivAt j (fourthFlow (m t) (v t) (w t) 0 1) t)
+    (hmb : m b=0) (hvb : v b=1) (hwb : w b=1) (hjb : j b=0) :
+    (m t*k^3+fourthP (m t) (w t) 0*k)^2+
+      (-v t/2*k^2+fourthQ (m t) (v t) (j t) 0)^2+
+      (k^4+(0-m t^2/2)*k^2+fourthR (m t) (v t) (w t) 0 1)^2 =
+      k^8+2*k^4+k^2/16+49/64 := by
+  rw [fourth_level_norm, fourth_A_global m v w j 0 1 t b hm hv hw hj,
+    fourth_B_global m v w j 0 1 t b hm hv hw hj,hmb,hvb,hwb,hjb,
+    fourth_example_realized_jet.1,fourth_example_realized_jet.2]
+  ring
+
+theorem fourth_spectral_fibre_two_samples (A B E F : ℝ) (x y : ℝ)
+    (hxy : x^2 ≠ y^2) (hx : A*x^2+B=E*x^2+F)
+    (hy : A*y^2+B=E*y^2+F) : A=E ∧ B=F := by
+  have h : (A-E)*(x^2-y^2)=0 := by nlinarith
+  have ha : A=E := sub_eq_zero.mp ((mul_eq_zero.mp h).resolve_right (sub_ne_zero.mpr hxy))
+  exact ⟨ha,by rw [ha] at hx; linarith⟩
+
+theorem fourth_spectral_fibre_global (m v w j n u z l : ℝ → ℝ) (c d b a : ℝ)
+    (hm : ∀ t, HasDerivAt m (v t) t) (hv : ∀ t, HasDerivAt v (w t) t)
+    (hw : ∀ t, HasDerivAt w (j t) t)
+    (hj : ∀ t, HasDerivAt j (fourthFlow (m t) (v t) (w t) c d) t)
+    (hn : ∀ t, HasDerivAt n (u t) t) (hu : ∀ t, HasDerivAt u (z t) t)
+    (hz : ∀ t, HasDerivAt z (l t) t)
+    (hl : ∀ t, HasDerivAt l (fourthFlow (n t) (u t) (z t) c d) t)
+    (ha : fourthA (m b) (v b) (w b) (j b) c d=fourthA (n a) (u a) (z a) (l a) c d)
+    (hb : fourthB (m b) (v b) (w b) (j b) c d=fourthB (n a) (u a) (z a) (l a) c d) :
+    ∀ t s, fourthA (m t) (v t) (w t) (j t) c d=fourthA (n s) (u s) (z s) (l s) c d ∧
+      fourthB (m t) (v t) (w t) (j t) c d=fourthB (n s) (u s) (z s) (l s) c d := by
+  intro t s
+  rw [fourth_A_global m v w j c d t b hm hv hw hj,
+    fourth_B_global m v w j c d t b hm hv hw hj,
+    fourth_A_global n u z l c d s a hn hu hz hl,
+    fourth_B_global n u z l c d s a hn hu hz hl]
+  exact ⟨ha,hb⟩
+
+theorem bloch_general_reduction_obstruction {M : ℝ → ℝ} {T : ℝ}
+    (I : RigidityBlochInvariant M T) (b : ℝ) (g : Polynomial ℝ)
+    (h : ¬ g^2 ∣ I.P b^2+I.Q b^2+I.R b^2) :
+    ∀ t, ¬ (g ∣ I.P t ∧ g ∣ I.Q t ∧ g ∣ I.R t) := by
+  intro t ht
+  obtain ⟨⟨x,hx⟩,⟨y,hy⟩,⟨z,hz⟩⟩ := ht
+  exact h (bloch_common_factor_spectrum_bound I b t g x y z hx hy hz)
+
+theorem bloch_general_reduction_degree_obstruction {M : ℝ → ℝ} {T : ℝ}
+    (I : RigidityBlochInvariant M T) (b : ℝ) (g : Polynomial ℝ)
+    (h : (I.P b^2+I.Q b^2+I.R b^2).natDegree < 2*g.natDegree) :
+    ∀ t, ¬ (g ∣ I.P t ∧ g ∣ I.Q t ∧ g ∣ I.R t) := by
+  intro t ht
+  obtain ⟨⟨x,hx⟩,⟨y,hy⟩,⟨z,hz⟩⟩ := ht
+  exact (not_lt_of_ge (bloch_common_factor_degree_bound I b t g x y z hx hy hz)) h
+
 end GLTRigidity
 
 #print axioms GLTRigidity.kdv_energy_forward
@@ -5603,3 +5708,15 @@ end GLTRigidity
 #print axioms GLTRigidity.fourth_example_no_positive_quadratic_factor
 #print axioms GLTRigidity.fourth_positive_example_no_quadratic_reduction
 #print axioms GLTRigidity.fourth_example_positive_spectral_obstruction
+
+#print axioms GLTRigidity.fourth_level_norm
+#print axioms GLTRigidity.fourth_level_mass_bound
+#print axioms GLTRigidity.fourth_level_velocity_bound
+#print axioms GLTRigidity.fourth_level_jet_coordinates
+#print axioms GLTRigidity.fourth_level_auxiliary_bounds
+#print axioms GLTRigidity.fourth_example_realized_jet
+#print axioms GLTRigidity.fourth_example_dynamic_spectrum
+#print axioms GLTRigidity.fourth_spectral_fibre_two_samples
+#print axioms GLTRigidity.fourth_spectral_fibre_global
+#print axioms GLTRigidity.bloch_general_reduction_obstruction
+#print axioms GLTRigidity.bloch_general_reduction_degree_obstruction
