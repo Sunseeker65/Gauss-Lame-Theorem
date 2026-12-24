@@ -4916,6 +4916,85 @@ theorem fourth_crossing_speed_bound (v w j c d : ℝ) :
   linarith [sq_nonneg (-c*v/2+j/8)]
 
 
+-- R105: exact crossing fibre and spectral obstruction to quadratic reduction.
+theorem fourth_crossing_fibre_iff (v w j c d A B : ℝ) :
+    (fourthA 0 v w j c d=A ∧ fourthB 0 v w j c d=B) ↔
+    (w^2=16*A-4*c*v^2+2*v*j-32*c*d ∧
+      (j-4*c*v)^2+(8*d-v^2)^2=64*B) := by
+  constructor
+  · rintro ⟨ha,hb⟩
+    exact fourth_crossing_spectral_jet_constraint v w j c d A B ha hb
+  · rintro ⟨ha,hb⟩
+    rw [fourth_crossing_A, fourth_crossing_B]
+    exact ⟨by linarith, by nlinarith⟩
+
+theorem fourth_crossing_fibre_parameterization (v q r c d A B : ℝ)
+    (hr : r=d-v^2/8) (hb : q^2+r^2=B)
+    (ha : 0 ≤ A+v*q-2*c*r) :
+    ∃ w j : ℝ, fourthA 0 v w j c d=A ∧ fourthB 0 v w j c d=B := by
+  refine ⟨4*Real.sqrt (A+v*q-2*c*r),8*q+4*c*v,?_⟩
+  have hs := Real.sq_sqrt ha
+  rw [fourth_crossing_A, fourth_crossing_B]
+  constructor
+  · calc
+      _ = (Real.sqrt (A+v*q-2*c*r))^2-v*q+2*c*(d-v^2/8) := by ring
+      _ = A := by rw [hs, ← hr]; ring
+  · calc
+      _ = q^2+(d-v^2/8)^2 := by ring
+      _ = B := by rw [← hr]; exact hb
+
+theorem fourth_crossing_fibre_fixed_speed (v w j u l c d : ℝ)
+    (ha : fourthA 0 v w j c d=fourthA 0 v u l c d)
+    (hb : fourthB 0 v w j c d=fourthB 0 v u l c d) :
+    (j=l ∧ w^2=u^2) ∨ (j+l=8*c*v ∧ w^2-u^2=2*v*(j-l)) := by
+  rw [fourth_crossing_A, fourth_crossing_A] at ha
+  rw [fourth_crossing_B, fourth_crossing_B] at hb
+  have hz : (j-l)*(j+l-8*c*v)=0 := by nlinarith
+  rcases mul_eq_zero.mp hz with h | h
+  · left
+    have hj : j=l := by linarith
+    exact ⟨hj,by rw [hj] at ha; linarith⟩
+  · right
+    exact ⟨by linarith,by linarith⟩
+
+theorem fourth_quadratic_reduction_coefficients (c d A B e f H : ℝ)
+    (h6 : 2*c=2*(e+f)) (h4 : c^2+2*d=e^2+4*e*f+H)
+    (h2 : A=2*e*H+2*e^2*f) (h0 : B=e^2*H) :
+    A=4*e*d+2*e*c^2-6*e^2*c+4*e^3 ∧
+    B=e^2*(c^2+2*d+3*e^2-4*e*c) := by
+  have hf : f=c-e := by linarith
+  rw [hf] at h4 h2
+  have hh : H=c^2+2*d+3*e^2-4*e*c := by linarith
+  rw [hh] at h2 h0
+  constructor
+  · calc
+      A = _ := h2
+      _ = _ := by ring
+  · exact h0
+
+theorem fourth_quadratic_reduction_discriminant (c d A B e f H : ℝ)
+    (h6 : 2*c=2*(e+f)) (h4 : c^2+2*d=e^2+4*e*f+H)
+    (h2 : A=2*e*H+2*e^2*f) (h0 : B=e^2*H) :
+    4*e^3-6*c*e^2+2*(c^2+2*d)*e-A=0 ∧
+    3*e^4-4*c*e^3+(c^2+2*d)*e^2-B=0 := by
+  obtain ⟨ha,hb⟩ := fourth_quadratic_reduction_coefficients c d A B e f H h6 h4 h2 h0
+  rw [ha,hb]
+  constructor <;> ring
+
+theorem fourth_positive_reduction_obstruction (c d A B e f H : ℝ)
+    (hp : ∀ k : ℝ, 0 < (k^2+e)^2*(k^4+2*f*k^2+H))
+    (h6 : 2*c=2*(e+f)) (h4 : c^2+2*d=e^2+4*e*f+H)
+    (h2 : A=2*e*H+2*e^2*f) (h0 : B=e^2*H)
+    (hc : c ≤ 0) (hd : 0 ≤ d) : 0 < A := by
+  have he := fourth_positive_excludes_real_factor e f H hp
+  have ⟨ha,_⟩ := fourth_quadratic_reduction_coefficients c d A B e f H h6 h4 h2 h0
+  rw [ha]
+  have h1 : 0 ≤ 4*e*d := mul_nonneg (by linarith) hd
+  have h2' : 0 ≤ 2*e*c^2 := mul_nonneg (by linarith) (sq_nonneg c)
+  have h3 : 0 ≤ -(6*e^2*c) := neg_nonneg.mpr (mul_nonpos_of_nonneg_of_nonpos (by positivity) hc)
+  have h4' : 0 < 4*e^3 := by positivity
+  linarith
+
 end GLTRigidity
 
 #print axioms GLTRigidity.kdv_energy_forward
@@ -5437,3 +5516,10 @@ end GLTRigidity
 #print axioms GLTRigidity.fourth_crossing_positive_isospectral_jets
 #print axioms GLTRigidity.fourth_crossing_spectral_jet_constraint
 #print axioms GLTRigidity.fourth_crossing_speed_bound
+
+#print axioms GLTRigidity.fourth_crossing_fibre_iff
+#print axioms GLTRigidity.fourth_crossing_fibre_parameterization
+#print axioms GLTRigidity.fourth_crossing_fibre_fixed_speed
+#print axioms GLTRigidity.fourth_quadratic_reduction_coefficients
+#print axioms GLTRigidity.fourth_quadratic_reduction_discriminant
+#print axioms GLTRigidity.fourth_positive_reduction_obstruction
