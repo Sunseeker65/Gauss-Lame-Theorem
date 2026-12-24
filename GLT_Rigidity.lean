@@ -5196,6 +5196,7 @@ theorem fourth_crossing_fibre_closed (v c d A B : ℝ) :
       change 0 ≤ A+(-v)*s-2*c*(d-v^2/8) at ha
       linarith
 
+set_option maxHeartbeats 4000000 in
 theorem fourth_jet_abs_bound (m v w j c H : ℝ)
     (hm : |m| ≤ H) (hv : |v| ≤ H)
     (hp : |fourthP m w c| ≤ H) (hq : |fourthQ m v j c| ≤ H) :
@@ -5217,14 +5218,14 @@ theorem fourth_jet_abs_bound (m v w j c H : ℝ)
   · calc
       |w| = |4*c*m-2*m^3-4*fourthP m w c| := congrArg abs hw
       _ ≤ |4*c*m-2*m^3| + |4*fourthP m w c| := abs_sub _ _
-      _ ≤ |4*c*m| + |2*m^3| + |4*fourthP m w c| := add_le_add_right (abs_sub _ _) _
+      _ ≤ |4*c*m| + |2*m^3| + |4*fourthP m w c| := add_le_add_right (abs_sub (4*c*m) (2*m^3)) _
       _ ≤ _ := by
         simp only [abs_mul, abs_pow, abs_of_nonneg (show (0:ℝ) ≤ 4 by norm_num), abs_of_nonneg (show (0:ℝ) ≤ 2 by norm_num)]
         nlinarith [mul_le_mul_of_nonneg_left hm (abs_nonneg c)]
   · calc
       |j| = |8*fourthQ m v j c+4*c*v-6*m^2*v| := congrArg abs hj
       _ ≤ |8*fourthQ m v j c+4*c*v| + |6*m^2*v| := abs_sub _ _
-      _ ≤ |8*fourthQ m v j c| + |4*c*v| + |6*m^2*v| := add_le_add_right (abs_add_le _ _) _
+      _ ≤ |8*fourthQ m v j c| + |4*c*v| + |6*m^2*v| := add_le_add_right (abs_add_le (8*fourthQ m v j c) (4*c*v)) _
       _ ≤ _ := by
         simp only [abs_mul, abs_pow, abs_of_nonneg (show (0:ℝ) ≤ 8 by norm_num), abs_of_nonneg (show (0:ℝ) ≤ 4 by norm_num), abs_of_nonneg (show (0:ℝ) ≤ 6 by norm_num)]
         nlinarith [mul_le_mul_of_nonneg_left hv (abs_nonneg c)]
@@ -5233,6 +5234,7 @@ theorem fourth_square_to_abs_bound (x H : ℝ) (h : x^2 ≤ H) : |x| ≤ 1+|H| :
   have hs : |x| ^ 2=x^2 := sq_abs x
   nlinarith [sq_nonneg (|x| - 1),le_abs_self H]
 
+set_option maxHeartbeats 4000000 in
 theorem fourth_level_full_jet_bounded (c d A B : ℝ) :
     ∃ L : ℝ, ∀ m v w j : ℝ, fourthA m v w j c d=A → fourthB m v w j c d=B →
       |m| ≤ L ∧ |v| ≤ L ∧ |w| ≤ L ∧ |j| ≤ L := by
@@ -5248,9 +5250,13 @@ theorem fourth_level_full_jet_bounded (c d A B : ℝ) :
   have ⟨hp,hq⟩ := fourth_level_auxiliary_bounds m v w j c d
   rw [ha,hb] at hm hv hp
   rw [hb] at hq
-  have hm' : m^2 ≤ U := by dsimp [U,S]; linarith
+  have hm' : m^2 ≤ U := by
+    dsimp [U,S]
+    linarith only [hm, sq_nonneg m]
   have hv' : v^2 ≤ V := by dsimp [V,S]; linarith
-  have hp' : (fourthP m w c)^2 ≤ P := by dsimp [P,S,U] at *; linarith
+  have hp' : (fourthP m w c)^2 ≤ P := by
+    dsimp [P,S,U] at hm' ⊢
+    linarith only [hp, hm']
   have h1 : |m| ≤ H := by dsimp [H]; linarith [fourth_square_to_abs_bound m U hm',abs_nonneg V,abs_nonneg P,abs_nonneg B]
   have h2 : |v| ≤ H := by dsimp [H]; linarith [fourth_square_to_abs_bound v V hv',abs_nonneg U,abs_nonneg P,abs_nonneg B]
   have h3 : |fourthP m w c| ≤ H := by dsimp [H]; linarith [fourth_square_to_abs_bound _ P hp',abs_nonneg U,abs_nonneg V,abs_nonneg B]
