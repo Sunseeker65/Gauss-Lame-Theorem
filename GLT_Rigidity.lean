@@ -4840,10 +4840,10 @@ theorem degree_two_phase_inverse (m v n w : ℝ → ℝ) (c e b a x y : ℝ)
       (∀ t, m (t+b)= -n (t+a) ∧ v (t+b)= -w (t+a))) := by
   have h := degree_two_spectral_global_inverse
     (fun t => m (t+b)) (fun t => v (t+b)) (fun t => n (t+a)) (fun t => w (t+a)) c e 0 x y
-    (fun t => by simpa only [mul_one] using (hm (t+b)).comp t ((hasDerivAt_id t).add_const b))
-    (fun t => by simpa only [mul_one] using (hn (t+a)).comp t ((hasDerivAt_id t).add_const a))
-    (fun t => by simpa only [mul_one] using (hv (t+b)).comp t ((hasDerivAt_id t).add_const b))
-    (fun t => by simpa only [mul_one] using (hw (t+a)).comp t ((hasDerivAt_id t).add_const a))
+    (fun t => by simpa only [Function.comp_def, mul_one] using (hm (t+b)).comp t ((hasDerivAt_id t).add_const b))
+    (fun t => by simpa only [Function.comp_def, mul_one] using (hn (t+a)).comp t ((hasDerivAt_id t).add_const a))
+    (fun t => by simpa only [Function.comp_def, mul_one] using (hv (t+b)).comp t ((hasDerivAt_id t).add_const b))
+    (fun t => by simpa only [Function.comp_def, mul_one] using (hw (t+a)).comp t ((hasDerivAt_id t).add_const a))
     (by simpa using hb) (by simpa using ha) hxy (by simpa using hx) (by simpa using hy)
   refine ⟨h.1,?_⟩
   rcases h.2 with ⟨hp,hq⟩ | ⟨hp,hq⟩
@@ -4888,11 +4888,20 @@ theorem fourth_crossing_speed_bound (v w j c d : ℝ) :
   have hb := fourth_B_nonnegative 0 v w j c d
   have hs := Real.sq_sqrt hb
   have hn := Real.sqrt_nonneg (fourthB 0 v w j c d)
-  rw [fourth_crossing_B] at hs
+  have he : (Real.sqrt (fourthB 0 v w j c d))^2 =
+      (-c*v/2+j/8)^2+(d-v^2/8)^2 :=
+    hs.trans (fourth_crossing_B v w j c d)
   by_contra! h
   have hp : 0 < v^2/8-d-Real.sqrt (fourthB 0 v w j c d) := by linarith
   have hq : 0 < v^2/8-d+Real.sqrt (fourthB 0 v w j c d) := by linarith
-  nlinarith [mul_pos hp hq,sq_nonneg (-c*v/2+j/8)]
+  have hprod := mul_pos hp hq
+  have hdiff : 0 < (d-v^2/8)^2-(Real.sqrt (fourthB 0 v w j c d))^2 := by
+    calc
+      0 < (v^2/8-d-Real.sqrt (fourthB 0 v w j c d))*
+          (v^2/8-d+Real.sqrt (fourthB 0 v w j c d)) := hprod
+      _ = _ := by ring
+  rw [he] at hdiff
+  linarith [sq_nonneg (-c*v/2+j/8)]
 
 
 end GLTRigidity
