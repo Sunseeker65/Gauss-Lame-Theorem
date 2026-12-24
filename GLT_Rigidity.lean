@@ -4450,14 +4450,10 @@ theorem bloch_complex_shift_separation (g p : Polynomial ℂ) (hg : g ≠ 0)
         _ = g * (Polynomial.C (g.coeff 0)⁻¹ * p) := by rw [← he, mul_assoc]
     · have hr : ∃ c : ℂ, g.IsRoot c := by
         apply IsAlgClosed.exists_root
-        first
-        | exact hz
-        | exact Nat.pos_of_ne_zero hz
-        | intro he
-          apply hz
-          rw [Polynomial.degree_eq_natDegree hg] at he
-          exact_mod_cast he
-        | exact?
+        intro he
+        apply hz
+        rw [Polynomial.degree_eq_natDegree hg] at he
+        exact_mod_cast he
       obtain ⟨c,hc⟩ := hr
       obtain ⟨q,hq⟩ := Polynomial.dvd_iff_isRoot.mpr hc
       have hq0 : q ≠ 0 := by
@@ -4469,7 +4465,7 @@ theorem bloch_complex_shift_separation (g p : Polynomial ℂ) (hg : g ≠ 0)
           have hlin : (Polynomial.X - Polynomial.C c : Polynomial ℂ) ≠ 0 := by
             intro hzero
             have hh := congrArg Polynomial.natDegree hzero
-            simp [Polynomial.natDegree_X_sub_C] at hh
+            simp at hh
           rw [hq, Polynomial.natDegree_mul hlin hq0, Polynomial.natDegree_X_sub_C]
         omega
       have hx : Polynomial.X ∣ blochComplexShift c g := by
@@ -4521,12 +4517,10 @@ theorem bloch_shift_divisor_separation : BlochShiftDivisorSeparation := by
     intro c N hc
     rw [bloch_complex_shift_map] at hc ⊢
     exact h c N hc
-  obtain ⟨q,hq⟩ := hd
-  let reL : ℂ →+ ℝ := Complex.reAddGroupHom
-  refine ⟨q.mapAddHom reL, ?_⟩
-  ext n
-  have hn := congrArg (fun z : Polynomial ℂ => (z.coeff n).re) hq
-  simpa [Polynomial.coeff_mul, Polynomial.coeff_map, Complex.mul_re, reL] using hn
+  change g.map (algebraMap ℝ ℂ) ∣ p.map (algebraMap ℝ ℂ) at hd
+  rw [Polynomial.map_dvd_map' (algebraMap ℝ ℂ)] at hd
+  exact hd
+
 
 theorem bloch_global_divisor_transport {M : ℝ → ℝ} {T : ℝ}
     (I : RigidityBlochInvariant M T) : BlochDivisorTransport I :=
