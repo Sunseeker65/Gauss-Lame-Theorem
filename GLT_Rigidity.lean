@@ -5284,6 +5284,54 @@ theorem fourth_example_primitive : PrimitiveBlochTriple
         Polynomial.C (8/7 : ℝ)*Polynomial.X^4 + Polynomial.C (8/7 : ℝ)*Polynomial.C (7/8 : ℝ) := by ring
     _ = 1 := by rw [h,h']; ring
 
+-- R112: bounded spectral trajectories and exact difference dynamics.
+theorem fourth_flow_difference (m v w n u z c d : ℝ) :
+    fourthFlow m v w c d-fourthFlow n u z c d =
+      (m-n)*(-10*v^2-10*(m+n)*w+8*c*(m^2+m*n+n^2)-
+        6*(m^4+m^3*n+m^2*n^2+m*n^3+n^4)-16*d)+
+      (v-u)*(-10*n*(v+u))+(w-z)*(4*c-10*n^2) := by
+  unfold fourthFlow
+  ring
+
+theorem fourth_difference_energy (m v w j n u z l : ℝ → ℝ) (c d t : ℝ)
+    (hm : HasDerivAt m (v t) t) (hv : HasDerivAt v (w t) t)
+    (hw : HasDerivAt w (j t) t) (hj : HasDerivAt j (fourthFlow (m t) (v t) (w t) c d) t)
+    (hn : HasDerivAt n (u t) t) (hu : HasDerivAt u (z t) t)
+    (hz : HasDerivAt z (l t) t) (hl : HasDerivAt l (fourthFlow (n t) (u t) (z t) c d) t) :
+    HasDerivAt (fun s => (m s-n s)^2+(v s-u s)^2+(w s-z s)^2+(j s-l s)^2)
+      (2*(m t-n t)*(v t-u t)+2*(v t-u t)*(w t-z t)+2*(w t-z t)*(j t-l t)+
+       2*(j t-l t)*(fourthFlow (m t) (v t) (w t) c d-fourthFlow (n t) (u t) (z t) c d)) t := by
+  have h := ((((hm.sub hn).pow 2).add ((hv.sub hu).pow 2)).add ((hw.sub hz).pow 2)).add ((hj.sub hl).pow 2)
+  change HasDerivAt (fun s => (m s-n s)^2+(v s-u s)^2+(w s-z s)^2+(j s-l s)^2) _ t at h
+  convert h using 1
+  simp only [Pi.sub_apply, Nat.reduceSub, pow_one]
+  ring
+
+theorem fourth_trajectory_uniform_bound (m v w j : ℝ → ℝ) (c d b : ℝ)
+    (hm : ∀ t, HasDerivAt m (v t) t) (hv : ∀ t, HasDerivAt v (w t) t)
+    (hw : ∀ t, HasDerivAt w (j t) t)
+    (hj : ∀ t, HasDerivAt j (fourthFlow (m t) (v t) (w t) c d) t) :
+    ∃ L : ℝ, ∀ t, |m t| ≤ L ∧ |v t| ≤ L ∧ |w t| ≤ L ∧ |j t| ≤ L := by
+  obtain ⟨L,hL⟩ := fourth_level_full_jet_bounded c d
+    (fourthA (m b) (v b) (w b) (j b) c d) (fourthB (m b) (v b) (w b) (j b) c d)
+  exact ⟨L,fun t => hL (m t) (v t) (w t) (j t)
+    (fourth_A_global m v w j c d t b hm hv hw hj)
+    (fourth_B_global m v w j c d t b hm hv hw hj)⟩
+
+theorem fourth_pair_energy_bound (a b : ℝ) : |2*a*b| ≤ a^2+b^2 := by
+  apply abs_le.mpr
+  constructor
+  · nlinarith [sq_nonneg (a+b)]
+  · nlinarith [sq_nonneg (a-b)]
+
+theorem fourth_weighted_pair_bound (a b k H : ℝ) (hk : |k| ≤ H) :
+    |2*a*b*k| ≤ H*(a^2+b^2) := by
+  rw [abs_mul]
+  calc
+    _ ≤ (a^2+b^2)*H := mul_le_mul (fourth_pair_energy_bound a b) hk (abs_nonneg _) (le_trans (abs_nonneg _) hk)
+    _ = _ := by ring
+
+
 end GLTRigidity
 
 #print axioms GLTRigidity.kdv_energy_forward
@@ -5839,3 +5887,9 @@ end GLTRigidity
 #print axioms GLTRigidity.fourth_square_to_abs_bound
 #print axioms GLTRigidity.fourth_level_full_jet_bounded
 #print axioms GLTRigidity.fourth_example_primitive
+
+#print axioms GLTRigidity.fourth_flow_difference
+#print axioms GLTRigidity.fourth_difference_energy
+#print axioms GLTRigidity.fourth_trajectory_uniform_bound
+#print axioms GLTRigidity.fourth_pair_energy_bound
+#print axioms GLTRigidity.fourth_weighted_pair_bound
