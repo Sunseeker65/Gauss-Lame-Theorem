@@ -5515,6 +5515,92 @@ theorem bloch_primitive_global_no_factor {M : ℝ → ℝ} {T : ℝ}
   have hdeg := primitive_factor_degree_zero g a ha
   omega
 
+-- R115: coercive invariant levels, finite frame reconstruction and global IVP closure.
+theorem fourth_level_derivative_bound (c d A B : ℝ) :
+    ∃ H : ℝ, ∀ m v w j : ℝ, fourthA m v w j c d=A → fourthB m v w j c d=B →
+      |v| ≤ H ∧ |w| ≤ H ∧ |j| ≤ H ∧ |fourthFlow m v w c d| ≤ H := by
+  obtain ⟨L,hL⟩ := fourth_level_full_jet_bounded c d A B
+  let K := |L| + |c| + |d|
+  have hLK : L ≤ K := by dsimp [K]; linarith [le_abs_self L,abs_nonneg c,abs_nonneg d]
+  have hc : |c| ≤ K := by dsimp [K]; linarith [abs_nonneg L,abs_nonneg d]
+  have hd : |d| ≤ K := by dsimp [K]; linarith [abs_nonneg L,abs_nonneg c]
+  have hK : 0 ≤ K := by dsimp [K]; positivity
+  let J := 20*K^2+20*K^3+8*K^4+6*K^5
+  have hJ : 0 ≤ J := by dsimp [J]; positivity
+  refine ⟨K+J,fun m v w j ha hb => ?_⟩
+  obtain ⟨hm,hv,hw,hj⟩ := hL m v w j ha hb
+  have hf := fourth_flow_abs_bound m v w c d K (hm.trans hLK) (hv.trans hLK) (hw.trans hLK) hc hd
+  exact ⟨(hv.trans hLK).trans (by linarith),(hw.trans hLK).trans (by linarith),
+    (hj.trans hLK).trans (by linarith),hf.trans (by change J ≤ K+J; linarith)⟩
+
+theorem fourth_frame_finite_inverse (m v w j n u z l c d e f : ℝ)
+    (hp1 : m+fourthP m w c=n+fourthP n z e)
+    (hp2 : 8*m+2*fourthP m w c=8*n+2*fourthP n z e)
+    (hq0 : fourthQ m v j c=fourthQ n u l e)
+    (hq1 : -v/2+fourthQ m v j c= -u/2+fourthQ n u l e)
+    (hr0 : fourthR m v w c d=fourthR n u z e f)
+    (hr1 : 1+c-m^2/2+fourthR m v w c d=1+e-n^2/2+fourthR n u z e f) :
+    m=n ∧ v=u ∧ w=z ∧ j=l ∧ c=e ∧ d=f := by
+  have hm : m=n := by linarith
+  have hv : v=u := by linarith
+  subst n
+  subst u
+  have hc : c=e := by linarith
+  subst e
+  unfold fourthP at hp1
+  have hw : w=z := by linarith
+  subst z
+  unfold fourthQ at hq0
+  have hj : j=l := by linarith
+  subst l
+  unfold fourthR at hr0
+  have hd : d=f := by linarith
+  subst f
+  exact ⟨rfl,rfl,rfl,rfl,rfl,rfl⟩
+
+theorem fourth_spectrum_four_samples (c d A B e f U V : ℝ)
+    (h0 : B=V)
+    (h1 : 2*c+(c^2+2*d)+A+B=2*e+(e^2+2*f)+U+V)
+    (h2 : 128*c+16*(c^2+2*d)+4*A+B=128*e+16*(e^2+2*f)+4*U+V)
+    (h3 : 1458*c+81*(c^2+2*d)+9*A+B=1458*e+81*(e^2+2*f)+9*U+V) :
+    c=e ∧ d=f ∧ A=U ∧ B=V := by
+  have hc : c=e := by linarith
+  subst e
+  have hd : d=f := by linarith
+  subst f
+  exact ⟨rfl,rfl,by linarith,h0⟩
+
+theorem fourth_flow_sign (m v w c d : ℝ) :
+    fourthFlow (-m) (-v) (-w) c d = -fourthFlow m v w c d := by
+  unfold fourthFlow
+  ring
+
+theorem fourth_invariants_sign (m v w j c d : ℝ) :
+    fourthA (-m) (-v) (-w) (-j) c d=fourthA m v w j c d ∧
+    fourthB (-m) (-v) (-w) (-j) c d=fourthB m v w j c d := by
+  unfold fourthA fourthB fourthP fourthQ fourthR
+  constructor
+  · ring
+  · ring
+
+theorem fourth_global_mass_unique (m v w j n u z l : ℝ → ℝ) (c d b : ℝ)
+    (hm : ∀ t, HasDerivAt m (v t) t) (hv : ∀ t, HasDerivAt v (w t) t)
+    (hw : ∀ t, HasDerivAt w (j t) t)
+    (hj : ∀ t, HasDerivAt j (fourthFlow (m t) (v t) (w t) c d) t)
+    (hn : ∀ t, HasDerivAt n (u t) t) (hu : ∀ t, HasDerivAt u (z t) t)
+    (hz : ∀ t, HasDerivAt z (l t) t)
+    (hl : ∀ t, HasDerivAt l (fourthFlow (n t) (u t) (z t) c d) t)
+    (hp1 : m b+fourthP (m b) (w b) c=n b+fourthP (n b) (z b) c)
+    (hp2 : 8*m b+2*fourthP (m b) (w b) c=8*n b+2*fourthP (n b) (z b) c)
+    (hq0 : fourthQ (m b) (v b) (j b) c=fourthQ (n b) (u b) (l b) c)
+    (hq1 : -v b/2+fourthQ (m b) (v b) (j b) c= -u b/2+fourthQ (n b) (u b) (l b) c)
+    (hr0 : fourthR (m b) (v b) (w b) c d=fourthR (n b) (u b) (z b) c d)
+    (hr1 : 1+c-(m b)^2/2+fourthR (m b) (v b) (w b) c d=1+c-(n b)^2/2+fourthR (n b) (u b) (z b) c d) :
+    m=n ∧ v=u ∧ w=z ∧ j=l := by
+  obtain ⟨h1,h2,h3,h4,_,_⟩ := fourth_frame_finite_inverse (m b) (v b) (w b) (j b)
+    (n b) (u b) (z b) (l b) c d c d hp1 hp2 hq0 hq1 hr0 hr1
+  exact fourth_global_ivp_unique m v w j n u z l c d b hm hv hw hj hn hu hz hl h1 h2 h3 h4
+
 end GLTRigidity
 
 #print axioms GLTRigidity.kdv_energy_forward
@@ -6088,3 +6174,10 @@ end GLTRigidity
 #print axioms GLTRigidity.fourth_trajectory_derivative_bound
 #print axioms GLTRigidity.fourth_example_positive_trajectory
 #print axioms GLTRigidity.bloch_primitive_global_no_factor
+
+#print axioms GLTRigidity.fourth_level_derivative_bound
+#print axioms GLTRigidity.fourth_frame_finite_inverse
+#print axioms GLTRigidity.fourth_spectrum_four_samples
+#print axioms GLTRigidity.fourth_flow_sign
+#print axioms GLTRigidity.fourth_invariants_sign
+#print axioms GLTRigidity.fourth_global_mass_unique
