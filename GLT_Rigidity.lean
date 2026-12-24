@@ -5175,7 +5175,7 @@ theorem bloch_general_reduction_degree_obstruction {M : ℝ → ℝ} {T : ℝ}
 theorem fourth_crossing_fibre_closed (v c d A B : ℝ) :
     (∃ w j : ℝ, fourthA 0 v w j c d=A ∧ fourthB 0 v w j c d=B) ↔
     0 ≤ B-(d-v^2/8)^2 ∧
-      0 ≤ A+|v|*Real.sqrt (B-(d-v^2/8)^2)-2*c*(d-v^2/8) := by
+      0 ≤ A+|v| * Real.sqrt (B-(d-v^2/8)^2)-2*c*(d-v^2/8) := by
   rw [fourth_crossing_fibre_exact]
   constructor
   · rintro ⟨q,hq,ha⟩
@@ -5199,16 +5199,16 @@ theorem fourth_crossing_fibre_closed (v c d A B : ℝ) :
 theorem fourth_jet_abs_bound (m v w j c H : ℝ)
     (hm : |m| ≤ H) (hv : |v| ≤ H)
     (hp : |fourthP m w c| ≤ H) (hq : |fourthQ m v j c| ≤ H) :
-    |w| ≤ 4*|c|*H+2*H^3+4*H ∧
-    |j| ≤ 8*H+4*|c|*H+6*H^3 := by
+    |w| ≤ 4*|c| * H+2*H^3+4*H ∧
+    |j| ≤ 8*H+4*|c| * H+6*H^3 := by
   have hH := le_trans (abs_nonneg m) hm
-  have hm2 : |m|^2 ≤ H^2 := by nlinarith [mul_nonneg (sub_nonneg.mpr hm) (show 0 ≤ H+|m| by positivity)]
-  have hm3 : |m|^3 ≤ H^3 := by
+  have hm2 : |m| ^ 2 ≤ H^2 := by nlinarith [mul_nonneg (sub_nonneg.mpr hm) (show 0 ≤ H+|m| by positivity)]
+  have hm3 : |m| ^ 3 ≤ H^3 := by
     calc
-      |m|^3 = |m|^2*|m| := by ring
+      |m| ^ 3 = |m| ^ 2*|m| := by ring
       _ ≤ H^2*H := mul_le_mul hm2 hm (abs_nonneg _) (sq_nonneg _)
       _ = H^3 := by ring
-  have hmv : |m|^2*|v| ≤ H^3 := by
+  have hmv : |m| ^ 2*|v| ≤ H^3 := by
     calc
       _ ≤ H^2*H := mul_le_mul hm2 hv (abs_nonneg _) (sq_nonneg _)
       _ = _ := by ring
@@ -5216,22 +5216,22 @@ theorem fourth_jet_abs_bound (m v w j c H : ℝ)
   constructor
   · calc
       |w| = |4*c*m-2*m^3-4*fourthP m w c| := congrArg abs hw
-      _ ≤ |4*c*m-2*m^3|+|4*fourthP m w c| := abs_sub _ _
-      _ ≤ |4*c*m|+|2*m^3|+|4*fourthP m w c| := add_le_add_right (abs_sub _ _) _
+      _ ≤ |4*c*m-2*m^3| + |4*fourthP m w c| := abs_sub _ _
+      _ ≤ |4*c*m| + |2*m^3| + |4*fourthP m w c| := add_le_add_right (abs_sub _ _) _
       _ ≤ _ := by
         simp only [abs_mul, abs_pow, abs_of_nonneg (show (0:ℝ) ≤ 4 by norm_num), abs_of_nonneg (show (0:ℝ) ≤ 2 by norm_num)]
         nlinarith [mul_le_mul_of_nonneg_left hm (abs_nonneg c)]
   · calc
       |j| = |8*fourthQ m v j c+4*c*v-6*m^2*v| := congrArg abs hj
-      _ ≤ |8*fourthQ m v j c+4*c*v|+|6*m^2*v| := abs_sub _ _
-      _ ≤ |8*fourthQ m v j c|+|4*c*v|+|6*m^2*v| := add_le_add_right (abs_add_le _ _) _
+      _ ≤ |8*fourthQ m v j c+4*c*v| + |6*m^2*v| := abs_sub _ _
+      _ ≤ |8*fourthQ m v j c| + |4*c*v| + |6*m^2*v| := add_le_add_right (abs_add_le _ _) _
       _ ≤ _ := by
         simp only [abs_mul, abs_pow, abs_of_nonneg (show (0:ℝ) ≤ 8 by norm_num), abs_of_nonneg (show (0:ℝ) ≤ 4 by norm_num), abs_of_nonneg (show (0:ℝ) ≤ 6 by norm_num)]
         nlinarith [mul_le_mul_of_nonneg_left hv (abs_nonneg c)]
 
 theorem fourth_square_to_abs_bound (x H : ℝ) (h : x^2 ≤ H) : |x| ≤ 1+|H| := by
-  have hs : |x|^2=x^2 := sq_abs x
-  nlinarith [sq_nonneg (|x|-1),le_abs_self H]
+  have hs : |x| ^ 2=x^2 := sq_abs x
+  nlinarith [sq_nonneg (|x| - 1),le_abs_self H]
 
 theorem fourth_level_full_jet_bounded (c d A B : ℝ) :
     ∃ L : ℝ, ∀ m v w j : ℝ, fourthA m v w j c d=A → fourthB m v w j c d=B →
@@ -5240,8 +5240,8 @@ theorem fourth_level_full_jet_bounded (c d A B : ℝ) :
   let U := 2*(256+128*c+16*(c^2+2*d)+4*A+B)+8*S
   let V := 8*(S+B)
   let P := 2*S+2*U
-  let H := 1+|U|+|V|+|P|+|B|
-  refine ⟨H+(4*|c|*H+2*H^3+4*H)+(8*H+4*|c|*H+6*H^3),?_⟩
+  let H := 1+|U| + |V| + |P| + |B|
+  refine ⟨H+(4*|c| * H+2*H^3+4*H)+(8*H+4*|c| * H+6*H^3),?_⟩
   intro m v w j ha hb
   have hm := fourth_level_mass_bound m v w j c d
   have hv := fourth_level_velocity_bound m v w j c d
@@ -5257,8 +5257,8 @@ theorem fourth_level_full_jet_bounded (c d A B : ℝ) :
   have h4 : |fourthQ m v j c| ≤ H := by dsimp [H]; linarith [fourth_square_to_abs_bound _ B hq,abs_nonneg U,abs_nonneg V,abs_nonneg P]
   obtain ⟨hw,hj⟩ := fourth_jet_abs_bound m v w j c H h1 h2 h3 h4
   have hH : 0 ≤ H := le_trans (abs_nonneg m) h1
-  have hW : 0 ≤ 4*|c|*H+2*H^3+4*H := by positivity
-  have hJ : 0 ≤ 8*H+4*|c|*H+6*H^3 := by positivity
+  have hW : 0 ≤ 4*|c| * H+2*H^3+4*H := by positivity
+  have hJ : 0 ≤ 8*H+4*|c| * H+6*H^3 := by positivity
   exact ⟨by linarith,by linarith,by linarith,by linarith⟩
 
 theorem fourth_example_primitive : PrimitiveBlochTriple
