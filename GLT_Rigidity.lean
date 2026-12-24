@@ -4840,10 +4840,22 @@ theorem degree_two_phase_inverse (m v n w : ℝ → ℝ) (c e b a x y : ℝ)
       (∀ t, m (t+b)= -n (t+a) ∧ v (t+b)= -w (t+a))) := by
   have h := degree_two_spectral_global_inverse
     (fun t => m (t+b)) (fun t => v (t+b)) (fun t => n (t+a)) (fun t => w (t+a)) c e 0 x y
-    (fun t => by simpa only [Function.comp_def, mul_one] using (hm (t+b)).comp t ((hasDerivAt_id t).add_const b))
-    (fun t => by simpa only [Function.comp_def, mul_one] using (hn (t+a)).comp t ((hasDerivAt_id t).add_const a))
-    (fun t => by simpa only [Function.comp_def, mul_one] using (hv (t+b)).comp t ((hasDerivAt_id t).add_const b))
-    (fun t => by simpa only [Function.comp_def, mul_one] using (hw (t+a)).comp t ((hasDerivAt_id t).add_const a))
+    (fun t => by
+      have hs : HasDerivAt (fun u : ℝ => u+b) 1 t :=
+        (hasDerivAt_id t).add_const b
+      simpa only [Function.comp_def, mul_one] using (hm (t+b)).comp t hs)
+    (fun t => by
+      have hs : HasDerivAt (fun u : ℝ => u+a) 1 t :=
+        (hasDerivAt_id t).add_const a
+      simpa only [Function.comp_def, mul_one] using (hn (t+a)).comp t hs)
+    (fun t => by
+      have hs : HasDerivAt (fun u : ℝ => u+b) 1 t :=
+        (hasDerivAt_id t).add_const b
+      simpa only [Function.comp_def, mul_one] using (hv (t+b)).comp t hs)
+    (fun t => by
+      have hs : HasDerivAt (fun u : ℝ => u+a) 1 t :=
+        (hasDerivAt_id t).add_const a
+      simpa only [Function.comp_def, mul_one] using (hw (t+a)).comp t hs)
     (by simpa using hb) (by simpa using ha) hxy (by simpa using hx) (by simpa using hy)
   refine ⟨h.1,?_⟩
   rcases h.2 with ⟨hp,hq⟩ | ⟨hp,hq⟩
