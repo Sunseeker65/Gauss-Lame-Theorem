@@ -4750,8 +4750,11 @@ theorem degree_two_difference_energy (m v n w : ℝ → ℝ) (c t : ℝ)
     (hw : HasDerivAt w (4*c*n t-2*n t^3) t) :
     HasDerivAt (fun u => (m u-n u)^2+(v u-w u)^2)
       (2*(m t-n t)*(v t-w t)*(1+4*c-2*(m t^2+m t*n t+n t^2))) t := by
-  convert ((hm.sub hn).pow 2).add ((hv.sub hw).pow 2) using 1
-  all_goals ring
+  have h := ((hm.sub hn).pow 2).add ((hv.sub hw).pow 2)
+  change HasDerivAt (fun u => (m u-n u)^2+(v u-w u)^2) _ t at h
+  convert h using 1
+  simp only [Pi.sub_apply, Nat.reduceSub, pow_one]
+  ring
 
 theorem degree_two_difference_bound (m n v w c B : ℝ)
     (hm : m^2 ≤ B) (hn : n^2 ≤ B) :
