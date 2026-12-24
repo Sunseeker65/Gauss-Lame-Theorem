@@ -55,7 +55,8 @@ jobs:
         lake env lean GLT_Rigidity.lean > rigidity.log 2>&1
         echo $? > rigidity.exit
         exit 0
-    - name: Verification Report
+    - name: Generate verification report
+      id: report
       if: always()
       shell: bash
       env:
@@ -63,7 +64,7 @@ jobs:
         SETUP_OUTCOME: ${{ steps.setup.outcome }}
       run: |
         set -o pipefail
-        python3 - <<'PY' | tee verification-report.txt
+        python3 - <<'PY' > verification-report.txt
         import re, os, hashlib, json
         from pathlib import Path
         from collections import Counter
@@ -73,7 +74,7 @@ jobs:
         status = read('rigidity.exit').strip() or 'missing'
         source_bytes = Path('GLT_Rigidity.lean').read_bytes() if Path('GLT_Rigidity.lean').exists() else b''
         source_hash = hashlib.sha256(source_bytes).hexdigest()
-        minimum_theorems = 182
+        minimum_theorems = 440
         expected = {'GLTRigidity.' + n for n in re.findall(r'^theorem\s+(\w+)', src, re.M)}
         audits = Counter(re.findall(r'^#print axioms (GLTRigidity\.\w+)\s*$', src, re.M))
         reports = re.findall(r"'(GLTRigidity\.\w+)' depends on axioms:\s*\[([^\]]*)\]", log)
@@ -84,8 +85,23 @@ jobs:
         missing = sorted(expected - counts.keys())
         unexpected = sorted(counts.keys() - expected)
         duplicates = {n:c for n,c in counts.items() if c != 1}
-        errors = [l for l in log.splitlines() if re.search(r'\berror:', l)]
-        warnings = [l for l in log.splitlines() if re.search(r'\bwarning:', l)]
+        def diagnostics(output):
+            blocks = []
+            current = None
+            for line in output.splitlines():
+                match = re.match(r'^(?:.*?:\d+:\d+:\s*)?(error|warning)(?:\([^)]*\))?:', line)
+                if match:
+                    current = [match.group(1), line]
+                    blocks.append(current)
+                elif re.match(r"^'[^']+' (?:depends on axioms|does not depend on any axioms)", line) or re.match(r'^(?:info:|.*?:\d+:\d+:\s*info:)', line):
+                    current = None
+                elif current is not None:
+                    current[1] += '\n' + line
+            return [(kind, msg.rstrip()) for kind, msg in blocks]
+        original_log = read('original.log')
+        diagnostic_blocks = diagnostics(log) + diagnostics(original_log)
+        errors = [msg for kind, msg in diagnostic_blocks if kind == 'error']
+        warnings = [msg for kind, msg in diagnostic_blocks if kind == 'warning']
         accepted = sum(n in expected and counts[n] == 1 and n not in bad for n in counts)
         original = os.environ.get('ORIGINAL_OUTCOME', 'missing')
         ok = (len(expected) >= minimum_theorems and audits == Counter(expected) and status == '0' and original == 'success' and os.environ.get('SETUP_OUTCOME') == 'success' and not (missing or unexpected or duplicates or errors or warnings or bad))
@@ -107,25 +123,20 @@ jobs:
         print(f'Missing reports: {missing}')
         print(f'Unexpected reports: {unexpected}')
         print(f'Duplicate reports: {duplicates}')
-        print(f'Error locations: {errors}')
-        print(f'Warnings: {warnings}')
+        print(f'Errors: {len(errors)}')
+        for msg in errors: print(msg)
+        print(f'Warnings: {len(warnings)}')
+        for msg in warnings: print(msg)
         print(f'Disallowed dependencies: {bad}')
         print(f'Audit declarations match: {audits == Counter(expected)}')
         print('NANODA status: not configured')
         print('Setup status:', os.environ.get('SETUP_OUTCOME', 'missing'))
         print('Commit:', os.environ.get('GITHUB_SHA', 'missing'))
-        print('Verification: PASSED' if ok else 'Verification: FAILED')
-        raise SystemExit(0 if ok else 1)
+        print('Verification: GREEN (PASSED)' if ok else 'Verification: RED (FAILED)')
+        Path('verification.result').write_text('0' if ok else '1')
         PY
-    - name: Publish compact report to run summary
-      if: always()
-      run: |
-        if [ -f verification-report.txt ]; then
-          printf '## SGRT Verification Report\n\n```text\n' >> "$GITHUB_STEP_SUMMARY"
-          cat verification-report.txt >> "$GITHUB_STEP_SUMMARY"
-          printf '```\n' >> "$GITHUB_STEP_SUMMARY"
-        fi
     - uses: actions/upload-artifact@v4
+      id: artifact
       if: always()
       with:
         name: rigidity-verification-${{ github.sha }}
@@ -142,3 +153,27 @@ jobs:
           lean-toolchain
           .github/workflows/rigidity-verification.yml
         if-no-files-found: error
+    - name: Verification Report
+      if: always()
+      shell: bash
+      env:
+        REPORT_OUTCOME: ${{ steps.report.outcome }}
+        ARTIFACT_OUTCOME: ${{ steps.artifact.outcome }}
+      run: |
+        set -euo pipefail
+        if [ ! -s verification-report.txt ] || [ ! -f verification.result ]; then
+          echo 'Verification: RED (FAILED) - report missing'
+          exit 1
+        fi
+        cat verification-report.txt
+        echo "Artifact upload: $ARTIFACT_OUTCOME"
+        if [ "$REPORT_OUTCOME" != success ] || [ "$ARTIFACT_OUTCOME" != success ]; then
+          echo 'Verification: RED (FAILED) - reporting or artifact failure'
+          exit 1
+        fi
+        {
+          printf '## SGRT Verification Report\n\n```text\n'
+          cat verification-report.txt
+          printf '```\n'
+        } >> "$GITHUB_STEP_SUMMARY"
+        test "$(cat verification.result)" = 0
