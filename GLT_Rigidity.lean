@@ -5601,6 +5601,61 @@ theorem fourth_global_mass_unique (m v w j n u z l : ℝ → ℝ) (c d b : ℝ)
     (n b) (u b) (z b) (l b) c d c d hp1 hp2 hq0 hq1 hr0 hr1
   exact fourth_global_ivp_unique m v w j n u z l c d b hm hv hw hj hn hu hz hl h1 h2 h3 h4
 
+-- R116: constructive inverse coordinates and exact spectral fibre ambiguity.
+theorem fourth_frame_finite_surjective (p1 p2 q0 q1 r0 r1 : ℝ) :
+    ∃ m v w j c d : ℝ,
+      m+fourthP m w c=p1 ∧ 8*m+2*fourthP m w c=p2 ∧
+      fourthQ m v j c=q0 ∧ -v/2+fourthQ m v j c=q1 ∧
+      fourthR m v w c d=r0 ∧ 1+c-m^2/2+fourthR m v w c d=r1 := by
+  let m := (p2-2*p1)/6
+  let v := 2*(q0-q1)
+  let c := r1-r0-1+m^2/2
+  let w := 4*(c*m-m^3/2-p1+m)
+  let j := 8*(q0+c*v/2-3*m^2*v/4)
+  let d := r0+c*m^2/2-3*m^4/8-m*w/4+v^2/8
+  refine ⟨m,v,w,j,c,d,?_,?_,?_,?_,?_,?_⟩
+  all_goals dsimp [fourthP,fourthQ,fourthR,d,j,w,c,v,m]; ring
+
+theorem fourth_frame_finite_bijective (p1 p2 q0 q1 r0 r1 : ℝ) :
+    ∃ m v w j c d : ℝ,
+      m+fourthP m w c=p1 ∧ 8*m+2*fourthP m w c=p2 ∧
+      fourthQ m v j c=q0 ∧ -v/2+fourthQ m v j c=q1 ∧
+      fourthR m v w c d=r0 ∧ 1+c-m^2/2+fourthR m v w c d=r1 ∧
+      (∀ n u z l e f : ℝ,
+        n+fourthP n z e=p1 → 8*n+2*fourthP n z e=p2 →
+        fourthQ n u l e=q0 → -u/2+fourthQ n u l e=q1 →
+        fourthR n u z e f=r0 → 1+e-n^2/2+fourthR n u z e f=r1 →
+        m=n ∧ v=u ∧ w=z ∧ j=l ∧ c=e ∧ d=f) := by
+  obtain ⟨m,v,w,j,c,d,h1,h2,h3,h4,h5,h6⟩ := fourth_frame_finite_surjective p1 p2 q0 q1 r0 r1
+  refine ⟨m,v,w,j,c,d,h1,h2,h3,h4,h5,h6,?_⟩
+  intro n u z l e f g1 g2 g3 g4 g5 g6
+  exact fourth_frame_finite_inverse m v w j n u z l c d e f
+    (h1.trans g1.symm) (h2.trans g2.symm) (h3.trans g3.symm)
+    (h4.trans g4.symm) (h5.trans g5.symm) (h6.trans g6.symm)
+
+theorem fourth_example_distinct_crossing_fibre :
+    fourthA 0 1 (-1) 0 0 1=1/16 ∧ fourthB 0 1 (-1) 0 0 1=49/64 := by
+  rw [fourth_crossing_A, fourth_crossing_B]
+  norm_num
+
+theorem fourth_example_crossing_not_sign_related :
+    ¬ ((1 : ℝ)=1 ∧ (1 : ℝ)= -1) ∧
+    ¬ ((1 : ℝ)= -1 ∧ (1 : ℝ)= -(-1)) := by
+  norm_num
+
+theorem fourth_flow_reversal (m v w c d : ℝ) :
+    fourthFlow m (-v) w c d = fourthFlow m v w c d := by
+  unfold fourthFlow
+  ring
+
+theorem fourth_invariants_reversal (m v w j c d : ℝ) :
+    fourthA m (-v) w (-j) c d=fourthA m v w j c d ∧
+    fourthB m (-v) w (-j) c d=fourthB m v w j c d := by
+  unfold fourthA fourthB fourthP fourthQ fourthR
+  constructor
+  · ring
+  · ring
+
 end GLTRigidity
 
 #print axioms GLTRigidity.kdv_energy_forward
@@ -6181,3 +6236,10 @@ end GLTRigidity
 #print axioms GLTRigidity.fourth_flow_sign
 #print axioms GLTRigidity.fourth_invariants_sign
 #print axioms GLTRigidity.fourth_global_mass_unique
+
+#print axioms GLTRigidity.fourth_frame_finite_surjective
+#print axioms GLTRigidity.fourth_frame_finite_bijective
+#print axioms GLTRigidity.fourth_example_distinct_crossing_fibre
+#print axioms GLTRigidity.fourth_example_crossing_not_sign_related
+#print axioms GLTRigidity.fourth_flow_reversal
+#print axioms GLTRigidity.fourth_invariants_reversal
