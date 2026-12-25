@@ -6750,9 +6750,15 @@ theorem bloch_unit_periodic_dynamics {M : ℝ → ℝ} {T : ℝ}
   have hd2 : d^2=S := Real.sq_sqrt hS.le
   refine ⟨fun t => (I.P t).eval k/d, fun t => (I.Q t).eval k/d,
     fun t => (I.R t).eval k/d, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
-  · intro t; rw [I.periodic_P t]
-  · intro t; rw [I.periodic_Q t]
-  · intro t; rw [I.periodic_R t]
+  · intro t
+    change (I.P (t+T)).eval k/d = (I.P t).eval k/d
+    rw [I.periodic_P t]
+  · intro t
+    change (I.Q (t+T)).eval k/d = (I.Q t).eval k/d
+    rw [I.periodic_Q t]
+  · intro t
+    change (I.R (t+T)).eval k/d = (I.R t).eval k/d
+    rw [I.periodic_R t]
   · intro t
     have H := bloch_norm_conserved I k t 0
     change ((I.P t).eval k)^2+((I.Q t).eval k)^2+((I.R t).eval k)^2=S at H
@@ -6789,10 +6795,10 @@ theorem bloch_unit_projector_dynamics (M p q r : ℝ → ℝ) (k t : ℝ)
     HasDerivAt (fun s => p s/2) (-k*q t) t ∧
     HasDerivAt (fun s => q s/2) (k*p t-M t*r t) t := by
   constructor
-  · convert ((hr.const_add 1).div_const 2) using 1 <;> ring
+  · convert ((hr.const_add 1).div_const 2) using 1; ring
   constructor
-  · convert (hp.div_const 2) using 1 <;> ring
-  · convert (hq.div_const 2) using 1 <;> ring
+  · convert (hp.div_const 2) using 1; ring
+  · convert (hq.div_const 2) using 1; ring
 
 theorem forced_periodic_unit_counterexample :
     ∃ m v : ℝ → ℝ, ∃ T : ℝ, 0 < T ∧ m 0=0 ∧ v 0=1 ∧
