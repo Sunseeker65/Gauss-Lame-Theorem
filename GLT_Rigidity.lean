@@ -6872,6 +6872,113 @@ theorem forced_uv_transverse (m v k : ℝ) (hk : 1 ≤ k) :
     have H := mul_le_mul_of_nonneg_left hdk (abs_nonneg v)
     nlinarith
 
+-- R143: reciprocal spectral chart and normalized invariant transfer.
+theorem forced_reciprocal_norm (m v z : ℝ) (he : v^2+m^4-2*m=1) :
+    (m*z-z^3/4)^2+(-v*z^2/2)^2+(1-m^2*z^2/2)^2 =
+      1+z^4/4+z^6/16 := by
+  linear_combination (z^4/4)*he
+
+theorem forced_reciprocal_positive (z : ℝ) : 0 < 1+z^4/4+z^6/16 := by
+  positivity
+
+theorem forced_reciprocal_radius (z : ℝ) : 1 ≤ Real.sqrt (1+z^4/4+z^6/16) := by
+  have h := Real.sq_sqrt (forced_reciprocal_positive z).le
+  have hn := Real.sqrt_nonneg (1+z^4/4+z^6/16)
+  by_contra! H
+  nlinarith [mul_nonneg hn (sub_nonneg.mpr H.le), sq_nonneg (z^2), sq_nonneg (z^3)]
+
+theorem forced_reciprocal_zero (m v : ℝ) :
+    (m*0-0^3/4)/Real.sqrt (1+(0:ℝ)^4/4+0^6/16)=0 ∧
+    (-v*0^2/2)/Real.sqrt (1+(0:ℝ)^4/4+0^6/16)=0 ∧
+    (1-m^2*0^2/2)/Real.sqrt (1+(0:ℝ)^4/4+0^6/16)=1 := by
+  norm_num
+
+theorem forced_reciprocal_unit (m v z : ℝ) (he : v^2+m^4-2*m=1) :
+    ((m*z-z^3/4)/Real.sqrt (1+z^4/4+z^6/16))^2+
+    ((-v*z^2/2)/Real.sqrt (1+z^4/4+z^6/16))^2+
+    ((1-m^2*z^2/2)/Real.sqrt (1+z^4/4+z^6/16))^2=1 := by
+  rw [div_pow,div_pow,div_pow,← add_div,← add_div,forced_reciprocal_norm m v z he,
+    Real.sq_sqrt (forced_reciprocal_positive z).le]
+  exact div_self (ne_of_gt (forced_reciprocal_positive z))
+
+theorem forced_reciprocal_dynamics (m v : ℝ → ℝ) (z t : ℝ)
+    (hm : HasDerivAt m (v t) t) (hv : HasDerivAt v (1-2*m t^3) t) :
+    HasDerivAt (fun s => m s*z-z^3/4) (v t*z) t ∧
+    HasDerivAt (fun s => -v s*z^2/2) (-(1-2*m t^3)*z^2/2) t ∧
+    HasDerivAt (fun s => 1-m s^2*z^2/2) (-m t*v t*z^2) t := by
+  refine ⟨(hm.mul_const z).sub_const _, (hv.neg.mul_const (z^2)).div_const 2, ?_⟩
+  convert (hasDerivAt_const t (1:ℝ)).sub (((hm.pow 2).mul_const (z^2)).div_const 2) using 1; ring
+
+theorem forced_reciprocal_smooth (m v : ℝ → ℝ) (z : ℝ) (n : ℕ)
+    (hm : ∀ t, HasDerivAt m (v t) t) (hv : ∀ t, HasDerivAt v (1-2*m t^3) t) :
+    ContDiff ℝ n (fun t => m t*z-z^3/4) ∧
+    ContDiff ℝ n (fun t => -v t*z^2/2) ∧
+    ContDiff ℝ n (fun t => 1-m t^2*z^2/2) := by
+  obtain ⟨a,b⟩ := forced_finite_smoothness m v hm hv n
+  exact ⟨(a.mul contDiff_const).sub contDiff_const,
+    (b.neg.mul contDiff_const).div_const 2,
+    contDiff_const.sub (((a.pow 2).mul contDiff_const).div_const 2)⟩
+
+theorem forced_reciprocal_periodic (m v : ℝ → ℝ) (T z : ℝ)
+    (hm : Function.Periodic m T) (hv : Function.Periodic v T) :
+    Function.Periodic (fun t => m t*z-z^3/4) T ∧
+    Function.Periodic (fun t => -v t*z^2/2) T ∧
+    Function.Periodic (fun t => 1-m t^2*z^2/2) T := by
+  refine ⟨?_,?_,?_⟩
+  · intro t
+    change m (t+T)*z-z^3/4=m t*z-z^3/4
+    rw [hm t]
+  · intro t
+    change -v (t+T)*z^2/2= -v t*z^2/2
+    rw [hv t]
+  · intro t
+    change 1-m (t+T)^2*z^2/2=1-m t^2*z^2/2
+    rw [hm t]
+
+theorem forced_reciprocal_scaling (m v k : ℝ) (hk : 0 < k) :
+    m*k^2-1/4=k^3*(m*k⁻¹-(k⁻¹)^3/4) ∧
+    -v*k/2=k^3*(-v*(k⁻¹)^2/2) ∧
+    k^3-m^2*k/2=k^3*(1-m^2*(k⁻¹)^2/2) := by
+  have h := ne_of_gt hk
+  constructor
+  · field_simp; ring
+  constructor
+  · field_simp; ring
+  · field_simp; ring
+
+theorem forced_reciprocal_radius_scaling (k : ℝ) (hk : 0 < k) :
+    Real.sqrt (k^6+k^2/4+1/16)=k^3*Real.sqrt (1+(k⁻¹)^4/4+(k⁻¹)^6/16) := by
+  have h : k^6+k^2/4+1/16=(k^3)^2*(1+(k⁻¹)^4/4+(k⁻¹)^6/16) := by
+    field_simp; ring
+  rw [h, Real.sqrt_mul (sq_nonneg (k^3)), Real.sqrt_sq (pow_nonneg hk.le 3)]
+
+theorem forced_reciprocal_projector_match (m v k : ℝ) (hk : 0 < k) :
+    (m*k^2-1/4)/Real.sqrt (k^6+k^2/4+1/16)=
+      (m*k⁻¹-(k⁻¹)^3/4)/Real.sqrt (1+(k⁻¹)^4/4+(k⁻¹)^6/16) ∧
+    (-v*k/2)/Real.sqrt (k^6+k^2/4+1/16)=
+      (-v*(k⁻¹)^2/2)/Real.sqrt (1+(k⁻¹)^4/4+(k⁻¹)^6/16) ∧
+    (k^3-m^2*k/2)/Real.sqrt (k^6+k^2/4+1/16)=
+      (1-m^2*(k⁻¹)^2/2)/Real.sqrt (1+(k⁻¹)^4/4+(k⁻¹)^6/16) := by
+  obtain ⟨a,b,c⟩ := forced_reciprocal_scaling m v k hk
+  rw [forced_reciprocal_radius_scaling k hk,a,b,c]
+  have h := pow_ne_zero 3 (ne_of_gt hk)
+  exact ⟨mul_div_mul_left _ _ h,mul_div_mul_left _ _ h,mul_div_mul_left _ _ h⟩
+
+theorem forced_smooth_periodic_counterexample :
+    ∃ m v : ℝ → ℝ, ∃ T : ℝ, 0<T ∧ m 0=0 ∧ v 0=1 ∧
+      (∀ t, HasDerivAt m (v t) t) ∧ (∀ t, HasDerivAt v (1-2*m t^3) t) ∧
+      (∀ t, v t^2+m t^4-2*m t=1) ∧ Function.Periodic m T ∧ Function.Periodic v T ∧
+      (∀ n : ℕ, ContDiff ℝ n m ∧ ContDiff ℝ n v) ∧
+      (¬ ∃ C K L : ℝ, ∀ t, v t^2=C-K*m t^2-L*m t^4) ∧
+      ∃ I : RigidityBlochInvariant m T, ∀ t, PrimitiveBlochTriple (I.P t) (I.Q t) (I.R t) := by
+  obtain ⟨m,v,h0,h1,hm,hv,he⟩ := forced_global_crossing
+  obtain ⟨a,ha,hva⟩ := forced_backward_rest m v hm hv h0 h1
+  obtain ⟨b,hb,hvb⟩ := forced_forward_rest m v hm hv he h0 h1
+  obtain ⟨T,hT,pm,pv⟩ := forced_rest_period m v a b hm hv he (ha.trans hb) hva hvb
+  exact ⟨m,v,T,hT,h0,h1,hm,hv,he,pm,pv,forced_finite_smoothness m v hm hv,
+    forced_excludes_friedmann m v hm hv he h0 h1,forcedCubicFrame m v T hm hv he pm pv,
+    fun t => forced_cubic_global_primitive m v T hm hv he pm pv h0 t⟩
+
 end GLTRigidity
 
 #print axioms GLTRigidity.kdv_energy_forward
@@ -7539,3 +7646,16 @@ end GLTRigidity
 #print axioms GLTRigidity.forced_finite_smoothness
 #print axioms GLTRigidity.forced_uv_denominator
 #print axioms GLTRigidity.forced_uv_transverse
+
+#print axioms GLTRigidity.forced_reciprocal_norm
+#print axioms GLTRigidity.forced_reciprocal_positive
+#print axioms GLTRigidity.forced_reciprocal_radius
+#print axioms GLTRigidity.forced_reciprocal_zero
+#print axioms GLTRigidity.forced_reciprocal_unit
+#print axioms GLTRigidity.forced_reciprocal_dynamics
+#print axioms GLTRigidity.forced_reciprocal_smooth
+#print axioms GLTRigidity.forced_reciprocal_periodic
+#print axioms GLTRigidity.forced_reciprocal_scaling
+#print axioms GLTRigidity.forced_reciprocal_radius_scaling
+#print axioms GLTRigidity.forced_reciprocal_projector_match
+#print axioms GLTRigidity.forced_smooth_periodic_counterexample
