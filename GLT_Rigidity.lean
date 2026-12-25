@@ -6735,6 +6735,77 @@ theorem forced_periodic_global_counterexample :
   obtain ⟨T,hT,hp,hn,I,hI⟩ := forced_cubic_periodic_certificate m v a b hm hv he h0 h1 (ha.trans hb) hva hvb
   exact ⟨m,v,T,hT,h0,h1,hm,hp,hn,I,hI⟩
 
+-- R139: normalized periodic Bloch dynamics and projector identities.
+theorem bloch_unit_periodic_dynamics {M : ℝ → ℝ} {T : ℝ}
+    (I : RigidityBlochInvariant M T) (k : ℝ) :
+    ∃ p q r : ℝ → ℝ, Function.Periodic p T ∧ Function.Periodic q T ∧
+      Function.Periodic r T ∧ (∀ t, p t^2+q t^2+r t^2=1) ∧
+      (∀ t, HasDerivAt p (-2*k*q t) t) ∧
+      (∀ t, HasDerivAt q (2*k*p t-2*M t*r t) t) ∧
+      (∀ t, HasDerivAt r (2*M t*q t) t) := by
+  let S := ((I.P 0).eval k)^2+((I.Q 0).eval k)^2+((I.R 0).eval k)^2
+  let d := Real.sqrt S
+  have hS : 0 < S := I.positive_norm 0 k
+  have hd : d ≠ 0 := ne_of_gt (Real.sqrt_pos.2 hS)
+  have hd2 : d^2=S := Real.sq_sqrt hS.le
+  refine ⟨fun t => (I.P t).eval k/d, fun t => (I.Q t).eval k/d,
+    fun t => (I.R t).eval k/d, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
+  · intro t; rw [I.periodic_P t]
+  · intro t; rw [I.periodic_Q t]
+  · intro t; rw [I.periodic_R t]
+  · intro t
+    have H := bloch_norm_conserved I k t 0
+    change ((I.P t).eval k)^2+((I.Q t).eval k)^2+((I.R t).eval k)^2=S at H
+    calc
+      ((I.P t).eval k/d)^2+((I.Q t).eval k/d)^2+((I.R t).eval k/d)^2 =
+          (((I.P t).eval k)^2+((I.Q t).eval k)^2+((I.R t).eval k)^2)/d^2 := by ring
+      _ = 1 := by rw [H, ← hd2]; exact div_self (pow_ne_zero 2 hd)
+  · intro t
+    have H := ((I.exact_bloch k t).1).div_const d
+    convert H using 1 <;> ring
+  · intro t
+    have H := ((I.exact_bloch k t).2.1).div_const d
+    convert H using 1 <;> ring
+  · intro t
+    have H := ((I.exact_bloch k t).2.2).div_const d
+    convert H using 1 <;> ring
+
+theorem bloch_unit_projector_entries (p q r : ℝ) (h : p^2+q^2+r^2=1) :
+    (1+r)/2+(1-r)/2=1 ∧
+    ((1+r)/2)^2+(p/2)^2+(q/2)^2=(1+r)/2 ∧
+    ((1-r)/2)^2+(p/2)^2+(q/2)^2=(1-r)/2 ∧
+    (1+r)/2*(1-r)/2-(p/2)^2-(q/2)^2=0 ∧
+    0 ≤ (1+r)/2 ∧ 0 ≤ (1-r)/2 := by
+  have hr : r^2 ≤ 1 := by nlinarith [sq_nonneg p,sq_nonneg q]
+  refine ⟨by ring,by nlinarith,by nlinarith,by nlinarith,?_,?_⟩
+  · nlinarith [sq_nonneg (r+1)]
+  · nlinarith [sq_nonneg (r-1)]
+
+theorem bloch_unit_projector_dynamics (M p q r : ℝ → ℝ) (k t : ℝ)
+    (hp : HasDerivAt p (-2*k*q t) t)
+    (hq : HasDerivAt q (2*k*p t-2*M t*r t) t)
+    (hr : HasDerivAt r (2*M t*q t) t) :
+    HasDerivAt (fun s => (1+r s)/2) (M t*q t) t ∧
+    HasDerivAt (fun s => p s/2) (-k*q t) t ∧
+    HasDerivAt (fun s => q s/2) (k*p t-M t*r t) t := by
+  constructor
+  · convert ((hr.const_add 1).div_const 2) using 1 <;> ring
+  constructor
+  · convert (hp.div_const 2) using 1 <;> ring
+  · convert (hq.div_const 2) using 1 <;> ring
+
+theorem forced_periodic_unit_counterexample :
+    ∃ m v : ℝ → ℝ, ∃ T : ℝ, 0 < T ∧ m 0=0 ∧ v 0=1 ∧
+      (∀ t, HasDerivAt m (v t) t) ∧ Function.Periodic m T ∧
+      (¬ ∃ C K L : ℝ, ∀ t, v t^2=C-K*m t^2-L*m t^4) ∧
+      (∀ k : ℝ, ∃ p q r : ℝ → ℝ, Function.Periodic p T ∧ Function.Periodic q T ∧
+        Function.Periodic r T ∧ (∀ t, p t^2+q t^2+r t^2=1) ∧
+        (∀ t, HasDerivAt p (-2*k*q t) t) ∧
+        (∀ t, HasDerivAt q (2*k*p t-2*m t*r t) t) ∧
+        (∀ t, HasDerivAt r (2*m t*q t) t)) := by
+  obtain ⟨m,v,T,hT,h0,h1,hm,hp,hn,I,_⟩ := forced_periodic_global_counterexample
+  exact ⟨m,v,T,hT,h0,h1,hm,hp,hn,fun k => bloch_unit_periodic_dynamics I k⟩
+
 end GLTRigidity
 
 #print axioms GLTRigidity.kdv_energy_forward
@@ -7393,3 +7464,8 @@ end GLTRigidity
 #print axioms GLTRigidity.forced_forward_rest
 #print axioms GLTRigidity.forced_backward_rest
 #print axioms GLTRigidity.forced_periodic_global_counterexample
+
+#print axioms GLTRigidity.bloch_unit_periodic_dynamics
+#print axioms GLTRigidity.bloch_unit_projector_entries
+#print axioms GLTRigidity.bloch_unit_projector_dynamics
+#print axioms GLTRigidity.forced_periodic_unit_counterexample
