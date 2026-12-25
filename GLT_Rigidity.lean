@@ -5743,6 +5743,89 @@ theorem bloch_finite_global_mass_inverse {M N : ℝ → ℝ} {T U : ℝ}
   · funext t
     exact hS _ _ (hb t).2.2.1 (hb t).2.2.2.2.2 (fun k hk => (he t k hk).2.2)
 
+-- R118: conservation on finite solution intervals and uniform continuation bounds.
+theorem fourth_interval_levels (m v w j : ℝ → ℝ) (c d a b : ℝ) (hab : a < b)
+    (hm : ∀ t ∈ Set.Icc a b, HasDerivAt m (v t) t)
+    (hv : ∀ t ∈ Set.Icc a b, HasDerivAt v (w t) t)
+    (hw : ∀ t ∈ Set.Icc a b, HasDerivAt w (j t) t)
+    (hj : ∀ t ∈ Set.Icc a b, HasDerivAt j (fourthFlow (m t) (v t) (w t) c d) t) :
+    fourthA (m a) (v a) (w a) (j a) c d = fourthA (m b) (v b) (w b) (j b) c d ∧
+    fourthB (m a) (v a) (w a) (j a) c d = fourthB (m b) (v b) (w b) (j b) c d := by
+  constructor
+  · apply rigidity_interval_const _ a b hab
+    · intro t ht
+      exact (fourth_A_deriv m v w j c d t (hm t ht) (hv t ht) (hw t ht) (hj t ht)).continuousAt.continuousWithinAt
+    · intro t ht
+      have h : t ∈ Set.Icc a b := ⟨le_of_lt ht.1,le_of_lt ht.2⟩
+      exact fourth_A_deriv m v w j c d t (hm t h) (hv t h) (hw t h) (hj t h)
+  · apply rigidity_interval_const _ a b hab
+    · intro t ht
+      exact (fourth_B_deriv m v w j c d t (hm t ht) (hv t ht) (hw t ht) (hj t ht)).continuousAt.continuousWithinAt
+    · intro t ht
+      have h : t ∈ Set.Icc a b := ⟨le_of_lt ht.1,le_of_lt ht.2⟩
+      exact fourth_B_deriv m v w j c d t (hm t h) (hv t h) (hw t h) (hj t h)
+
+theorem fourth_interval_uniform_bounds (c d A B : ℝ) :
+    ∃ L : ℝ, ∀ (m v w j : ℝ → ℝ) (a b : ℝ), a < b →
+    (∀ t ∈ Set.Icc a b, HasDerivAt m (v t) t) →
+    (∀ t ∈ Set.Icc a b, HasDerivAt v (w t) t) →
+    (∀ t ∈ Set.Icc a b, HasDerivAt w (j t) t) →
+    (∀ t ∈ Set.Icc a b, HasDerivAt j (fourthFlow (m t) (v t) (w t) c d) t) →
+    fourthA (m a) (v a) (w a) (j a) c d=A → fourthB (m a) (v a) (w a) (j a) c d=B →
+    |m b| ≤ L ∧ |v b| ≤ L ∧ |w b| ≤ L ∧ |j b| ≤ L := by
+  obtain ⟨L,hL⟩ := fourth_level_full_jet_bounded c d A B
+  refine ⟨L,fun m v w j a b hab hm hv hw hj ha hb => ?_⟩
+  obtain ⟨hA,hB⟩ := fourth_interval_levels m v w j c d a b hab hm hv hw hj
+  exact hL _ _ _ _ (hA.symm.trans ha) (hB.symm.trans hb)
+
+theorem fourth_interval_uniform_derivatives (c d A B : ℝ) :
+    ∃ L : ℝ, ∀ (m v w j : ℝ → ℝ) (a b : ℝ), a < b →
+    (∀ t ∈ Set.Icc a b, HasDerivAt m (v t) t) →
+    (∀ t ∈ Set.Icc a b, HasDerivAt v (w t) t) →
+    (∀ t ∈ Set.Icc a b, HasDerivAt w (j t) t) →
+    (∀ t ∈ Set.Icc a b, HasDerivAt j (fourthFlow (m t) (v t) (w t) c d) t) →
+    fourthA (m a) (v a) (w a) (j a) c d=A → fourthB (m a) (v a) (w a) (j a) c d=B →
+    |v b| ≤ L ∧ |w b| ≤ L ∧ |j b| ≤ L ∧ |fourthFlow (m b) (v b) (w b) c d| ≤ L := by
+  obtain ⟨L,hL⟩ := fourth_level_derivative_bound c d A B
+  refine ⟨L,fun m v w j a b hab hm hv hw hj ha hb => ?_⟩
+  obtain ⟨hA,hB⟩ := fourth_interval_levels m v w j c d a b hab hm hv hw hj
+  exact hL _ _ _ _ (hA.symm.trans ha) (hB.symm.trans hb)
+
+-- The whole crossing fibre, not only one distinguished jet, has positive spectrum.
+theorem fourth_example_fibre_positive (v : ℝ) (hv : 1 ≤ v) (hu : v ≤ 3) :
+    ∃ w j : ℝ, fourthA 0 v w j 0 1=1/16 ∧ fourthB 0 v w j 0 1=49/64 ∧
+      ∀ k : ℝ, 0 < (0*k^3+fourthP 0 w 0*k)^2+(-v/2*k^2+fourthQ 0 v j 0)^2+
+        (k^4+(0-0^2/2)*k^2+fourthR 0 v w 0 1)^2 := by
+  obtain ⟨w,j,ha,hb⟩ := fourth_example_crossing_speed_interval v hv hu
+  refine ⟨w,j,ha,hb,fun k => ?_⟩
+  rw [fourth_level_norm,ha,hb]
+  convert fourth_example_positive_spectral_obstruction k using 1
+  ring
+
+-- One fixed degree bound gives a common sampling grid for an entire class.
+theorem bloch_uniform_sampling_class (D : ℕ) :
+    ∃ S : Finset ℝ, S.card=D+1 ∧
+      ∀ (M N : ℝ → ℝ) (T U : ℝ) (I : RigidityBlochInvariant M T) (J : RigidityBlochInvariant N U),
+      (I.P 0^2+I.Q 0^2+I.R 0^2).natDegree ≤ 2*D →
+      (J.P 0^2+J.Q 0^2+J.R 0^2).natDegree ≤ 2*D →
+      Continuous M → Continuous N →
+      (∀ t k, k ∈ S → (I.P t).eval k=(J.P t).eval k ∧
+        (I.Q t).eval k=(J.Q t).eval k ∧ (I.R t).eval k=(J.R t).eval k) → M=N := by
+  obtain ⟨S,hcard,hS⟩ := bloch_finite_samples_inverse D
+  refine ⟨S,hcard,fun M N T U I J hi hj hm hn he => ?_⟩
+  have hb (t : ℝ) : (I.P t).natDegree ≤ D ∧ (I.Q t).natDegree ≤ D ∧ (I.R t).natDegree ≤ D ∧
+      (J.P t).natDegree ≤ D ∧ (J.Q t).natDegree ≤ D ∧ (J.R t).natDegree ≤ D := by
+    obtain ⟨hp,hq,hr⟩ := bloch_uniform_degree_bound I 0 t
+    obtain ⟨hp',hq',hr'⟩ := bloch_uniform_degree_bound J 0 t
+    omega
+  apply bloch_full_frame_continuous_mass_unique I J _ _ _ hm hn
+  · funext t
+    exact hS _ _ (hb t).1 (hb t).2.2.2.1 (fun k hk => (he t k hk).1)
+  · funext t
+    exact hS _ _ (hb t).2.1 (hb t).2.2.2.2.1 (fun k hk => (he t k hk).2.1)
+  · funext t
+    exact hS _ _ (hb t).2.2.1 (hb t).2.2.2.2.2 (fun k hk => (he t k hk).2.2)
+
 end GLTRigidity
 
 #print axioms GLTRigidity.kdv_energy_forward
@@ -6337,3 +6420,9 @@ end GLTRigidity
 #print axioms GLTRigidity.fourth_example_crossing_speed_not_reversal
 #print axioms GLTRigidity.bloch_finite_samples_inverse
 #print axioms GLTRigidity.bloch_finite_global_mass_inverse
+
+#print axioms GLTRigidity.fourth_interval_levels
+#print axioms GLTRigidity.fourth_interval_uniform_bounds
+#print axioms GLTRigidity.fourth_interval_uniform_derivatives
+#print axioms GLTRigidity.fourth_example_fibre_positive
+#print axioms GLTRigidity.bloch_uniform_sampling_class
