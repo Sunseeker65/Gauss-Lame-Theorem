@@ -5826,6 +5826,77 @@ theorem bloch_uniform_sampling_class (D : ℕ) :
   · funext t
     exact hS _ _ (hb t).2.2.1 (hb t).2.2.2.2.2 (fun k hk => (he t k hk).2.2)
 
+-- R119: two-sided continuation estimates and global spectral fibres.
+theorem fourth_interval_backward_bounds (c d A B : ℝ) :
+    ∃ L : ℝ, ∀ (m v w j : ℝ → ℝ) (a b : ℝ), a < b →
+    (∀ t ∈ Set.Icc a b, HasDerivAt m (v t) t) →
+    (∀ t ∈ Set.Icc a b, HasDerivAt v (w t) t) →
+    (∀ t ∈ Set.Icc a b, HasDerivAt w (j t) t) →
+    (∀ t ∈ Set.Icc a b, HasDerivAt j (fourthFlow (m t) (v t) (w t) c d) t) →
+    fourthA (m b) (v b) (w b) (j b) c d=A → fourthB (m b) (v b) (w b) (j b) c d=B →
+    |m a| ≤ L ∧ |v a| ≤ L ∧ |w a| ≤ L ∧ |j a| ≤ L := by
+  obtain ⟨L,hL⟩ := fourth_level_full_jet_bounded c d A B
+  refine ⟨L,fun m v w j a b hab hm hv hw hj ha hb => ?_⟩
+  obtain ⟨hA,hB⟩ := fourth_interval_levels m v w j c d a b hab hm hv hw hj
+  exact hL _ _ _ _ (hA.trans ha) (hB.trans hb)
+
+theorem fourth_interval_backward_derivatives (c d A B : ℝ) :
+    ∃ L : ℝ, ∀ (m v w j : ℝ → ℝ) (a b : ℝ), a < b →
+    (∀ t ∈ Set.Icc a b, HasDerivAt m (v t) t) →
+    (∀ t ∈ Set.Icc a b, HasDerivAt v (w t) t) →
+    (∀ t ∈ Set.Icc a b, HasDerivAt w (j t) t) →
+    (∀ t ∈ Set.Icc a b, HasDerivAt j (fourthFlow (m t) (v t) (w t) c d) t) →
+    fourthA (m b) (v b) (w b) (j b) c d=A → fourthB (m b) (v b) (w b) (j b) c d=B →
+    |v a| ≤ L ∧ |w a| ≤ L ∧ |j a| ≤ L ∧ |fourthFlow (m a) (v a) (w a) c d| ≤ L := by
+  obtain ⟨L,hL⟩ := fourth_level_derivative_bound c d A B
+  refine ⟨L,fun m v w j a b hab hm hv hw hj ha hb => ?_⟩
+  obtain ⟨hA,hB⟩ := fourth_interval_levels m v w j c d a b hab hm hv hw hj
+  exact hL _ _ _ _ (hA.trans ha) (hB.trans hb)
+
+theorem fourth_global_fibre_spectrum (m v w j : ℝ → ℝ) (b t k : ℝ)
+    (hm : ∀ t, HasDerivAt m (v t) t) (hv : ∀ t, HasDerivAt v (w t) t)
+    (hw : ∀ t, HasDerivAt w (j t) t)
+    (hj : ∀ t, HasDerivAt j (fourthFlow (m t) (v t) (w t) 0 1) t)
+    (ha : fourthA (m b) (v b) (w b) (j b) 0 1=1/16)
+    (hb : fourthB (m b) (v b) (w b) (j b) 0 1=49/64) :
+    (m t*k^3+fourthP (m t) (w t) 0*k)^2+
+      (-v t/2*k^2+fourthQ (m t) (v t) (j t) 0)^2+
+      (k^4+(0-m t^2/2)*k^2+fourthR (m t) (v t) (w t) 0 1)^2 =
+      k^8+2*k^4+k^2/16+49/64 := by
+  rw [fourth_level_norm, fourth_A_global m v w j 0 1 t b hm hv hw hj,
+    fourth_B_global m v w j 0 1 t b hm hv hw hj,ha,hb]
+  ring
+
+theorem fourth_global_fibre_positive (m v w j : ℝ → ℝ) (b t k : ℝ)
+    (hm : ∀ t, HasDerivAt m (v t) t) (hv : ∀ t, HasDerivAt v (w t) t)
+    (hw : ∀ t, HasDerivAt w (j t) t)
+    (hj : ∀ t, HasDerivAt j (fourthFlow (m t) (v t) (w t) 0 1) t)
+    (ha : fourthA (m b) (v b) (w b) (j b) 0 1=1/16)
+    (hb : fourthB (m b) (v b) (w b) (j b) 0 1=49/64) :
+    0 < (m t*k^3+fourthP (m t) (w t) 0*k)^2+
+      (-v t/2*k^2+fourthQ (m t) (v t) (j t) 0)^2+
+      (k^4+(0-m t^2/2)*k^2+fourthR (m t) (v t) (w t) 0 1)^2 := by
+  rw [fourth_global_fibre_spectrum m v w j b t k hm hv hw hj ha hb]
+  positivity
+
+theorem fourth_distinct_crossing_profiles (m v n u : ℝ → ℝ) (b : ℝ)
+    (hm : HasDerivAt m (v b) b) (hn : HasDerivAt n (u b) b)
+    (hv : v b ≠ u b) : m ≠ n := by
+  intro h
+  rw [h] at hm
+  exact hv (hm.unique hn)
+
+theorem bloch_pointwise_jet_inverse {M : ℝ → ℝ} {T : ℝ}
+    (I : RigidityBlochInvariant M T) (t k dq dr : ℝ)
+    (h : (I.Q t).eval k ≠ 0 ∨ (I.R t).eval k ≠ 0)
+    (hq : HasDerivAt (fun u => (I.Q u).eval k) dq t)
+    (hr : HasDerivAt (fun u => (I.R u).eval k) dr t) :
+    M t=((I.Q t).eval k*dr+(I.R t).eval k*(2*k*(I.P t).eval k-dq)) /
+      (2*((I.Q t).eval k^2+(I.R t).eval k^2)) := by
+  obtain ⟨_,d,e⟩ := I.exact_bloch k t
+  exact bloch_inverse_two_channels (M t) k ((I.P t).eval k) ((I.Q t).eval k)
+    ((I.R t).eval k) dq dr h (hq.unique d) (hr.unique e)
+
 end GLTRigidity
 
 #print axioms GLTRigidity.kdv_energy_forward
@@ -6426,3 +6497,10 @@ end GLTRigidity
 #print axioms GLTRigidity.fourth_interval_uniform_derivatives
 #print axioms GLTRigidity.fourth_example_fibre_positive
 #print axioms GLTRigidity.bloch_uniform_sampling_class
+
+#print axioms GLTRigidity.fourth_interval_backward_bounds
+#print axioms GLTRigidity.fourth_interval_backward_derivatives
+#print axioms GLTRigidity.fourth_global_fibre_spectrum
+#print axioms GLTRigidity.fourth_global_fibre_positive
+#print axioms GLTRigidity.fourth_distinct_crossing_profiles
+#print axioms GLTRigidity.bloch_pointwise_jet_inverse
