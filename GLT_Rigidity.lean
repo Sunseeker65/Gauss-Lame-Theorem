@@ -7088,6 +7088,9 @@ structure RigidityNormalizedInvariant (M : ℝ → ℝ) (T : ℝ) where
     ContDiff ℝ RigiditySmoothOrder (fun t => (inv.Q t).coeff i) ∧
     ContDiff ℝ RigiditySmoothOrder (fun t => (inv.R t).coeff i)
 
+section ForcedNormalization
+attribute [local simp] Polynomial.coeff_sub Polynomial.coeff_C_mul Polynomial.coeff_X_pow Polynomial.coeff_X Polynomial.coeff_C
+
 noncomputable def forcedNormalizedInvariant (m v : ℝ → ℝ) (T : ℝ)
     (hm : ∀ t, HasDerivAt m (v t) t)
     (hv : ∀ t, HasDerivAt v (1-2*m t^3) t)
@@ -7108,12 +7111,14 @@ noncomputable def forcedNormalizedInvariant (m v : ℝ → ℝ) (T : ℝ)
       have h1 : i ≠ 1 := by omega
       have h2 : i ≠ 2 := by omega
       have h3 : i ≠ 3 := by omega
-      simp [Polynomial.coeff_sub, Polynomial.coeff_C_mul, Polynomial.coeff_X_pow,
-        Polynomial.coeff_X, Polynomial.coeff_C, h0, h1, h2, h3,
-        Ne.symm h0, Ne.symm h1, Ne.symm h2, Ne.symm h3]
+      have h0r := Ne.symm h0
+      have h1r := Ne.symm h1
+      have h2r := Ne.symm h2
+      have h3r := Ne.symm h3
+      simp [*]
   · intro t
     change (Polynomial.X^3-Polynomial.C (m t^2/2)*Polynomial.X).coeff 3 = 1
-    norm_num [Polynomial.coeff_sub, Polynomial.coeff_C_mul, Polynomial.coeff_X_pow, Polynomial.coeff_X]
+    norm_num
   · intro i
     change ContDiff ℝ RigiditySmoothOrder (fun t => (Polynomial.C (m t)*Polynomial.X^2-Polynomial.C (1/4)).coeff i) ∧
       ContDiff ℝ RigiditySmoothOrder (fun t => (Polynomial.C (-v t/2)*Polynomial.X).coeff i) ∧
@@ -7122,6 +7127,8 @@ noncomputable def forcedNormalizedInvariant (m v : ℝ → ℝ) (T : ℝ)
     exact ⟨(hs.mul contDiff_const).sub contDiff_const,
       (ht.neg.div_const 2).mul contDiff_const,
       contDiff_const.sub (((hs.pow 2).div_const 2).mul contDiff_const)⟩
+
+end ForcedNormalization
 
 theorem forced_normalized_nonfriedmann :
     ∃ (m v : ℝ → ℝ) (T : ℝ), 0 < T ∧ ContDiff ℝ RigiditySmoothOrder m ∧
@@ -7145,6 +7152,84 @@ theorem forced_admissible_nonfriedmann_of_transfer
       Nonempty (RigidityNormalizedInvariant m T) ∧ Admissible m T := by
   obtain ⟨m,v,T,hT,hs,hp,hm,h0,h1,hn,hI⟩ := forced_normalized_nonfriedmann
   exact ⟨m,v,T,hT,hs,hp,hm,h0,h1,hn,hI,forward m T hT hs hp hI⟩
+
+
+-- R149: formal adiabatic coefficient equations and uniqueness at every order.
+-- These are coefficient identities, not a substitute for the analytic remainder theorem.
+structure RigidityAdiabaticJet (m : ℝ → ℝ) where
+  x : ℕ → ℝ → ℝ
+  y : ℕ → ℝ → ℝ
+  z : ℕ → ℝ → ℝ
+  xzero : x 0 = 0
+  yzero : y 0 = 0
+  zzero : z 0 = 1
+  xstep : ∀ n t, x (n+1) t = m t*z n t + deriv (y n) t/2
+  ystep : ∀ n t, y (n+1) t = -deriv (x n) t/2
+  zstep : ∀ n t, z (n+1) t = -(∑ i ∈ Finset.range n,
+    (x (i+1) t*x (n-i) t + y (i+1) t*y (n-i) t + z (i+1) t*z (n-i) t))/2
+
+theorem adiabatic_jet_unique (m : ℝ → ℝ) (A B : RigidityAdiabaticJet m) (n : ℕ) :
+    A.x n = B.x n ∧ A.y n = B.y n ∧ A.z n = B.z n := by
+  induction n using Nat.strong_induction_on with
+  | ind n ih =>
+    cases n with
+    | zero => exact ⟨A.xzero.trans B.xzero.symm,A.yzero.trans B.yzero.symm,A.zzero.trans B.zzero.symm⟩
+    | succ n =>
+      obtain ⟨hx,hy,hz⟩ := ih n (Nat.lt_succ_self n)
+      constructor
+      · funext t
+        rw [A.xstep,B.xstep,hy,hz]
+      constructor
+      · funext t
+        rw [A.ystep,B.ystep,hx]
+      · funext t
+        rw [A.zstep,B.zstep]
+        congr 2
+        apply Finset.sum_congr rfl
+        intro i hi
+        have h := Finset.mem_range.mp hi
+        obtain ⟨a,b,c⟩ := ih (i+1) (by omega)
+        obtain ⟨d,e,f⟩ := ih (n-i) (by omega)
+        rw [a,b,c,d,e,f]
+
+theorem adiabatic_jet_first (m : ℝ → ℝ) (A : RigidityAdiabaticJet m) :
+    A.x 1 = m ∧ A.y 1 = 0 ∧ A.z 1 = 0 := by
+  constructor
+  · funext t
+    rw [show (1:ℕ)=0+1 by rfl,A.xstep,A.zzero,A.yzero]
+    simp
+  constructor
+  · funext t
+    rw [show (1:ℕ)=0+1 by rfl,A.ystep,A.xzero]
+    simp
+  · funext t
+    rw [show (1:ℕ)=0+1 by rfl,A.zstep]
+    simp
+
+theorem adiabatic_jet_second (m : ℝ → ℝ) (A : RigidityAdiabaticJet m) (t : ℝ) :
+    A.x 2 t = 0 ∧ A.y 2 t = -deriv m t/2 ∧ A.z 2 t = -m t^2/2 := by
+  obtain ⟨hx,hy,hz⟩ := adiabatic_jet_first m A
+  constructor
+  · rw [show (2:ℕ)=1+1 by rfl,A.xstep,hy,hz]
+    simp
+  constructor
+  · rw [show (2:ℕ)=1+1 by rfl,A.ystep,hx]
+  · rw [show (2:ℕ)=1+1 by rfl,A.zstep]
+    simp [hx,hy,hz,pow_two]
+
+theorem adiabatic_jet_third_transverse (m v : ℝ → ℝ) (A : RigidityAdiabaticJet m)
+    (hm : ∀ t, HasDerivAt m (v t) t) (hv : ∀ t, HasDerivAt v (1-2*m t^3) t) (t : ℝ) :
+    A.x 3 t = -1/4 ∧ A.y 3 t = 0 := by
+  have hx : A.x 2 = 0 := funext fun s => (adiabatic_jet_second m A s).1
+  have hy : A.y 2 = fun s => -v s/2 := by
+    funext s
+    rw [(adiabatic_jet_second m A s).2.1,(hm s).deriv]
+  constructor
+  · rw [show (3:ℕ)=2+1 by rfl,A.xstep,hy,(adiabatic_jet_second m A t).2.2,
+      (((hv t).neg).div_const 2).deriv]
+    ring
+  · rw [show (3:ℕ)=2+1 by rfl,A.ystep,hx]
+    simp
 
 end GLTRigidity
 
@@ -7841,3 +7926,8 @@ end GLTRigidity
 
 #print axioms GLTRigidity.forced_normalized_nonfriedmann
 #print axioms GLTRigidity.forced_admissible_nonfriedmann_of_transfer
+
+#print axioms GLTRigidity.adiabatic_jet_unique
+#print axioms GLTRigidity.adiabatic_jet_first
+#print axioms GLTRigidity.adiabatic_jet_second
+#print axioms GLTRigidity.adiabatic_jet_third_transverse
