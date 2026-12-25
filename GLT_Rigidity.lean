@@ -7228,8 +7228,11 @@ theorem adiabatic_jet_third_transverse (m v : ℝ → ℝ) (A : RigidityAdiabati
   · have hd : deriv (A.y 2) t = -(1-2*m t^3)/2 := by
       rw [hy]
       exact (((hv t).neg).div_const 2).deriv
-    rw [show (3:ℕ)=2+1 by rfl,A.xstep,hd,(adiabatic_jet_second m A t).2.2]
-    ring
+    calc
+      A.x 3 t = m t * A.z 2 t + deriv (A.y 2) t / 2 := A.xstep 2 t
+      _ = -1/4 := by
+        rw [hd,(adiabatic_jet_second m A t).2.2]
+        ring
   · rw [show (3:ℕ)=2+1 by rfl,A.ystep,hx]
     simp
 
@@ -7290,7 +7293,7 @@ theorem rigidity_newton_inverse_error (D : ℝ) (hD : 1 ≤ D) (h : |1-D| ≤ 1)
   have hh := congrArg abs eq
   rw [abs_mul,abs_of_nonneg (show 0 ≤ D*rigidityNewton D n+Real.sqrt D by linarith),abs_neg] at hh
   calc
-    _ ≤ |rigidityNewton D n-(Real.sqrt D)⁻¹|*(D*rigidityNewton D n+Real.sqrt D) := by
+    _ ≤ |rigidityNewton D n-(Real.sqrt D)⁻¹| * (D*rigidityNewton D n+Real.sqrt D) := by
       simpa only [mul_one] using mul_le_mul_of_nonneg_left hf (abs_nonneg (rigidityNewton D n-(Real.sqrt D)⁻¹))
     _ = _ := hh
     _ ≤ _ := he
@@ -7317,7 +7320,7 @@ theorem forced_newton_reciprocal_error (z : ℝ) (hz : |z| ≤ 1) (n : ℕ) :
 
 theorem forced_newton_component_error (z u : ℝ) (hz : |z| ≤ 1) (n : ℕ) :
     |u*rigidityNewton (1+z^4/4+z^6/16) n-u/Real.sqrt (1+z^4/4+z^6/16)| ≤
-      |u|*|z|^(4*2^n) := by
+      |u| * |z|^(4*2^n) := by
   rw [div_eq_mul_inv,← mul_sub,abs_mul]
   exact mul_le_mul_of_nonneg_left (forced_newton_reciprocal_error z hz n) (abs_nonneg u)
 
