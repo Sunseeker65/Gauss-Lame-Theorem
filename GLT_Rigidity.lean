@@ -6339,9 +6339,15 @@ theorem fourth_periodic_frame (m v w j : ℝ → ℝ) (c d T k : ℝ)
     Function.Periodic (fun t => k^4+(c-m t^2/2)*k^2+fourthR (m t) (v t) (w t) c d) T := by
   obtain ⟨hv,hw,hj⟩ := fourth_periodic_full_jet m v w j c d T h hp
   refine ⟨fun t => ?_, fun t => ?_, fun t => ?_⟩
-  · rw [hp t, hw t]
-  · rw [hp t, hv t, hj t]
-  · rw [hp t, hv t, hw t]
+  · change m (t+T)*k^3+fourthP (m (t+T)) (w (t+T)) c*k =
+      m t*k^3+fourthP (m t) (w t) c*k
+    rw [hp t, hw t]
+  · change -v (t+T)/2*k^2+fourthQ (m (t+T)) (v (t+T)) (j (t+T)) c =
+      -v t/2*k^2+fourthQ (m t) (v t) (j t) c
+    rw [hp t, hv t, hj t]
+  · change k^4+(c-m (t+T)^2/2)*k^2+fourthR (m (t+T)) (v (t+T)) (w (t+T)) c d =
+      k^4+(c-m t^2/2)*k^2+fourthR (m t) (v t) (w t) c d
+    rw [hp t, hv t, hw t]
 
 end GLTRigidity
 
