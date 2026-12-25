@@ -6826,9 +6826,17 @@ theorem forced_finite_smoothness (m v : ℝ → ℝ)
   | succ n ih =>
     have H : ContDiff ℝ n (fun t => 1-2*m t^3) :=
       contDiff_const.sub (contDiff_const.mul (ih.1.pow 3))
-    simp only [Nat.cast_succ]
-    exact ⟨contDiff_succ_iff_deriv.mpr ⟨dm, em.symm ▸ ih.2⟩,
-      contDiff_succ_iff_deriv.mpr ⟨dv, ev.symm ▸ H⟩⟩
+    constructor
+    · push_cast
+      apply contDiff_succ_iff_deriv.mpr
+      refine ⟨dm, by simp, ?_⟩
+      rw [em]
+      exact ih.2
+    · push_cast
+      apply contDiff_succ_iff_deriv.mpr
+      refine ⟨dv, by simp, ?_⟩
+      rw [ev]
+      exact H
 
 theorem forced_uv_denominator (k : ℝ) (hk : 1 ≤ k) :
     k^3 ≤ Real.sqrt (k^6+k^2/4+1/16) := by
