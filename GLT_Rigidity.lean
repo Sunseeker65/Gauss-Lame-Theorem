@@ -6267,14 +6267,14 @@ theorem fourth_crossing_excludes_friedmann_energy (m v w j : ℝ → ℝ) (c d b
   have h1 := (hs.2.1 b).pow 2
   have h2 := ((hasDerivAt_const b C).sub (((hs.1 b).pow 2).const_mul K)).sub
     (((hs.1 b).pow 4).const_mul L)
+  have hzero : HasDerivAt (fun t : ℝ => C-K*m t^2-L*m t^4) 0 b := by
+    convert h2 using 1 <;> simp [hm]
   have hf : (fun t : ℝ => C-K*m t^2-L*m t^4) = (fun t : ℝ => v t^2) :=
     funext fun t => (h t).symm
-  have h2' : HasDerivAt (fun t : ℝ => C-K*m t^2-L*m t^4) _ b := h2
-  rw [hf] at h2'
-  have he := h1.unique h2'
-  rw [hm] at he
-  have hz : v b * w b = 0 := by nlinarith
-  exact (mul_ne_zero hv hw) hz
+  rw [hf] at hzero
+  have he := h1.unique hzero
+  have he' : 2 * v b * w b = 0 := by simpa using he
+  exact (mul_ne_zero (mul_ne_zero (by norm_num : (2 : ℝ) ≠ 0) hv) hw) he'
 
 end GLTRigidity
 
