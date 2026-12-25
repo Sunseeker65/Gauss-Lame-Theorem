@@ -7321,8 +7321,14 @@ theorem forced_newton_reciprocal_error (z : ℝ) (hz : |z| ≤ 1) (n : ℕ) :
 theorem forced_newton_component_error (z u : ℝ) (hz : |z| ≤ 1) (n : ℕ) :
     |u*rigidityNewton (1+z^4/4+z^6/16) n-u/Real.sqrt (1+z^4/4+z^6/16)| ≤
       |u| * |z|^(4*2^n) := by
-  rw [div_eq_mul_inv,← mul_sub,abs_mul]
-  exact mul_le_mul_of_nonneg_left (forced_newton_reciprocal_error z hz n) (abs_nonneg u)
+  calc
+    _ = |u * (rigidityNewton (1+z^4/4+z^6/16) n -
+        (Real.sqrt (1+z^4/4+z^6/16))⁻¹)| := by
+      congr 1
+      rw [mul_sub, div_eq_mul_inv u (Real.sqrt (1+z^4/4+z^6/16))]
+    _ = |u| * |rigidityNewton (1+z^4/4+z^6/16) n -
+        (Real.sqrt (1+z^4/4+z^6/16))⁻¹| := abs_mul _ _
+    _ ≤ _ := mul_le_mul_of_nonneg_left (forced_newton_reciprocal_error z hz n) (abs_nonneg u)
 
 end GLTRigidity
 
