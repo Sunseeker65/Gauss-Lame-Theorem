@@ -6551,6 +6551,90 @@ theorem forced_fourth_embedding (m v : ℝ → ℝ)
     rw [eq] at H'
     exact H'
 
+-- R136: odd-degree periodic invariant and geometric obstruction.
+theorem forced_excludes_friedmann (m v : ℝ → ℝ)
+    (hm : ∀ t, HasDerivAt m (v t) t)
+    (hv : ∀ t, HasDerivAt v (1-2*m t^3) t)
+    (he : ∀ t, v t^2+m t^4-2*m t=1)
+    (h0 : m 0=0) (h1 : v 0=1) :
+    ¬ ∃ C K L : ℝ, ∀ t, v t^2=C-K*m t^2-L*m t^4 := by
+  apply fourth_crossing_excludes_friedmann_energy m v (fun t => 1-2*m t^3)
+    (fun t => -6*m t^2*v t) 0 (1/8) 0 (forced_fourth_embedding m v hm hv he) h0
+  · rw [h1]; norm_num
+  · rw [h0]; norm_num
+
+theorem forced_rest_period (m v : ℝ → ℝ) (a b : ℝ)
+    (hm : ∀ t, HasDerivAt m (v t) t)
+    (hv : ∀ t, HasDerivAt v (1-2*m t^3) t)
+    (he : ∀ t, v t^2+m t^4-2*m t=1)
+    (hab : a < b) (ha : v a=0) (hb : v b=0) :
+    ∃ T : ℝ, 0 < T ∧ Function.Periodic m T ∧ Function.Periodic v T := by
+  have H := forced_fourth_embedding m v hm hv he
+  obtain ⟨T,hT,hp⟩ := fourth_two_rest_positive_period m v (fun t => 1-2*m t^3)
+    (fun t => -6*m t^2*v t) 0 (1/8) a b H hab ha (by rw [ha]; ring) hb (by rw [hb]; ring)
+  exact ⟨T,hT,hp,(fourth_periodic_full_jet m v _ _ 0 (1/8) T H hp).1⟩
+
+noncomputable def forcedCubicFrame (m v : ℝ → ℝ) (T : ℝ)
+    (hm : ∀ t, HasDerivAt m (v t) t)
+    (hv : ∀ t, HasDerivAt v (1-2*m t^3) t)
+    (he : ∀ t, v t^2+m t^4-2*m t=1)
+    (pm : Function.Periodic m T) (pv : Function.Periodic v T) : RigidityBlochInvariant m T where
+  P t := Polynomial.C (m t)*Polynomial.X^2-Polynomial.C (1/4)
+  Q t := Polynomial.C (-v t/2)*Polynomial.X
+  R t := Polynomial.X^3-Polynomial.C (m t^2/2)*Polynomial.X
+  positive_norm t k := by
+    simp only [Polynomial.eval_mul, Polynomial.eval_C, Polynomial.eval_X, Polynomial.eval_sub, Polynomial.eval_pow]
+    have E := forced_cubic_norm (m t) (v t) k (he t)
+    rw [show -v t/2*k = -v t*k/2 by ring]
+    rw [E]
+    exact forced_cubic_positive k
+  periodic_P t := by
+    change Polynomial.C (m (t+T))*Polynomial.X^2-Polynomial.C (1/4) = _
+    rw [pm t]
+  periodic_Q t := by
+    change Polynomial.C (-v (t+T)/2)*Polynomial.X = _
+    rw [pv t]
+  periodic_R t := by
+    change Polynomial.X^3-Polynomial.C (m (t+T)^2/2)*Polynomial.X = _
+    rw [pm t]
+  exact_bloch k t := by
+    simp only [Polynomial.eval_mul, Polynomial.eval_C, Polynomial.eval_X, Polynomial.eval_sub, Polynomial.eval_pow]
+    constructor
+    · convert ((hm t).mul_const (k^2)).sub_const (1/4) using 1 ; ring
+    constructor
+    · convert (((hv t).neg.div_const 2).mul_const k) using 1 ; ring
+    · convert (hasDerivAt_const t (k^3)).sub ((((hm t).pow 2).div_const 2).mul_const k) using 1 ; ring
+
+theorem forced_cubic_global_primitive (m v : ℝ → ℝ) (T : ℝ)
+    (hm : ∀ t, HasDerivAt m (v t) t)
+    (hv : ∀ t, HasDerivAt v (1-2*m t^3) t)
+    (he : ∀ t, v t^2+m t^4-2*m t=1)
+    (pm : Function.Periodic m T) (pv : Function.Periodic v T)
+    (h0 : m 0=0) (t : ℝ) :
+    let I := forcedCubicFrame m v T hm hv he pm pv
+    PrimitiveBlochTriple (I.P t) (I.Q t) (I.R t) := by
+  dsimp only
+  apply (bloch_global_primitive_iff (forcedCubicFrame m v T hm hv he pm pv) 0 t).mp
+  refine ⟨Polynomial.C (-4),0,0,?_⟩
+  change Polynomial.C (-4)*(Polynomial.C (m 0)*Polynomial.X^2-Polynomial.C (1/4)) + _ + _ = 1
+  rw [h0]
+  simp only [Polynomial.C_0, zero_mul, zero_sub, add_zero, mul_neg, ← Polynomial.C_mul, ← Polynomial.C_neg]
+  norm_num
+
+theorem forced_cubic_periodic_certificate (m v : ℝ → ℝ) (a b : ℝ)
+    (hm : ∀ t, HasDerivAt m (v t) t)
+    (hv : ∀ t, HasDerivAt v (1-2*m t^3) t)
+    (he : ∀ t, v t^2+m t^4-2*m t=1)
+    (h0 : m 0=0) (h1 : v 0=1)
+    (hab : a < b) (ha : v a=0) (hb : v b=0) :
+    ∃ T : ℝ, 0 < T ∧ Function.Periodic m T ∧
+      (¬ ∃ C K L : ℝ, ∀ t, v t^2=C-K*m t^2-L*m t^4) ∧
+      ∃ I : RigidityBlochInvariant m T, ∀ t, PrimitiveBlochTriple (I.P t) (I.Q t) (I.R t) := by
+  obtain ⟨T,hT,pm,pv⟩ := forced_rest_period m v a b hm hv he hab ha hb
+  exact ⟨T,hT,pm,forced_excludes_friedmann m v hm hv he h0 h1,
+    forcedCubicFrame m v T hm hv he pm pv,
+    fun t => forced_cubic_global_primitive m v T hm hv he pm pv h0 t⟩
+
 end GLTRigidity
 
 #print axioms GLTRigidity.kdv_energy_forward
@@ -7198,3 +7282,8 @@ end GLTRigidity
 #print axioms GLTRigidity.forced_cubic_norm
 #print axioms GLTRigidity.forced_cubic_positive
 #print axioms GLTRigidity.forced_fourth_embedding
+
+#print axioms GLTRigidity.forced_excludes_friedmann
+#print axioms GLTRigidity.forced_rest_period
+#print axioms GLTRigidity.forced_cubic_global_primitive
+#print axioms GLTRigidity.forced_cubic_periodic_certificate
