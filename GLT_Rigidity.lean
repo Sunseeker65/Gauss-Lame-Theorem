@@ -6462,17 +6462,19 @@ theorem forced_components (f : ℝ → ℝ × ℝ) (t : ℝ)
   ⟨(ContinuousLinearMap.fst ℝ ℝ ℝ).hasFDerivAt.comp_hasDerivAt t h,
    (ContinuousLinearMap.snd ℝ ℝ ℝ).hasFDerivAt.comp_hasDerivAt t h⟩
 
+set_option maxHeartbeats 4000000 in
 theorem forced_level_transport (f : ℝ → ℝ × ℝ) (a b : ℝ) (hab : a < b)
     (h : ∀ t ∈ Icc a b, HasDerivAt f (forcedField (f t)) t) :
     f a ∈ {p | forcedEnergy p = 1} ↔ f b ∈ {p | forcedEnergy p = 1} := by
   have E : forcedEnergy (f a) = forcedEnergy (f b) := by
-    apply rigidity_interval_const _ a b hab
+    apply rigidity_interval_const (fun t => forcedEnergy (f t)) a b hab
     intro t ht
-    exact forced_energy_derivative _ _ t (forced_components f t (h t ht)).1
-      (forced_components f t (h t ht)).2
+    have D := forced_components f t (h t ht)
+    exact forced_energy_derivative (fun s => (f s).1) (fun s => (f s).2) t D.1 D.2
   change forcedEnergy (f a) = 1 ↔ forcedEnergy (f b) = 1
   rw [E]
 
+set_option maxHeartbeats 4000000 in
 theorem forced_global_crossing : ∃ m v : ℝ → ℝ,
     m 0 = 0 ∧ v 0 = 1 ∧ (∀ t, HasDerivAt m (v t) t) ∧
     (∀ t, HasDerivAt v (1-2*m t^3) t) ∧
@@ -6487,7 +6489,7 @@ theorem forced_global_crossing : ∃ m v : ℝ → ℝ,
     congrArg Prod.snd hf, fun t => (D t).1, fun t => (D t).2, ?_⟩
   intro t
   have E := rigidity_global_const (fun s => forcedEnergy (f s))
-    (fun s => forced_energy_derivative _ _ s (D s).1 (D s).2) t 0
+    (fun s => forced_energy_derivative (fun r => (f r).1) (fun r => (f r).2) s (D s).1 (D s).2) t 0
   rw [hf] at E
   norm_num [forcedEnergy] at E
   exact E
@@ -6520,11 +6522,16 @@ theorem forced_fourth_embedding (m v : ℝ → ℝ)
   · convert ((hasDerivAt_const t (1 : ℝ)).sub (((hm t).pow 3).const_mul 2)) using 1
     ring
   · have H := ((((hm t).pow 2).mul (hv t)).const_mul (-6))
-    convert H using 1
-    unfold fourthFlow
-    have E := congrArg (fun x : ℝ => 2*m t*x) (he t)
-    dsimp at E
-    linear_combination E
+    have H' : HasDerivAt (fun s => -6*m s^2*v s)
+        (-12*m t*v t^2-6*m t^2*(1-2*m t^3)) t := by
+      convert H using 1
+      all_goals ring
+    have eq : -12*m t*v t^2-6*m t^2*(1-2*m t^3) =
+        fourthFlow (m t) (v t) (1-2*m t^3) 0 (1/8) := by
+      unfold fourthFlow
+      linear_combination -2*m t * he t
+    rw [eq] at H'
+    exact H'
 
 end GLTRigidity
 
