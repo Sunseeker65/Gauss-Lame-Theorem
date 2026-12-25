@@ -6897,8 +6897,8 @@ theorem forced_reciprocal_unit (m v z : ℝ) (he : v^2+m^4-2*m=1) :
     ((m*z-z^3/4)/Real.sqrt (1+z^4/4+z^6/16))^2+
     ((-v*z^2/2)/Real.sqrt (1+z^4/4+z^6/16))^2+
     ((1-m^2*z^2/2)/Real.sqrt (1+z^4/4+z^6/16))^2=1 := by
-  rw [div_pow,div_pow,div_pow,← add_div,← add_div,forced_reciprocal_norm m v z he,
-    Real.sq_sqrt (forced_reciprocal_positive z).le]
+  simp only [div_pow, ← add_div]
+  rw [forced_reciprocal_norm m v z he, Real.sq_sqrt (forced_reciprocal_positive z).le]
   exact div_self (ne_of_gt (forced_reciprocal_positive z))
 
 theorem forced_reciprocal_dynamics (m v : ℝ → ℝ) (z t : ℝ)
@@ -6941,15 +6941,15 @@ theorem forced_reciprocal_scaling (m v k : ℝ) (hk : 0 < k) :
     k^3-m^2*k/2=k^3*(1-m^2*(k⁻¹)^2/2) := by
   have h := ne_of_gt hk
   constructor
-  · field_simp; ring
+  · field_simp
   constructor
-  · field_simp; ring
-  · field_simp; ring
+  · field_simp
+  · field_simp
 
 theorem forced_reciprocal_radius_scaling (k : ℝ) (hk : 0 < k) :
     Real.sqrt (k^6+k^2/4+1/16)=k^3*Real.sqrt (1+(k⁻¹)^4/4+(k⁻¹)^6/16) := by
   have h : k^6+k^2/4+1/16=(k^3)^2*(1+(k⁻¹)^4/4+(k⁻¹)^6/16) := by
-    field_simp; ring
+    field_simp
   rw [h, Real.sqrt_mul (sq_nonneg (k^3)), Real.sqrt_sq (pow_nonneg hk.le 3)]
 
 theorem forced_reciprocal_projector_match (m v k : ℝ) (hk : 0 < k) :
