@@ -6006,16 +6006,18 @@ theorem ode_join_closed (F : E → E) (f g : ℝ → E) (a b c : ℝ)
   rcases lt_trichotomy t b with h | h | h
   · rw [hl (show t ∈ Iic b from h.le)]
     exact (hf t ⟨ht.1, h.le⟩).congr_of_eventuallyEq
-      (eventually_of_mem (Iio_mem_nhds h) (fun y hy => hl (show y ∈ Iic b from le_of_lt hy)))
+      (eventually_of_mem (Iio_mem_nhds h) (fun y hy => by
+        change y < b at hy
+        exact hl (show y ∈ Iic b from hy.le)))
   · subst t
     have dl : HasDerivWithinAt u (F (u b)) (Iic b) b := by
-      rw [hl (show b ∈ Iic b from le_rfl)]
+      rw [hl (show b ∈ Iic b from (le_refl b))]
       exact (hf b ⟨ht.1, le_rfl⟩).hasDerivWithinAt.congr_of_mem
-        (fun _ hy => hl hy) le_rfl
+        (fun _ hy => hl hy) (show b ∈ Iic b from le_refl b)
     have dr : HasDerivWithinAt u (F (u b)) (Ici b) b := by
-      rw [hr (show b ∈ Ici b from le_rfl)]
+      rw [hr (show b ∈ Ici b from (le_refl b))]
       exact (hg b ⟨le_rfl, ht.2⟩).hasDerivWithinAt.congr_of_mem
-        (fun _ hy => hr hy) le_rfl
+        (fun _ hy => hr hy) (show b ∈ Ici b from le_refl b)
     have hall : Iic b ∪ Ici b = (univ : Set ℝ) :=
       Set.eq_univ_of_forall (fun y => le_total y b)
     have both := dl.union dr
@@ -6023,7 +6025,9 @@ theorem ode_join_closed (F : E → E) (f g : ℝ → E) (a b c : ℝ)
     exact hasDerivWithinAt_univ.mp both
   · rw [hr (show t ∈ Ici b from h.le)]
     exact (hg t ⟨h.le, ht.2⟩).congr_of_eventuallyEq
-      (eventually_of_mem (Ioi_mem_nhds h) (fun y hy => hr (show y ∈ Ici b from le_of_lt hy)))
+      (eventually_of_mem (Ioi_mem_nhds h) (fun y hy => by
+        change b < y at hy
+        exact hr (show y ∈ Ici b from hy.le)))
 
 -- Only endpoint invariance is needed to restart the equation at either end.
 set_option maxHeartbeats 2000000 in
