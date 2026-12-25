@@ -6584,10 +6584,11 @@ noncomputable def forcedCubicFrame (m v : ℝ → ℝ) (T : ℝ)
   R t := Polynomial.X^3-Polynomial.C (m t^2/2)*Polynomial.X
   positive_norm t k := by
     simp only [Polynomial.eval_mul, Polynomial.eval_C, Polynomial.eval_X, Polynomial.eval_sub, Polynomial.eval_pow]
-    have E := forced_cubic_norm (m t) (v t) k (he t)
-    rw [show -v t/2*k = -v t*k/2 by ring]
-    rw [E]
-    exact forced_cubic_positive k
+    calc
+      0 < k^6+k^2/4+1/16 := forced_cubic_positive k
+      _ = (m t*k^2-1/4)^2+(-v t*k/2)^2+(k^3-m t^2*k/2)^2 :=
+        (forced_cubic_norm (m t) (v t) k (he t)).symm
+      _ = _ := by ring
   periodic_P t := by
     change Polynomial.C (m (t+T))*Polynomial.X^2-Polynomial.C (1/4) = _
     rw [pm t]
