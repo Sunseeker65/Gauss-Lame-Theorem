@@ -6526,11 +6526,11 @@ theorem forced_fourth_embedding (m v : ℝ → ℝ)
   refine ⟨hm,hv,fun t => ?_,fun t => ?_⟩
   · convert ((hasDerivAt_const t (1 : ℝ)).sub (((hm t).pow 3).const_mul 2)) using 1
     ring
-  · have H := ((((hm t).pow 2).mul (hv t)).const_mul (-6))
+  · have H := (((hm t).pow 2).const_mul (-6 : ℝ)).mul (hv t)
     have H' : HasDerivAt (fun s => -6*m s^2*v s)
         (-12*m t*v t^2-6*m t^2*(1-2*m t^3)) t := by
       convert H using 1
-      all_goals ring
+      ring
     have eq : -12*m t*v t^2-6*m t^2*(1-2*m t^3) =
         fourthFlow (m t) (v t) (1-2*m t^3) 0 (1/8) := by
       have hz : v t^2+m t^4-2*m t-1 = 0 := sub_eq_zero.mpr (he t)
