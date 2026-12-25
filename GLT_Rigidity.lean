@@ -6430,6 +6430,102 @@ theorem fourth_periodic_nonfriedmann_certificate (m v w j : ℝ → ℝ) (a b r 
   obtain ⟨P,Q,R⟩ := fourth_periodic_frame m v w j 0 1 T k h hp
   exact ⟨P,Q,R,fun t => fourth_global_fibre_positive m v w j r t k h.1 h.2.1 h.2.2.1 h.2.2.2 hA hB⟩
 
+-- R130: forced quartic oscillator and odd-degree primitive candidate.
+noncomputable def forcedField (p : ℝ × ℝ) : ℝ × ℝ := (p.2, 1-2*p.1^3)
+
+noncomputable def forcedEnergy (p : ℝ × ℝ) : ℝ := p.2^2+p.1^4-2*p.1
+
+theorem forced_level_compact : IsCompact {p : ℝ × ℝ | forcedEnergy p = 1} := by
+  have hc : Continuous forcedEnergy := by
+    unfold forcedEnergy
+    fun_prop
+  have hi : IsCompact (Icc (-2 : ℝ) 2) := isCompact_Icc
+  refine (hi.prod hi).of_isClosed_subset (isClosed_eq hc continuous_const) ?_
+  intro p hp
+  change forcedEnergy p = 1 at hp
+  unfold forcedEnergy at hp
+  have H : p.1^2+p.2^2 ≤ 3 := by
+    nlinarith [sq_nonneg (p.1^2-1), sq_nonneg (p.1-1)]
+  exact ⟨⟨by nlinarith [sq_nonneg p.2], by nlinarith [sq_nonneg p.2]⟩,
+    ⟨by nlinarith [sq_nonneg p.1], by nlinarith [sq_nonneg p.1]⟩⟩
+
+theorem forced_energy_derivative (m v : ℝ → ℝ) (t : ℝ)
+    (hm : HasDerivAt m (v t) t) (hv : HasDerivAt v (1-2*m t^3) t) :
+    HasDerivAt (fun s => v s^2+m s^4-2*m s) 0 t := by
+  convert (((hv.pow 2).add (hm.pow 4)).sub (hm.const_mul 2)) using 1
+  ring
+
+theorem forced_components (f : ℝ → ℝ × ℝ) (t : ℝ)
+    (h : HasDerivAt f (forcedField (f t)) t) :
+    HasDerivAt (fun s => (f s).1) (f t).2 t ∧
+    HasDerivAt (fun s => (f s).2) (1-2*(f t).1^3) t :=
+  ⟨(ContinuousLinearMap.fst ℝ ℝ ℝ).hasFDerivAt.comp_hasDerivAt t h,
+   (ContinuousLinearMap.snd ℝ ℝ ℝ).hasFDerivAt.comp_hasDerivAt t h⟩
+
+theorem forced_level_transport (f : ℝ → ℝ × ℝ) (a b : ℝ) (hab : a < b)
+    (h : ∀ t ∈ Icc a b, HasDerivAt f (forcedField (f t)) t) :
+    f a ∈ {p | forcedEnergy p = 1} ↔ f b ∈ {p | forcedEnergy p = 1} := by
+  have E : forcedEnergy (f a) = forcedEnergy (f b) := by
+    apply rigidity_interval_const _ a b hab
+    intro t ht
+    exact forced_energy_derivative _ _ t (forced_components f t (h t ht)).1
+      (forced_components f t (h t ht)).2
+  change forcedEnergy (f a) = 1 ↔ forcedEnergy (f b) = 1
+  rw [E]
+
+theorem forced_global_crossing : ∃ m v : ℝ → ℝ,
+    m 0 = 0 ∧ v 0 = 1 ∧ (∀ t, HasDerivAt m (v t) t) ∧
+    (∀ t, HasDerivAt v (1-2*m t^3) t) ∧
+    (∀ t, v t^2+m t^4-2*m t=1) := by
+  have hF : ContDiff ℝ 1 forcedField := by
+    unfold forcedField
+    fun_prop
+  obtain ⟨f,hf,df⟩ := global_ode_on_compact_level forcedField hF _ forced_level_compact
+    forced_level_transport 0 (0,1) (by norm_num [forcedEnergy])
+  have D := fun t => forced_components f t (df t)
+  refine ⟨fun t => (f t).1, fun t => (f t).2, congrArg Prod.fst hf,
+    congrArg Prod.snd hf, fun t => (D t).1, fun t => (D t).2, ?_⟩
+  intro t
+  have E := rigidity_global_const (fun s => forcedEnergy (f s))
+    (fun s => forced_energy_derivative _ _ s (D s).1 (D s).2) t 0
+  rw [hf] at E
+  norm_num [forcedEnergy] at E
+  exact E
+
+theorem forced_cubic_bloch (m v k : ℝ) :
+    v*k^2 = -2*k*(-v*k/2) ∧
+    -(1-2*m^3)*k/2 = 2*k*(m*k^2-1/4)-2*m*(k^3-m^2*k/2) ∧
+    -m*v*k = 2*m*(-v*k/2) := by
+  constructor
+  · ring
+  constructor
+  · ring
+  · ring
+
+theorem forced_cubic_norm (m v k : ℝ) (h : v^2+m^4-2*m=1) :
+    (m*k^2-1/4)^2+(-v*k/2)^2+(k^3-m^2*k/2)^2 = k^6+k^2/4+1/16 := by
+  calc
+    _ = k^6+(v^2+m^4-2*m)*k^2/4+1/16 := by ring
+    _ = _ := by rw [h]; ring
+
+theorem forced_cubic_positive (k : ℝ) : 0 < k^6+k^2/4+1/16 := by
+  positivity
+
+theorem forced_fourth_embedding (m v : ℝ → ℝ)
+    (hm : ∀ t, HasDerivAt m (v t) t)
+    (hv : ∀ t, HasDerivAt v (1-2*m t^3) t)
+    (he : ∀ t, v t^2+m t^4-2*m t=1) :
+    FourthSolution 0 (1/8) m v (fun t => 1-2*m t^3) (fun t => -6*m t^2*v t) := by
+  refine ⟨hm,hv,fun t => ?_,fun t => ?_⟩
+  · convert ((hasDerivAt_const t (1 : ℝ)).sub (((hm t).pow 3).const_mul 2)) using 1
+    ring
+  · have H := ((((hm t).pow 2).mul (hv t)).const_mul (-6))
+    convert H using 1
+    unfold fourthFlow
+    have E := congrArg (fun x : ℝ => 2*m t*x) (he t)
+    dsimp at E
+    linear_combination E
+
 end GLTRigidity
 
 #print axioms GLTRigidity.kdv_energy_forward
@@ -7067,3 +7163,13 @@ end GLTRigidity
 #print axioms GLTRigidity.fourth_two_rest_period
 #print axioms GLTRigidity.fourth_two_rest_positive_period
 #print axioms GLTRigidity.fourth_periodic_nonfriedmann_certificate
+
+#print axioms GLTRigidity.forced_level_compact
+#print axioms GLTRigidity.forced_energy_derivative
+#print axioms GLTRigidity.forced_components
+#print axioms GLTRigidity.forced_level_transport
+#print axioms GLTRigidity.forced_global_crossing
+#print axioms GLTRigidity.forced_cubic_bloch
+#print axioms GLTRigidity.forced_cubic_norm
+#print axioms GLTRigidity.forced_cubic_positive
+#print axioms GLTRigidity.forced_fourth_embedding
