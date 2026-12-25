@@ -6210,6 +6210,72 @@ theorem fourth_global_isospectral_injection :
   rw [he] at ds
   exact Subtype.ext (ds.unique (D r))
 
+theorem fourth_example_crossing_positive_acceleration (v : ℝ) (hv : 1 ≤ v) (hu : v ≤ 3) :
+    ∃ w j : ℝ, 0 < w ∧ fourthA 0 v w j 0 1=1/16 ∧ fourthB 0 v w j 0 1=49/64 := by
+  have h1 : 1 ≤ v^2 := by nlinarith [mul_nonneg (sub_nonneg.mpr hv) (show 0 ≤ v+1 by linarith)]
+  have h2 : v^2 ≤ 9 := by nlinarith [mul_nonneg (sub_nonneg.mpr hu) (show 0 ≤ 3+v by linarith)]
+  have h3 : 0 ≤ 49/64-(1-v^2/8)^2 := by
+    nlinarith [mul_nonneg (show 0 ≤ 7/8-(1-v^2/8) by linarith) (show 0 ≤ 7/8+(1-v^2/8) by linarith)]
+  let q := Real.sqrt (49/64-(1-v^2/8)^2)
+  have hq : q^2=49/64-(1-v^2/8)^2 := Real.sq_sqrt h3
+  have hq0 : 0 ≤ q := Real.sqrt_nonneg _
+  have hp := mul_nonneg (show 0 ≤ v by linarith) hq0
+  have ha : 0 < 1/16+v*q := by linarith
+  refine ⟨4*Real.sqrt (1/16+v*q),8*q,by positivity,?_⟩
+  have hs := Real.sq_sqrt (le_of_lt ha)
+  rw [fourth_crossing_A, fourth_crossing_B]
+  constructor
+  · calc
+      _ = (Real.sqrt (1/16+v*q))^2-v*q := by ring
+      _ = 1/16 := by rw [hs]; ring
+  · calc
+      _ = q^2+(1-v^2/8)^2 := by ring
+      _ = 49/64 := by rw [hq]; ring
+
+-- R123: actual global profiles outside the quadratic Friedmann class.
+theorem fourth_crossing_excludes_quadratic (m v w j : ℝ → ℝ) (c d b : ℝ)
+    (hs : FourthSolution c d m v w j) (hm : m b = 0) (hw : w b ≠ 0) :
+    ¬ ∃ K L : ℝ, ∀ t : ℝ, HasDerivAt v (-K*m t-L*m t^3) t := by
+  rintro ⟨K,L,h⟩
+  have he := (hs.2.1 b).unique (h b)
+  rw [hm] at he
+  apply hw
+  simpa using he
+
+theorem fourth_global_nonquadratic_family (s : ℝ) (hs : 1 ≤ s) (ht : s ≤ 3) :
+    ∃ m v w j : ℝ → ℝ, FourthSolution 0 1 m v w j ∧ m 0=0 ∧ v 0=s ∧
+      0 < w 0 ∧
+      (¬ ∃ K L : ℝ, ∀ t : ℝ, HasDerivAt v (-K*m t-L*m t^3) t) ∧
+      ∀ t k : ℝ, (m t*k^3+fourthP (m t) (w t) 0*k)^2+
+      (-v t/2*k^2+fourthQ (m t) (v t) (j t) 0)^2+
+      (k^4+(0-m t^2/2)*k^2+fourthR (m t) (v t) (w t) 0 1)^2 =
+      k^8+2*k^4+k^2/16+49/64 := by
+  obtain ⟨a,b,hpos,ha,hb⟩ := fourth_example_crossing_positive_acceleration s hs ht
+  obtain ⟨m,v,w,j,hsol,hm,hv,hw,hj⟩ := fourth_global_existence 0 1 0 0 s a b
+  have hpos' : 0 < w 0 := by rw [hw]; exact hpos
+  refine ⟨m,v,w,j,hsol,hm,hv,hpos',
+    fourth_crossing_excludes_quadratic m v w j 0 1 0 hsol hm (ne_of_gt hpos'),fun t k => ?_⟩
+  apply fourth_global_fibre_spectrum m v w j 0 t k hsol.1 hsol.2.1 hsol.2.2.1 hsol.2.2.2
+  · rw [hm,hv,hw,hj]; exact ha
+  · rw [hm,hv,hw,hj]; exact hb
+
+theorem fourth_crossing_excludes_friedmann_energy (m v w j : ℝ → ℝ) (c d b : ℝ)
+    (hs : FourthSolution c d m v w j) (hm : m b = 0)
+    (hv : v b ≠ 0) (hw : w b ≠ 0) :
+    ¬ ∃ C K L : ℝ, ∀ t : ℝ, v t^2 = C-K*m t^2-L*m t^4 := by
+  rintro ⟨C,K,L,h⟩
+  have h1 := (hs.2.1 b).pow 2
+  have h2 := ((hasDerivAt_const b C).sub (((hs.1 b).pow 2).const_mul K)).sub
+    (((hs.1 b).pow 4).const_mul L)
+  have hf : (fun t : ℝ => C-K*m t^2-L*m t^4) = (fun t : ℝ => v t^2) :=
+    funext fun t => (h t).symm
+  have h2' : HasDerivAt (fun t : ℝ => C-K*m t^2-L*m t^4) _ b := h2
+  rw [hf] at h2'
+  have he := h1.unique h2'
+  rw [hm] at he
+  have hz : v b * w b = 0 := by nlinarith
+  exact (mul_ne_zero hv hw) hz
+
 end GLTRigidity
 
 #print axioms GLTRigidity.kdv_energy_forward
@@ -6830,3 +6896,8 @@ end GLTRigidity
 #print axioms GLTRigidity.fourth_global_wellposed
 #print axioms GLTRigidity.fourth_global_family
 #print axioms GLTRigidity.fourth_global_isospectral_injection
+
+#print axioms GLTRigidity.fourth_example_crossing_positive_acceleration
+#print axioms GLTRigidity.fourth_crossing_excludes_quadratic
+#print axioms GLTRigidity.fourth_global_nonquadratic_family
+#print axioms GLTRigidity.fourth_crossing_excludes_friedmann_energy
