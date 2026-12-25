@@ -5934,6 +5934,278 @@ theorem fourth_global_family_of_existence (hex : FourthGlobalExistence)
   · rw [hm,hv,hw,hj]; exact ha
   · rw [hm,hv,hw,hj]; exact hb
 
+/-! R121. Continue the autonomous jet equation on each compact joint level.
+The time step may depend on the level, but is uniform over its points. -/
+
+section CompactContinuation
+
+variable {E : Type} [NormedAddCommGroup E] [NormedSpace ℝ E]
+
+set_option maxHeartbeats 2000000 in
+theorem compact_uniform_ode_step [CompleteSpace E] (F : E → E)
+    (hF : ContDiff ℝ 1 F) (K : Set E) (hK : IsCompact K) :
+    ∃ δ : ℝ, 0 < δ ∧ ∀ x ∈ K, ∀ a : ℝ, ∃ f : ℝ → E, f a = x ∧
+      ∀ t ∈ Icc (a - δ) (a + δ), HasDerivAt f (F (f t)) t := by
+  refine hK.induction_on (p := fun S => ∃ δ : ℝ, 0 < δ ∧ ∀ x ∈ S, ∀ a : ℝ,
+    ∃ f : ℝ → E, f a = x ∧
+      ∀ t ∈ Icc (a - δ) (a + δ), HasDerivAt f (F (f t)) t) ?_ ?_ ?_ ?_
+  · exact ⟨1, one_pos, fun _ hx => False.elim hx⟩
+  · intro S U hSU hU
+    obtain ⟨δ, hd, H⟩ := hU
+    exact ⟨δ, hd, fun x hx => H x (hSU hx)⟩
+  · intro S U hS hU
+    obtain ⟨r, hr, H⟩ := hS
+    obtain ⟨s, hs, G⟩ := hU
+    refine ⟨min r s, lt_min hr hs, ?_⟩
+    intro x hx a
+    rcases hx with hx | hx
+    · obtain ⟨f, hf, df⟩ := H x hx a
+      exact ⟨f, hf, fun t ht => df t
+        ⟨by linarith only [ht.1, min_le_left r s],
+         by linarith only [ht.2, min_le_left r s]⟩⟩
+    · obtain ⟨f, hf, df⟩ := G x hx a
+      exact ⟨f, hf, fun t ht => df t
+        ⟨by linarith only [ht.1, min_le_right r s],
+         by linarith only [ht.2, min_le_right r s]⟩⟩
+  · intro x _
+    have hf : ContDiffAt ℝ 1 F x := hF.contDiffAt
+    obtain ⟨r, hr, ε, he, H⟩ :=
+      hf.exists_forall_mem_closedBall_exists_eq_forall_mem_Ioo_hasDerivAt 0
+    refine ⟨Metric.closedBall x r, mem_nhdsWithin_of_mem_nhds
+      (Metric.closedBall_mem_nhds x hr), ε / 2, half_pos he, ?_⟩
+    intro y hy a
+    obtain ⟨g, hg, dg⟩ := H y hy
+    refine ⟨fun t => g (t - a), by simpa only [sub_self] using hg, ?_⟩
+    intro t ht
+    have hu : t - a ∈ Ioo (0 - ε) (0 + ε) :=
+      ⟨by linarith only [ht.1, he], by linarith only [ht.2, he]⟩
+    exact HasDerivAt.comp_sub_const t a (dg (t - a) hu)
+
+-- At the join both one-sided derivatives have the same prescribed value.
+theorem ode_join_closed (F : E → E) (f g : ℝ → E) (a b c : ℝ)
+    (hf : ∀ t ∈ Icc a b, HasDerivAt f (F (f t)) t)
+    (hg : ∀ t ∈ Icc b c, HasDerivAt g (F (g t)) t) (he : f b = g b) :
+    ∃ u : ℝ → E, EqOn u f (Iic b) ∧ EqOn u g (Ici b) ∧
+      ∀ t ∈ Icc a c, HasDerivAt u (F (u t)) t := by
+  let u : ℝ → E := fun t => if t ≤ b then f t else g t
+  have hl : EqOn u f (Iic b) := by
+    intro t ht
+    change t ≤ b at ht
+    simp only [u, ht, ite_true]
+  have hr : EqOn u g (Ici b) := by
+    intro t ht
+    change b ≤ t at ht
+    dsimp only [u]
+    split
+    · rename_i h
+      rw [le_antisymm h ht]
+      exact he
+    · rfl
+  refine ⟨u, hl, hr, ?_⟩
+  intro t ht
+  rcases lt_trichotomy t b with h | h | h
+  · rw [hl (show t ∈ Iic b from h.le)]
+    exact (hf t ⟨ht.1, h.le⟩).congr_of_eventuallyEq
+      (eventually_of_mem (Iio_mem_nhds h) (fun y hy => hl (show y ∈ Iic b from le_of_lt hy)))
+  · subst t
+    have dl : HasDerivWithinAt u (F (u b)) (Iic b) b := by
+      rw [hl (show b ∈ Iic b from le_rfl)]
+      exact (hf b ⟨ht.1, le_rfl⟩).hasDerivWithinAt.congr_of_mem
+        (fun _ hy => hl hy) le_rfl
+    have dr : HasDerivWithinAt u (F (u b)) (Ici b) b := by
+      rw [hr (show b ∈ Ici b from le_rfl)]
+      exact (hg b ⟨le_rfl, ht.2⟩).hasDerivWithinAt.congr_of_mem
+        (fun _ hy => hr hy) le_rfl
+    have hall : Iic b ∪ Ici b = (univ : Set ℝ) :=
+      Set.eq_univ_of_forall (fun y => le_total y b)
+    have both := dl.union dr
+    rw [hall] at both
+    exact hasDerivWithinAt_univ.mp both
+  · rw [hr (show t ∈ Ici b from h.le)]
+    exact (hg t ⟨h.le, ht.2⟩).congr_of_eventuallyEq
+      (eventually_of_mem (Ioi_mem_nhds h) (fun y hy => hr (show y ∈ Ici b from le_of_lt hy)))
+
+-- Only endpoint invariance is needed to restart the equation at either end.
+set_option maxHeartbeats 2000000 in
+theorem global_ode_on_compact_level [CompleteSpace E] (F : E → E)
+    (hF : ContDiff ℝ 1 F) (K : Set E) (hK : IsCompact K)
+    (inv : ∀ (f : ℝ → E) (a c : ℝ), a < c →
+      (∀ t ∈ Icc a c, HasDerivAt f (F (f t)) t) → (f a ∈ K ↔ f c ∈ K))
+    (b : ℝ) (x : E) (hx : x ∈ K) :
+    ∃ f : ℝ → E, f b = x ∧ ∀ t : ℝ, HasDerivAt f (F (f t)) t := by
+  obtain ⟨δ, hd, step⟩ := compact_uniform_ode_step F hF K hK
+  let L : ℕ → ℝ := fun n => b - ((n : ℝ) + 1) * δ
+  let R : ℕ → ℝ := fun n => b + ((n : ℝ) + 1) * δ
+  have hb (n : ℕ) : b ∈ Ioo (L n) (R n) := by
+    have hp : 0 < ((n : ℝ) + 1) * δ := by positivity
+    exact ⟨sub_lt_self b hp, lt_add_of_pos_right b hp⟩
+  have hL (n : ℕ) : L (n+1) = L n - δ := by
+    simp only [L, Nat.cast_add, Nat.cast_one]
+    ring
+  have hR (n : ℕ) : R (n+1) = R n + δ := by
+    simp only [R, Nat.cast_add, Nat.cast_one]
+    ring
+  let P (n : ℕ) := {f : ℝ → E // f b = x ∧
+    ∀ t ∈ Icc (L n) (R n), HasDerivAt f (F (f t)) t}
+  have start : Nonempty (P 0) := by
+    obtain ⟨f, hf, df⟩ := step x hx b
+    refine ⟨⟨f, hf, ?_⟩⟩
+    simpa [L, R] using df
+  have prolong (n : ℕ) (p : P n) :
+      ∃ q : P (n+1), EqOn q.val p.val (Icc (L n) (R n)) := by
+    have hmid : p.val b ∈ K := by
+      rw [p.property.1]
+      exact hx
+    have hleft := (inv p.val (L n) b (hb n).1
+      (fun t ht => p.property.2 t ⟨ht.1, ht.2.trans (hb n).2.le⟩)).mpr hmid
+    have hright := (inv p.val b (R n) (hb n).2
+      (fun t ht => p.property.2 t ⟨(hb n).1.le.trans ht.1, ht.2⟩)).mp hmid
+    obtain ⟨f, hf, df⟩ := step _ hleft (L n)
+    obtain ⟨g, hg, dg⟩ := step _ hright (R n)
+    obtain ⟨u, _, hu, du⟩ := ode_join_closed F f p.val (L n - δ) (L n) (R n)
+      (fun t ht => df t ⟨ht.1, ht.2.trans (le_add_of_nonneg_right hd.le)⟩)
+      p.property.2 hf
+    have hLR : L n ≤ R n := (hb n).1.le.trans (hb n).2.le
+    obtain ⟨v, hv, _, dv⟩ := ode_join_closed F u g (L n - δ) (R n) (R n + δ)
+      du (fun t ht => dg t ⟨(sub_le_self _ hd.le).trans ht.1, ht.2⟩)
+      ((hu (show R n ∈ Ici (L n) from hLR)).trans hg.symm)
+    have agree : EqOn v p.val (Icc (L n) (R n)) :=
+      fun _ ht => (hv ht.2).trans (hu ht.1)
+    have hvb : v b = x := (agree ⟨(hb n).1.le, (hb n).2.le⟩).trans p.property.1
+    have dv' : ∀ t ∈ Icc (L (n+1)) (R (n+1)), HasDerivAt v (F (v t)) t := by
+      rw [hL n, hR n]
+      exact dv
+    exact ⟨⟨v, hvb, dv'⟩, agree⟩
+  let seq : (n : ℕ) → P n := Nat.rec (motive := P) (Classical.choice start)
+    (fun n p => Classical.choose (prolong n p))
+  have agree (n : ℕ) : EqOn (seq (n+1)).val (seq n).val (Icc (L n) (R n)) :=
+    Classical.choose_spec (prolong n (seq n))
+  have stable (i j : ℕ) (hij : i ≤ j) (t : ℝ) (ht : t ∈ Icc (L i) (R i)) :
+      t ∈ Icc (L j) (R j) ∧ (seq j).val t = (seq i).val t := by
+    induction j, hij using Nat.le_induction with
+    | base => exact ⟨ht, rfl⟩
+    | succ j _ ih =>
+      refine ⟨?_, (agree j ih.1).trans ih.2⟩
+      rw [hL j, hR j]
+      exact ⟨(sub_le_self _ hd.le).trans ih.1.1,
+        ih.1.2.trans (le_add_of_nonneg_right hd.le)⟩
+  have cover (t : ℝ) : ∃ n : ℕ, t ∈ Ioo (L n) (R n) := by
+    obtain ⟨n, hn⟩ := exists_nat_gt (|t - b| / δ)
+    have h := abs_lt.mp ((div_lt_iff₀ hd).mp hn)
+    refine ⟨n, ?_, ?_⟩
+    · dsimp only [L]
+      linarith only [h.1, hd]
+    · dsimp only [R]
+      linarith only [h.2, hd]
+  choose N hN using cover
+  let f : ℝ → E := fun t => (seq (N t)).val t
+  have localEq (n : ℕ) : EqOn f (seq n).val (Ioo (L n) (R n)) := by
+    intro t ht
+    rcases le_total n (N t) with h | h
+    · exact (stable n (N t) h t ⟨ht.1.le, ht.2.le⟩).2
+    · exact (stable (N t) n h t ⟨(hN t).1.le, (hN t).2.le⟩).2.symm
+  refine ⟨f, (seq (N b)).property.1, ?_⟩
+  intro t
+  have dt := (seq (N t)).property.2 t ⟨(hN t).1.le, (hN t).2.le⟩
+  exact dt.congr_of_eventuallyEq (eventually_of_mem (isOpen_Ioo.mem_nhds (hN t))
+    (fun _ hy => localEq (N t) hy))
+
+end CompactContinuation
+
+abbrev FourthJet := ℝ × ℝ × ℝ × ℝ
+
+noncomputable def fourthJetField (c d : ℝ) (p : FourthJet) : FourthJet :=
+  (p.2.1, p.2.2.1, p.2.2.2, fourthFlow p.1 p.2.1 p.2.2.1 c d)
+
+theorem fourth_jet_components (c d : ℝ) (f : ℝ → FourthJet) (t : ℝ)
+    (h : HasDerivAt f (fourthJetField c d (f t)) t) :
+    HasDerivAt (fun s => (f s).1) (f t).2.1 t ∧
+    HasDerivAt (fun s => (f s).2.1) (f t).2.2.1 t ∧
+    HasDerivAt (fun s => (f s).2.2.1) (f t).2.2.2 t ∧
+    HasDerivAt (fun s => (f s).2.2.2)
+      (fourthFlow (f t).1 (f t).2.1 (f t).2.2.1 c d) t := by
+  have splitD {V : Type} [NormedAddCommGroup V] [NormedSpace ℝ V]
+      {g : ℝ → ℝ × V} {v : ℝ × V} (dg : HasDerivAt g v t) :
+      HasDerivAt (fun s => (g s).1) v.1 t ∧ HasDerivAt (fun s => (g s).2) v.2 t :=
+    ⟨(ContinuousLinearMap.fst ℝ ℝ V).hasFDerivAt.comp_hasDerivAt t dg,
+     (ContinuousLinearMap.snd ℝ ℝ V).hasFDerivAt.comp_hasDerivAt t dg⟩
+  obtain ⟨hm, hrest⟩ := splitD h
+  obtain ⟨hv, hpair⟩ := splitD hrest
+  obtain ⟨hw, hj⟩ := splitD hpair
+  exact ⟨hm, hv, hw, hj⟩
+
+theorem fourth_jet_level_transport (c d A B : ℝ) (f : ℝ → FourthJet)
+    (a b : ℝ) (hab : a < b)
+    (hf : ∀ t ∈ Icc a b, HasDerivAt f (fourthJetField c d (f t)) t) :
+    (fourthA (f a).1 (f a).2.1 (f a).2.2.1 (f a).2.2.2 c d = A ∧
+     fourthB (f a).1 (f a).2.1 (f a).2.2.1 (f a).2.2.2 c d = B) ↔
+    (fourthA (f b).1 (f b).2.1 (f b).2.2.1 (f b).2.2.2 c d = A ∧
+     fourthB (f b).1 (f b).2.1 (f b).2.2.1 (f b).2.2.2 c d = B) := by
+  have D := fun t ht => fourth_jet_components c d f t (hf t ht)
+  obtain ⟨hA, hB⟩ := fourth_interval_levels (fun t => (f t).1) (fun t => (f t).2.1)
+    (fun t => (f t).2.2.1) (fun t => (f t).2.2.2) c d a b hab
+    (fun t ht => (D t ht).1) (fun t ht => (D t ht).2.1)
+    (fun t ht => (D t ht).2.2.1) (fun t ht => (D t ht).2.2.2)
+  exact ⟨fun h => ⟨hA.symm.trans h.1, hB.symm.trans h.2⟩,
+    fun h => ⟨hA.trans h.1, hB.trans h.2⟩⟩
+
+set_option maxHeartbeats 2000000 in
+theorem fourth_global_existence : FourthGlobalExistence := by
+  intro c d b x y z l
+  let A := fourthA x y z l c d
+  let B := fourthB x y z l c d
+  have hF : ContDiff ℝ 1 (fourthJetField c d) := by
+    unfold fourthJetField fourthFlow
+    fun_prop
+  obtain ⟨f, hf, df⟩ := global_ode_on_compact_level (fourthJetField c d) hF _
+    (fourth_level_compact c d A B) (fourth_jet_level_transport c d A B)
+    b (x, y, z, l) ⟨rfl, rfl⟩
+  have D := fun t => fourth_jet_components c d f t (df t)
+  refine ⟨fun t => (f t).1, fun t => (f t).2.1, fun t => (f t).2.2.1,
+    fun t => (f t).2.2.2, ⟨fun t => (D t).1, fun t => (D t).2.1,
+    fun t => (D t).2.2.1, fun t => (D t).2.2.2⟩, ?_⟩
+  exact ⟨congrArg (fun p : FourthJet => p.1) hf, congrArg (fun p : FourthJet => p.2.1) hf,
+    congrArg (fun p : FourthJet => p.2.2.1) hf, congrArg (fun p : FourthJet => p.2.2.2) hf⟩
+
+theorem fourth_global_wellposed
+    (c d b x y z l : ℝ) :
+    ∃ m v w j : ℝ → ℝ, FourthSolution c d m v w j ∧
+      m b=x ∧ v b=y ∧ w b=z ∧ j b=l ∧
+      ∀ n u q r : ℝ → ℝ, FourthSolution c d n u q r →
+        n b=x → u b=y → q b=z → r b=l → m=n ∧ v=u ∧ w=q ∧ j=r :=
+  fourth_global_wellposed_of_existence fourth_global_existence c d b x y z l
+
+theorem fourth_global_family
+    (s : ℝ) (hs : 1 ≤ s) (ht : s ≤ 3) :
+    ∃ m v w j : ℝ → ℝ, FourthSolution 0 1 m v w j ∧ m 0=0 ∧ v 0=s ∧
+      ∀ t k : ℝ, (m t*k^3+fourthP (m t) (w t) 0*k)^2+
+      (-v t/2*k^2+fourthQ (m t) (v t) (j t) 0)^2+
+      (k^4+(0-m t^2/2)*k^2+fourthR (m t) (v t) (w t) 0 1)^2 =
+      k^8+2*k^4+k^2/16+49/64 :=
+  fourth_global_family_of_existence fourth_global_existence s hs ht
+
+-- The profiles are distinguished at a fixed time. No periodicity is assumed.
+theorem fourth_global_isospectral_injection :
+    ∃ M : Icc (1 : ℝ) 3 → ℝ → ℝ, Function.Injective M ∧
+      ∀ s, ∃ v w j : ℝ → ℝ, FourthSolution 0 1 (M s) v w j ∧
+        M s 0 = 0 ∧ v 0 = (s : ℝ) ∧
+        ∀ t k : ℝ, (M s t*k^3+fourthP (M s t) (w t) 0*k)^2+
+          (-v t/2*k^2+fourthQ (M s t) (v t) (j t) 0)^2+
+          (k^4+(0-M s t^2/2)*k^2+fourthR (M s t) (v t) (w t) 0 1)^2 =
+          k^8+2*k^4+k^2/16+49/64 := by
+  have H := fun s : Icc (1 : ℝ) 3 => fourth_global_family s.val s.property.1 s.property.2
+  let M : Icc (1 : ℝ) 3 → ℝ → ℝ := fun s => Classical.choose (H s)
+  refine ⟨M, ?_, fun s => Classical.choose_spec (H s)⟩
+  have D (s : Icc (1 : ℝ) 3) : HasDerivAt (M s) s.val 0 := by
+    obtain ⟨v, w, j, sol, _, hv, _⟩ := Classical.choose_spec (H s)
+    have ds : HasDerivAt (M s) (v 0) 0 := sol.1 0
+    rw [hv] at ds
+    exact ds
+  intro s r he
+  have ds := D s
+  rw [he] at ds
+  exact Subtype.ext (ds.unique (D r))
+
 end GLTRigidity
 
 #print axioms GLTRigidity.kdv_energy_forward
@@ -6544,3 +6816,13 @@ end GLTRigidity
 
 #print axioms GLTRigidity.fourth_global_wellposed_of_existence
 #print axioms GLTRigidity.fourth_global_family_of_existence
+
+#print axioms GLTRigidity.compact_uniform_ode_step
+#print axioms GLTRigidity.ode_join_closed
+#print axioms GLTRigidity.global_ode_on_compact_level
+#print axioms GLTRigidity.fourth_jet_components
+#print axioms GLTRigidity.fourth_jet_level_transport
+#print axioms GLTRigidity.fourth_global_existence
+#print axioms GLTRigidity.fourth_global_wellposed
+#print axioms GLTRigidity.fourth_global_family
+#print axioms GLTRigidity.fourth_global_isospectral_injection
