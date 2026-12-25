@@ -6349,6 +6349,71 @@ theorem fourth_periodic_frame (m v w j : ℝ → ℝ) (c d T k : ℝ)
       k^4+(c-m t^2/2)*k^2+fourthR (m t) (v t) (w t) c d
     rw [hp t, hv t, hw t]
 
+-- R127: reversible shooting and periodic non-Friedmann certification.
+theorem fourth_solution_reflect (m v w j : ℝ → ℝ) (c d a : ℝ)
+    (h : FourthSolution c d m v w j) :
+    FourthSolution c d (fun t => m (a-t)) (fun t => -v (a-t))
+      (fun t => w (a-t)) (fun t => -j (a-t)) := by
+  have D (t : ℝ) : HasDerivAt (fun u : ℝ => a-u) (-1) t := by
+    simpa using (hasDerivAt_const t a).sub (hasDerivAt_id t)
+  refine ⟨fun t => ?_, fun t => ?_, fun t => ?_, fun t => ?_⟩
+  · simpa only [Function.comp_def, mul_neg, mul_one] using (h.1 (a-t)).comp t (D t)
+  · simpa only [Function.comp_def, mul_neg, mul_one, neg_neg] using
+      ((h.2.1 (a-t)).comp t (D t)).neg
+  · simpa only [Function.comp_def, mul_neg, mul_one] using (h.2.2.1 (a-t)).comp t (D t)
+  · simpa only [Function.comp_def, mul_neg, mul_one, neg_neg, fourth_flow_reversal] using
+      ((h.2.2.2 (a-t)).comp t (D t)).neg
+
+theorem fourth_reflection_at_rest (m v w j : ℝ → ℝ) (c d b : ℝ)
+    (h : FourthSolution c d m v w j) (hv : v b = 0) (hj : j b = 0) :
+    ∀ t, m (2*b-t) = m t := by
+  have H := fourth_solution_reflect m v w j c d (2*b) h
+  have e : 2*b-b=b := by ring
+  have E := fourth_global_ivp_unique (fun t => m (2*b-t)) (fun t => -v (2*b-t))
+    (fun t => w (2*b-t)) (fun t => -j (2*b-t)) m v w j c d b
+    H.1 H.2.1 H.2.2.1 H.2.2.2 h.1 h.2.1 h.2.2.1 h.2.2.2
+    (by rw [e]) (by rw [e,hv,neg_zero]) (by rw [e]) (by rw [e,hj,neg_zero])
+  exact congrFun E.1
+
+theorem fourth_two_rest_period (m v w j : ℝ → ℝ) (c d a b : ℝ)
+    (h : FourthSolution c d m v w j)
+    (ha : v a=0) (ha' : j a=0) (hb : v b=0) (hb' : j b=0) :
+    Function.Periodic m (2*(b-a)) := by
+  have A := fourth_reflection_at_rest m v w j c d a h ha ha'
+  have B := fourth_reflection_at_rest m v w j c d b h hb hb'
+  intro t
+  change m (t+2*(b-a))=m t
+  calc
+    m (t+2*(b-a)) = m (2*b-(2*a-t)) := by rw [show t+2*(b-a)=2*b-(2*a-t) by ring]
+    _ = m (2*a-t) := B _
+    _ = m t := A t
+
+theorem fourth_two_rest_positive_period (m v w j : ℝ → ℝ) (c d a b : ℝ)
+    (h : FourthSolution c d m v w j) (hab : a < b)
+    (ha : v a=0) (ha' : j a=0) (hb : v b=0) (hb' : j b=0) :
+    ∃ T : ℝ, 0 < T ∧ Function.Periodic m T :=
+  ⟨2*(b-a), by linarith, fourth_two_rest_period m v w j c d a b h ha ha' hb hb'⟩
+
+theorem fourth_periodic_nonfriedmann_certificate (m v w j : ℝ → ℝ) (a b r : ℝ)
+    (h : FourthSolution 0 1 m v w j) (hab : a < b)
+    (ha : v a=0) (ha' : j a=0) (hb : v b=0) (hb' : j b=0)
+    (hm : m r=0) (hv : v r≠0) (hw : w r≠0)
+    (hA : fourthA (m r) (v r) (w r) (j r) 0 1=1/16)
+    (hB : fourthB (m r) (v r) (w r) (j r) 0 1=49/64) :
+    ∃ T : ℝ, 0 < T ∧ Function.Periodic m T ∧
+      (¬ ∃ C K L : ℝ, ∀ t : ℝ, v t^2=C-K*m t^2-L*m t^4) ∧
+      ∀ k : ℝ,
+        Function.Periodic (fun t => m t*k^3+fourthP (m t) (w t) 0*k) T ∧
+        Function.Periodic (fun t => -v t/2*k^2+fourthQ (m t) (v t) (j t) 0) T ∧
+        Function.Periodic (fun t => k^4+(0-m t^2/2)*k^2+fourthR (m t) (v t) (w t) 0 1) T ∧
+        ∀ t : ℝ, 0 < (m t*k^3+fourthP (m t) (w t) 0*k)^2+
+          (-v t/2*k^2+fourthQ (m t) (v t) (j t) 0)^2+
+          (k^4+(0-m t^2/2)*k^2+fourthR (m t) (v t) (w t) 0 1)^2 := by
+  obtain ⟨T,hT,hp⟩ := fourth_two_rest_positive_period m v w j 0 1 a b h hab ha ha' hb hb'
+  refine ⟨T,hT,hp,fourth_crossing_excludes_friedmann_energy m v w j 0 1 r h hm hv hw,fun k => ?_⟩
+  obtain ⟨P,Q,R⟩ := fourth_periodic_frame m v w j 0 1 T k h hp
+  exact ⟨P,Q,R,fun t => fourth_global_fibre_positive m v w j r t k h.1 h.2.1 h.2.2.1 h.2.2.2 hA hB⟩
+
 end GLTRigidity
 
 #print axioms GLTRigidity.kdv_energy_forward
@@ -6980,3 +7045,9 @@ end GLTRigidity
 #print axioms GLTRigidity.fourth_period_iff_jet_return
 #print axioms GLTRigidity.fourth_periodic_full_jet
 #print axioms GLTRigidity.fourth_periodic_frame
+
+#print axioms GLTRigidity.fourth_solution_reflect
+#print axioms GLTRigidity.fourth_reflection_at_rest
+#print axioms GLTRigidity.fourth_two_rest_period
+#print axioms GLTRigidity.fourth_two_rest_positive_period
+#print axioms GLTRigidity.fourth_periodic_nonfriedmann_certificate
