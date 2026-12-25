@@ -6268,13 +6268,80 @@ theorem fourth_crossing_excludes_friedmann_energy (m v w j : ℝ → ℝ) (c d b
   have h2 := ((hasDerivAt_const b C).sub (((hs.1 b).pow 2).const_mul K)).sub
     (((hs.1 b).pow 4).const_mul L)
   have hzero : HasDerivAt (fun t : ℝ => C-K*m t^2-L*m t^4) 0 b := by
-    convert h2 using 1 <;> simp [hm]
+    convert h2 using 1; simp [hm]
   have hf : (fun t : ℝ => C-K*m t^2-L*m t^4) = (fun t : ℝ => v t^2) :=
     funext fun t => (h t).symm
   rw [hf] at hzero
   have he := h1.unique hzero
   have he' : 2 * v b * w b = 0 := by simpa using he
   exact (mul_ne_zero (mul_ne_zero (by norm_num : (2 : ℝ) ≠ 0) hv) hw) he'
+
+
+-- R125: exact return criterion for periodicity of the fourth-order flow.
+theorem fourth_solution_translate (m v w j : ℝ → ℝ) (c d T : ℝ)
+    (h : FourthSolution c d m v w j) :
+    FourthSolution c d (fun t => m (t+T)) (fun t => v (t+T))
+      (fun t => w (t+T)) (fun t => j (t+T)) := by
+  have D (t : ℝ) : HasDerivAt (fun u : ℝ => u+T) 1 t :=
+    (hasDerivAt_id t).add_const T
+  refine ⟨fun t => ?_, fun t => ?_, fun t => ?_, fun t => ?_⟩
+  · simpa only [Function.comp_def, mul_one] using (h.1 (t+T)).comp t (D t)
+  · simpa only [Function.comp_def, mul_one] using (h.2.1 (t+T)).comp t (D t)
+  · simpa only [Function.comp_def, mul_one] using (h.2.2.1 (t+T)).comp t (D t)
+  · simpa only [Function.comp_def, mul_one] using (h.2.2.2 (t+T)).comp t (D t)
+
+theorem fourth_translation_jet_iff (m v w j n u z l : ℝ → ℝ) (c d b T : ℝ)
+    (h : FourthSolution c d m v w j) (g : FourthSolution c d n u z l) :
+    (∀ t, m (t+T)=n t) ↔
+      m (b+T)=n b ∧ v (b+T)=u b ∧ w (b+T)=z b ∧ j (b+T)=l b := by
+  have H := fourth_solution_translate m v w j c d T h
+  constructor
+  · intro e
+    have em : (fun t => m (t+T)) = n := funext e
+    have ev : (fun t => v (t+T)) = u := by
+      funext t
+      have D := H.1 t
+      rw [em] at D
+      exact D.unique (g.1 t)
+    have ew : (fun t => w (t+T)) = z := by
+      funext t
+      have D := H.2.1 t
+      rw [ev] at D
+      exact D.unique (g.2.1 t)
+    have ej : (fun t => j (t+T)) = l := by
+      funext t
+      have D := H.2.2.1 t
+      rw [ew] at D
+      exact D.unique (g.2.2.1 t)
+    exact ⟨e b, congrFun ev b, congrFun ew b, congrFun ej b⟩
+  · rintro ⟨hm,hv,hw,hj⟩
+    have E := fourth_global_ivp_unique (fun t => m (t+T)) (fun t => v (t+T))
+      (fun t => w (t+T)) (fun t => j (t+T)) n u z l c d b
+      H.1 H.2.1 H.2.2.1 H.2.2.2 g.1 g.2.1 g.2.2.1 g.2.2.2 hm hv hw hj
+    exact congrFun E.1
+
+theorem fourth_period_iff_jet_return (m v w j : ℝ → ℝ) (c d b T : ℝ)
+    (h : FourthSolution c d m v w j) :
+    Function.Periodic m T ↔
+      m (b+T)=m b ∧ v (b+T)=v b ∧ w (b+T)=w b ∧ j (b+T)=j b :=
+  fourth_translation_jet_iff m v w j m v w j c d b T h h
+
+theorem fourth_periodic_full_jet (m v w j : ℝ → ℝ) (c d T : ℝ)
+    (h : FourthSolution c d m v w j) (hp : Function.Periodic m T) :
+    Function.Periodic v T ∧ Function.Periodic w T ∧ Function.Periodic j T := by
+  have E (t : ℝ) := (fourth_period_iff_jet_return m v w j c d t T h).mp hp
+  exact ⟨fun t => (E t).2.1, fun t => (E t).2.2.1, fun t => (E t).2.2.2⟩
+
+theorem fourth_periodic_frame (m v w j : ℝ → ℝ) (c d T k : ℝ)
+    (h : FourthSolution c d m v w j) (hp : Function.Periodic m T) :
+    Function.Periodic (fun t => m t*k^3+fourthP (m t) (w t) c*k) T ∧
+    Function.Periodic (fun t => -v t/2*k^2+fourthQ (m t) (v t) (j t) c) T ∧
+    Function.Periodic (fun t => k^4+(c-m t^2/2)*k^2+fourthR (m t) (v t) (w t) c d) T := by
+  obtain ⟨hv,hw,hj⟩ := fourth_periodic_full_jet m v w j c d T h hp
+  refine ⟨fun t => ?_, fun t => ?_, fun t => ?_⟩
+  · rw [hp t, hw t]
+  · rw [hp t, hv t, hj t]
+  · rw [hp t, hv t, hw t]
 
 end GLTRigidity
 
@@ -6901,3 +6968,9 @@ end GLTRigidity
 #print axioms GLTRigidity.fourth_crossing_excludes_quadratic
 #print axioms GLTRigidity.fourth_global_nonquadratic_family
 #print axioms GLTRigidity.fourth_crossing_excludes_friedmann_energy
+
+#print axioms GLTRigidity.fourth_solution_translate
+#print axioms GLTRigidity.fourth_translation_jet_iff
+#print axioms GLTRigidity.fourth_period_iff_jet_return
+#print axioms GLTRigidity.fourth_periodic_full_jet
+#print axioms GLTRigidity.fourth_periodic_frame
