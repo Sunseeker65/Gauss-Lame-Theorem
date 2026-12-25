@@ -6897,9 +6897,15 @@ theorem forced_reciprocal_unit (m v z : ℝ) (he : v^2+m^4-2*m=1) :
     ((m*z-z^3/4)/Real.sqrt (1+z^4/4+z^6/16))^2+
     ((-v*z^2/2)/Real.sqrt (1+z^4/4+z^6/16))^2+
     ((1-m^2*z^2/2)/Real.sqrt (1+z^4/4+z^6/16))^2=1 := by
-  simp only [div_pow, ← add_div]
-  rw [forced_reciprocal_norm m v z he, Real.sq_sqrt (forced_reciprocal_positive z).le]
-  exact div_self (ne_of_gt (forced_reciprocal_positive z))
+  let d := Real.sqrt (1+z^4/4+z^6/16)
+  change ((m*z-z^3/4)/d)^2+((-v*z^2/2)/d)^2+((1-m^2*z^2/2)/d)^2=1
+  calc
+    _ = ((m*z-z^3/4)^2+(-v*z^2/2)^2+(1-m^2*z^2/2)^2)/d^2 := by ring
+    _ = 1 := by
+      rw [forced_reciprocal_norm m v z he]
+      change (1+z^4/4+z^6/16)/(Real.sqrt (1+z^4/4+z^6/16))^2=1
+      rw [Real.sq_sqrt (forced_reciprocal_positive z).le]
+      exact div_self (ne_of_gt (forced_reciprocal_positive z))
 
 theorem forced_reciprocal_dynamics (m v : ℝ → ℝ) (z t : ℝ)
     (hm : HasDerivAt m (v t) t) (hv : HasDerivAt v (1-2*m t^3) t) :
@@ -6978,6 +6984,98 @@ theorem forced_smooth_periodic_counterexample :
   exact ⟨m,v,T,hT,h0,h1,hm,hv,he,pm,pv,forced_finite_smoothness m v hm hv,
     forced_excludes_friedmann m v hm hv he h0 h1,forcedCubicFrame m v T hm hv he pm pv,
     fun t => forced_cubic_global_primitive m v T hm hv he pm pv h0 t⟩
+
+
+-- R145: joint reciprocal regularity and exact normalized dynamics.
+abbrev RigiditySmoothOrder := ((⊤ : ENat) : WithTop ENat)
+
+theorem forced_infinite_smoothness (m v : ℝ → ℝ)
+    (hm : ∀ t, HasDerivAt m (v t) t) (hv : ∀ t, HasDerivAt v (1-2*m t^3) t) :
+    ContDiff ℝ RigiditySmoothOrder m ∧ ContDiff ℝ RigiditySmoothOrder v := by
+  constructor
+  · exact contDiff_iff_forall_nat_le.mpr (fun n _ => (forced_finite_smoothness m v hm hv n).1)
+  · exact contDiff_iff_forall_nat_le.mpr (fun n _ => (forced_finite_smoothness m v hm hv n).2)
+
+theorem forced_joint_reciprocal_smooth (m v : ℝ → ℝ)
+    (hm : ∀ t, HasDerivAt m (v t) t) (hv : ∀ t, HasDerivAt v (1-2*m t^3) t) :
+    ContDiff ℝ RigiditySmoothOrder (fun p : ℝ × ℝ => m p.2*p.1-p.1^3/4) ∧
+    ContDiff ℝ RigiditySmoothOrder (fun p : ℝ × ℝ => -v p.2*p.1^2/2) ∧
+    ContDiff ℝ RigiditySmoothOrder (fun p : ℝ × ℝ => 1-m p.2^2*p.1^2/2) := by
+  obtain ⟨a,b⟩ := forced_infinite_smoothness m v hm hv
+  have A := a.comp (contDiff_snd : ContDiff ℝ RigiditySmoothOrder (Prod.snd : ℝ × ℝ → ℝ))
+  have B := b.comp (contDiff_snd : ContDiff ℝ RigiditySmoothOrder (Prod.snd : ℝ × ℝ → ℝ))
+  exact ⟨(A.mul contDiff_fst).sub ((contDiff_fst.pow 3).div_const 4),
+    (B.neg.mul (contDiff_fst.pow 2)).div_const 2,
+    contDiff_const.sub (((A.pow 2).mul (contDiff_fst.pow 2)).div_const 2)⟩
+
+theorem forced_joint_radius_smooth :
+    ContDiff ℝ RigiditySmoothOrder (fun p : ℝ × ℝ => Real.sqrt (1+p.1^4/4+p.1^6/16)) := by
+  have H : ContDiff ℝ RigiditySmoothOrder (fun p : ℝ × ℝ => 1+p.1^4/4+p.1^6/16) :=
+    (contDiff_const.add ((contDiff_fst.pow 4).div_const 4)).add ((contDiff_fst.pow 6).div_const 16)
+  exact H.sqrt (fun p => ne_of_gt (forced_reciprocal_positive p.1))
+
+theorem forced_joint_normalized_smooth (m v : ℝ → ℝ)
+    (hm : ∀ t, HasDerivAt m (v t) t) (hv : ∀ t, HasDerivAt v (1-2*m t^3) t) :
+    ContDiff ℝ RigiditySmoothOrder (fun p : ℝ × ℝ => (m p.2*p.1-p.1^3/4)/Real.sqrt (1+p.1^4/4+p.1^6/16)) ∧
+    ContDiff ℝ RigiditySmoothOrder (fun p : ℝ × ℝ => (-v p.2*p.1^2/2)/Real.sqrt (1+p.1^4/4+p.1^6/16)) ∧
+    ContDiff ℝ RigiditySmoothOrder (fun p : ℝ × ℝ => (1-m p.2^2*p.1^2/2)/Real.sqrt (1+p.1^4/4+p.1^6/16)) := by
+  obtain ⟨a,b,c⟩ := forced_joint_reciprocal_smooth m v hm hv
+  have h (p : ℝ × ℝ) : Real.sqrt (1+p.1^4/4+p.1^6/16) ≠ 0 :=
+    ne_of_gt (Real.sqrt_pos.2 (forced_reciprocal_positive p.1))
+  exact ⟨a.div forced_joint_radius_smooth h,b.div forced_joint_radius_smooth h,c.div forced_joint_radius_smooth h⟩
+
+theorem forced_reciprocal_tail (m : ℝ → ℝ) (hm : Continuous m) :
+    ∃ g : ℝ × ℝ → ℝ, Continuous g ∧ ∀ p, 1-m p.2^2*p.1^2/2=1+p.1*g p := by
+  refine ⟨fun p => -m p.2^2*p.1/2, (((hm.comp continuous_snd).pow 2).neg.mul continuous_fst).div_const 2, ?_⟩
+  intro p
+  ring
+
+theorem forced_reciprocal_exact (m v : ℝ → ℝ) (z t : ℝ)
+    (hm : HasDerivAt m (v t) t) (hv : HasDerivAt v (1-2*m t^3) t) :
+    HasDerivAt (fun s => (m s*z-z^3/4)/Real.sqrt (1+z^4/4+z^6/16)) (v t*z/Real.sqrt (1+z^4/4+z^6/16)) t ∧
+    HasDerivAt (fun s => (-v s*z^2/2)/Real.sqrt (1+z^4/4+z^6/16)) (-(1-2*m t^3)*z^2/2/Real.sqrt (1+z^4/4+z^6/16)) t ∧
+    HasDerivAt (fun s => (1-m s^2*z^2/2)/Real.sqrt (1+z^4/4+z^6/16)) (-m t*v t*z^2/Real.sqrt (1+z^4/4+z^6/16)) t := by
+  obtain ⟨a,b,c⟩ := forced_reciprocal_dynamics m v z t hm hv
+  exact ⟨a.div_const _,b.div_const _,c.div_const _⟩
+
+theorem forced_reciprocal_desingularized (m v z : ℝ) :
+    z*(v*z) = -2*(-v*z^2/2) ∧
+    z*(-(1-2*m^3)*z^2/2)=2*(m*z-z^3/4)-2*z*m*(1-m^2*z^2/2) ∧
+    -m*v*z^2=2*m*(-v*z^2/2) := by
+  exact ⟨by ring,by ring,by ring⟩
+
+theorem forced_reciprocal_normalized_desingularized (m v z : ℝ) :
+    let d := Real.sqrt (1+z^4/4+z^6/16)
+    z*(v*z/d) = -2*((-v*z^2/2)/d) ∧
+    z*(-(1-2*m^3)*z^2/2/d)=2*((m*z-z^3/4)/d)-2*z*m*((1-m^2*z^2/2)/d) ∧
+    -m*v*z^2/d=2*m*((-v*z^2/2)/d) := by
+  dsimp only
+  exact ⟨by ring,by ring,by ring⟩
+
+theorem forced_reciprocal_uniform_longitudinal (m v : ℝ → ℝ)
+    (he : ∀ t, v t^2+m t^4-2*m t=1) (z t : ℝ) (hz : |z| ≤ 1/2) :
+    1/2 ≤ 1-m t^2*z^2/2 := by
+  have H := (forced_bounds m v he t).1
+  have A : m t^2 ≤ 4 := by
+    rw [← sq_abs]
+    nlinarith [abs_nonneg (m t)]
+  have B : z^2 ≤ 1/4 := by
+    rw [← sq_abs]
+    nlinarith [abs_nonneg z]
+  have C := mul_le_mul A B (sq_nonneg z) (by norm_num : (0:ℝ) ≤ 4)
+  linarith
+
+theorem forced_reciprocal_radius_defect (z : ℝ) :
+    0 ≤ Real.sqrt (1+z^4/4+z^6/16)-1 ∧
+    (Real.sqrt (1+z^4/4+z^6/16)-1)*(Real.sqrt (1+z^4/4+z^6/16)+1)=z^4/4+z^6/16 := by
+  refine ⟨sub_nonneg.mpr (forced_reciprocal_radius z),?_⟩
+  nlinarith [Real.sq_sqrt (forced_reciprocal_positive z).le]
+
+theorem forced_reciprocal_radius_defect_bound (z : ℝ) :
+    Real.sqrt (1+z^4/4+z^6/16)-1 ≤ z^4/4+z^6/16 := by
+  obtain ⟨h,e⟩ := forced_reciprocal_radius_defect z
+  have H := mul_nonneg h (Real.sqrt_nonneg (1+z^4/4+z^6/16))
+  nlinarith
 
 end GLTRigidity
 
@@ -7659,3 +7757,15 @@ end GLTRigidity
 #print axioms GLTRigidity.forced_reciprocal_radius_scaling
 #print axioms GLTRigidity.forced_reciprocal_projector_match
 #print axioms GLTRigidity.forced_smooth_periodic_counterexample
+
+#print axioms GLTRigidity.forced_infinite_smoothness
+#print axioms GLTRigidity.forced_joint_reciprocal_smooth
+#print axioms GLTRigidity.forced_joint_radius_smooth
+#print axioms GLTRigidity.forced_joint_normalized_smooth
+#print axioms GLTRigidity.forced_reciprocal_tail
+#print axioms GLTRigidity.forced_reciprocal_exact
+#print axioms GLTRigidity.forced_reciprocal_desingularized
+#print axioms GLTRigidity.forced_reciprocal_normalized_desingularized
+#print axioms GLTRigidity.forced_reciprocal_uniform_longitudinal
+#print axioms GLTRigidity.forced_reciprocal_radius_defect
+#print axioms GLTRigidity.forced_reciprocal_radius_defect_bound
