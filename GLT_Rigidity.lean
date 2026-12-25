@@ -6768,13 +6768,13 @@ theorem bloch_unit_periodic_dynamics {M : ℝ → ℝ} {T : ℝ}
       _ = 1 := by rw [H, ← hd2]; exact div_self (pow_ne_zero 2 hd)
   · intro t
     have H := ((I.exact_bloch k t).1).div_const d
-    convert H using 1 <;> ring
+    convert H using 1 ; ring
   · intro t
     have H := ((I.exact_bloch k t).2.1).div_const d
-    convert H using 1 <;> ring
+    convert H using 1 ; ring
   · intro t
     have H := ((I.exact_bloch k t).2.2).div_const d
-    convert H using 1 <;> ring
+    convert H using 1 ; ring
 
 theorem bloch_unit_projector_entries (p q r : ℝ) (h : p^2+q^2+r^2=1) :
     (1+r)/2+(1-r)/2=1 ∧
@@ -6811,6 +6811,58 @@ theorem forced_periodic_unit_counterexample :
         (∀ t, HasDerivAt r (2*m t*q t) t)) := by
   obtain ⟨m,v,T,hT,h0,h1,hm,hp,hn,I,_⟩ := forced_periodic_global_counterexample
   exact ⟨m,v,T,hT,h0,h1,hm,hp,hn,fun k => bloch_unit_periodic_dynamics I k⟩
+
+-- R141: smoothness bootstrap and quantitative ultraviolet control.
+theorem forced_finite_smoothness (m v : ℝ → ℝ)
+    (hm : ∀ t, HasDerivAt m (v t) t)
+    (hv : ∀ t, HasDerivAt v (1-2*m t^3) t) (n : ℕ) :
+    ContDiff ℝ n m ∧ ContDiff ℝ n v := by
+  have dm : Differentiable ℝ m := fun t => (hm t).differentiableAt
+  have dv : Differentiable ℝ v := fun t => (hv t).differentiableAt
+  have em : deriv m = v := funext fun t => (hm t).deriv
+  have ev : deriv v = (fun t => 1-2*m t^3) := funext fun t => (hv t).deriv
+  induction n with
+  | zero => exact ⟨contDiff_zero.mpr dm.continuous, contDiff_zero.mpr dv.continuous⟩
+  | succ n ih =>
+    have H : ContDiff ℝ n (fun t => 1-2*m t^3) :=
+      contDiff_const.sub (contDiff_const.mul (ih.1.pow 3))
+    simp only [Nat.cast_succ]
+    exact ⟨contDiff_succ_iff_deriv.mpr ⟨dm, em.symm ▸ ih.2⟩,
+      contDiff_succ_iff_deriv.mpr ⟨dv, ev.symm ▸ H⟩⟩
+
+theorem forced_uv_denominator (k : ℝ) (hk : 1 ≤ k) :
+    k^3 ≤ Real.sqrt (k^6+k^2/4+1/16) := by
+  have h : 0 ≤ k^6+k^2/4+1/16 := (forced_cubic_positive k).le
+  have hs := Real.sq_sqrt h
+  have hd := Real.sqrt_nonneg (k^6+k^2/4+1/16)
+  have hk3 : 0 ≤ k^3 := pow_nonneg (by linarith) _
+  by_contra! hn
+  have H := mul_pos (sub_pos.mpr hn) (show 0 < k^3+Real.sqrt (k^6+k^2/4+1/16) from add_pos_of_pos_of_nonneg (pow_pos (by linarith : 0 < k) 3) hd)
+  nlinarith [sq_nonneg k]
+
+theorem forced_uv_transverse (m v k : ℝ) (hk : 1 ≤ k) :
+    |(m*k^2-1/4)/Real.sqrt (k^6+k^2/4+1/16)| ≤ (|m|+1/4)/k ∧
+    |(-v*k/2)/Real.sqrt (k^6+k^2/4+1/16)| ≤ |v|/(2*k^2) := by
+  let d := Real.sqrt (k^6+k^2/4+1/16)
+  have hd : 0 < d := Real.sqrt_pos.2 (forced_cubic_positive k)
+  have hdk : k^3 ≤ d := forced_uv_denominator k hk
+  have kp : 0 < k := by linarith
+  have k2 : 1 ≤ k^2 := by nlinarith
+  constructor
+  · change |(m*k^2-1/4)/d| ≤ _
+    rw [abs_div, abs_of_pos hd]
+    apply (div_le_div_iff₀ hd kp).2
+    have H := abs_sub (m*k^2) (1/4 : ℝ)
+    rw [abs_mul, abs_of_nonneg (sq_nonneg k), abs_of_nonneg (by norm_num : (0:ℝ) ≤ 1/4)] at H
+    have A := mul_le_mul_of_nonneg_right H kp.le
+    have B := mul_le_mul_of_nonneg_left hdk (show 0 ≤ |m|+1/4 from by positivity)
+    have C := mul_nonneg (show 0 ≤ k^2-1 from by linarith) kp.le
+    nlinarith
+  · change |(-v*k/2)/d| ≤ _
+    rw [abs_div, abs_of_pos hd, abs_div, abs_mul, abs_neg, abs_of_pos kp, abs_of_nonneg (by norm_num : (0:ℝ) ≤ 2)]
+    apply (div_le_div_iff₀ hd (show 0 < 2*k^2 from by positivity)).2
+    have H := mul_le_mul_of_nonneg_left hdk (abs_nonneg v)
+    nlinarith
 
 end GLTRigidity
 
@@ -7475,3 +7527,7 @@ end GLTRigidity
 #print axioms GLTRigidity.bloch_unit_projector_entries
 #print axioms GLTRigidity.bloch_unit_projector_dynamics
 #print axioms GLTRigidity.forced_periodic_unit_counterexample
+
+#print axioms GLTRigidity.forced_finite_smoothness
+#print axioms GLTRigidity.forced_uv_denominator
+#print axioms GLTRigidity.forced_uv_transverse
