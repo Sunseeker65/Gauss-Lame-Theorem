@@ -7225,11 +7225,101 @@ theorem adiabatic_jet_third_transverse (m v : ℝ → ℝ) (A : RigidityAdiabati
     funext s
     rw [(adiabatic_jet_second m A s).2.1,(hm s).deriv]
   constructor
-  · rw [show (3:ℕ)=2+1 by rfl,A.xstep,hy,(adiabatic_jet_second m A t).2.2,
-      (((hv t).neg).div_const 2).deriv]
+  · have hd : deriv (A.y 2) t = -(1-2*m t^3)/2 := by
+      rw [hy]
+      exact (((hv t).neg).div_const 2).deriv
+    rw [show (3:ℕ)=2+1 by rfl,A.xstep,hd,(adiabatic_jet_second m A t).2.2]
     ring
   · rw [show (3:ℕ)=2+1 by rfl,A.ystep,hx]
     simp
+
+
+-- R150: constructive polynomial approximation of the exact reciprocal normalization.
+noncomputable def rigidityNewton (D : ℝ) : ℕ → ℝ
+  | 0 => 1
+  | n+1 => rigidityNewton D n * (1+(1-D*(rigidityNewton D n)^2)/2)
+
+theorem rigidity_newton_defect (D p : ℝ) :
+    1-D*(p*(1+(1-D*p^2)/2))^2 = (1-D*p^2)^2*(3+(1-D*p^2))/4 := by
+  ring
+
+theorem rigidity_newton_step_bound (D p : ℝ) (h : |1-D*p^2| ≤ 1) :
+    |1-D*(p*(1+(1-D*p^2)/2))^2| ≤ |1-D*p^2|^2 := by
+  rw [rigidity_newton_defect,abs_div,abs_mul,abs_pow]
+  have he := abs_le.mp h
+  have hq : |3+(1-D*p^2)| ≤ 4 := abs_le.mpr ⟨by linarith [he.1],by linarith [he.2]⟩
+  rw [show |(4:ℝ)|=4 by norm_num]
+  apply (div_le_iff₀ (by norm_num : (0:ℝ)<4)).2
+  exact mul_le_mul_of_nonneg_left hq (sq_nonneg _)
+
+theorem rigidity_newton_all_orders (D : ℝ) (h : |1-D| ≤ 1) (n : ℕ) :
+    |1-D*(rigidityNewton D n)^2| ≤ |1-D|^(2^n) := by
+  induction n with
+  | zero => simp [rigidityNewton]
+  | succ n ih =>
+    simp only [rigidityNewton]
+    have hb : |1-D|^(2^n) ≤ 1 := pow_le_one₀ (abs_nonneg _) h
+    calc
+      _ ≤ |1-D*(rigidityNewton D n)^2|^2 := rigidity_newton_step_bound D _ (ih.trans hb)
+      _ ≤ (|1-D|^(2^n))^2 := pow_le_pow_left₀ (abs_nonneg _) ih 2
+      _ = _ := by rw [← pow_mul,pow_succ]
+
+theorem rigidity_newton_positive (D : ℝ) (h : |1-D| ≤ 1) (n : ℕ) :
+    0 < rigidityNewton D n := by
+  induction n with
+  | zero => norm_num [rigidityNewton]
+  | succ n ih =>
+    simp only [rigidityNewton]
+    have hb : |1-D|^(2^n) ≤ 1 := pow_le_one₀ (abs_nonneg _) h
+    have he := (abs_le.mp ((rigidity_newton_all_orders D h n).trans hb)).1
+    exact mul_pos ih (by linarith)
+
+theorem rigidity_newton_inverse_error (D : ℝ) (hD : 1 ≤ D) (h : |1-D| ≤ 1) (n : ℕ) :
+    |rigidityNewton D n-(Real.sqrt D)⁻¹| ≤ |1-D|^(2^n) := by
+  have hd : 0 < Real.sqrt D := Real.sqrt_pos.2 (by linarith)
+  have hs : (Real.sqrt D)^2 = D := Real.sq_sqrt (by linarith)
+  have h1 : 1 ≤ Real.sqrt D := by nlinarith [Real.sqrt_nonneg D]
+  have hp := rigidity_newton_positive D h n
+  have he := rigidity_newton_all_orders D h n
+  have eq : (rigidityNewton D n-(Real.sqrt D)⁻¹)*(D*rigidityNewton D n+Real.sqrt D) =
+      -(1-D*(rigidityNewton D n)^2) := by
+    field_simp [ne_of_gt hd]
+    nlinarith [hs]
+  have hf : 1 ≤ D*rigidityNewton D n+Real.sqrt D := by
+    linarith [mul_nonneg (show 0 ≤ D by linarith) hp.le]
+  have hh := congrArg abs eq
+  rw [abs_mul,abs_of_nonneg (show 0 ≤ D*rigidityNewton D n+Real.sqrt D by linarith),abs_neg] at hh
+  calc
+    _ ≤ |rigidityNewton D n-(Real.sqrt D)⁻¹|*(D*rigidityNewton D n+Real.sqrt D) := by
+      simpa only [mul_one] using mul_le_mul_of_nonneg_left hf (abs_nonneg (rigidityNewton D n-(Real.sqrt D)⁻¹))
+    _ = _ := hh
+    _ ≤ _ := he
+
+theorem forced_newton_reciprocal_error (z : ℝ) (hz : |z| ≤ 1) (n : ℕ) :
+    |rigidityNewton (1+z^4/4+z^6/16) n-(Real.sqrt (1+z^4/4+z^6/16))⁻¹| ≤
+      |z|^(4*2^n) := by
+  have h4 : |z|^4 ≤ 1 := pow_le_one₀ (abs_nonneg _) hz
+  have h2 : |z|^2 ≤ 1 := pow_le_one₀ (abs_nonneg _) hz
+  have h6 : |z|^6 ≤ |z|^4 := by
+    rw [show (6:ℕ)=4+2 by decide,pow_add]
+    simpa only [mul_one] using mul_le_mul_of_nonneg_left h2 (pow_nonneg (abs_nonneg z) 4)
+  have e4 : |z|^4=z^4 := by rw [show (4:ℕ)=2*2 by decide,pow_mul,pow_mul,sq_abs]
+  have e6 : |z|^6=z^6 := by rw [show (6:ℕ)=2*3 by decide,pow_mul,pow_mul,sq_abs]
+  have hD : 1 ≤ 1+z^4/4+z^6/16 := by nlinarith [show 0 ≤ z^4 by positivity, show 0 ≤ z^6 by positivity]
+  have hb : |1-(1+z^4/4+z^6/16)| ≤ |z|^4 := by
+    rw [abs_of_nonpos (by linarith [hD]),e4]
+    rw [e4,e6] at h6
+    nlinarith [show 0 ≤ z^4 by positivity]
+  calc
+    _ ≤ |1-(1+z^4/4+z^6/16)|^(2^n) := rigidity_newton_inverse_error _ hD (hb.trans h4) n
+    _ ≤ (|z|^4)^(2^n) := pow_le_pow_left₀ (abs_nonneg _) hb _
+    _ = _ := (pow_mul _ _ _).symm
+
+theorem forced_newton_component_error (z u : ℝ) (hz : |z| ≤ 1) (n : ℕ) :
+    |u*rigidityNewton (1+z^4/4+z^6/16) n-u/Real.sqrt (1+z^4/4+z^6/16)| ≤
+      |u|*|z|^(4*2^n) := by
+  rw [div_eq_mul_inv,← mul_sub,abs_mul]
+  exact mul_le_mul_of_nonneg_left (forced_newton_reciprocal_error z hz n) (abs_nonneg u)
 
 end GLTRigidity
 
@@ -7931,3 +8021,11 @@ end GLTRigidity
 #print axioms GLTRigidity.adiabatic_jet_first
 #print axioms GLTRigidity.adiabatic_jet_second
 #print axioms GLTRigidity.adiabatic_jet_third_transverse
+
+#print axioms GLTRigidity.rigidity_newton_defect
+#print axioms GLTRigidity.rigidity_newton_step_bound
+#print axioms GLTRigidity.rigidity_newton_all_orders
+#print axioms GLTRigidity.rigidity_newton_positive
+#print axioms GLTRigidity.rigidity_newton_inverse_error
+#print axioms GLTRigidity.forced_newton_reciprocal_error
+#print axioms GLTRigidity.forced_newton_component_error
