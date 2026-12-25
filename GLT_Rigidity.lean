@@ -6355,16 +6355,31 @@ theorem fourth_solution_reflect (m v w j : ℝ → ℝ) (c d a : ℝ)
     FourthSolution c d (fun t => m (a-t)) (fun t => -v (a-t))
       (fun t => w (a-t)) (fun t => -j (a-t)) := by
   have D (t : ℝ) : HasDerivAt (fun u : ℝ => a-u) (-1) t := by
-    simpa using (hasDerivAt_const t a).sub (hasDerivAt_id t)
+    have H := (hasDerivAt_const t a).sub (hasDerivAt_id t)
+    change HasDerivAt (fun u : ℝ => a-u) (0-1) t at H
+    rw [zero_sub] at H
+    exact H
   refine ⟨fun t => ?_, fun t => ?_, fun t => ?_, fun t => ?_⟩
   · have H := (h.1 (a-t)).comp t (D t)
-    simpa only [Function.comp_def, mul_neg_one, neg_neg] using H
+    change HasDerivAt (fun u : ℝ => m (a-u)) (v (a-t) * (-1)) t at H
+    rw [mul_neg_one] at H
+    exact H
   · have H := ((h.2.1 (a-t)).comp t (D t)).neg
-    simpa only [Function.comp_def, mul_neg_one, neg_neg] using H
+    change HasDerivAt (fun u : ℝ => -v (a-u)) (-(w (a-t) * (-1))) t at H
+    rw [mul_neg_one, neg_neg] at H
+    exact H
   · have H := (h.2.2.1 (a-t)).comp t (D t)
-    simpa only [Function.comp_def, mul_neg_one, neg_neg] using H
+    change HasDerivAt (fun u : ℝ => w (a-u)) (j (a-t) * (-1)) t at H
+    rw [mul_neg_one] at H
+    exact H
   · have H := ((h.2.2.2 (a-t)).comp t (D t)).neg
-    simpa only [Function.comp_def, mul_neg, mul_one, neg_neg, fourth_flow_reversal] using H
+    change HasDerivAt (fun u : ℝ => -j (a-u))
+      (-(fourthFlow (m (a-t)) (v (a-t)) (w (a-t)) c d * (-1))) t at H
+    rw [mul_neg_one, neg_neg] at H
+    change HasDerivAt (fun u : ℝ => -j (a-u))
+      (fourthFlow (m (a-t)) (-v (a-t)) (w (a-t)) c d) t
+    rw [fourth_flow_reversal]
+    exact H
 
 theorem fourth_reflection_at_rest (m v w j : ℝ → ℝ) (c d b : ℝ)
     (h : FourthSolution c d m v w j) (hv : v b = 0) (hj : j b = 0) :
