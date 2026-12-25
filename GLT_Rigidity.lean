@@ -6467,10 +6467,15 @@ theorem forced_level_transport (f : ℝ → ℝ × ℝ) (a b : ℝ) (hab : a < b
     (h : ∀ t ∈ Icc a b, HasDerivAt f (forcedField (f t)) t) :
     f a ∈ {p | forcedEnergy p = 1} ↔ f b ∈ {p | forcedEnergy p = 1} := by
   have E : forcedEnergy (f a) = forcedEnergy (f b) := by
+    have D (t : ℝ) (ht : t ∈ Icc a b) :
+        HasDerivAt (fun s => forcedEnergy (f s)) 0 t := by
+      exact forced_energy_derivative (fun s => (f s).1) (fun s => (f s).2) t
+        (forced_components f t (h t ht)).1 (forced_components f t (h t ht)).2
     apply rigidity_interval_const (fun t => forcedEnergy (f t)) a b hab
-    intro t ht
-    have D := forced_components f t (h t ht)
-    exact forced_energy_derivative (fun s => (f s).1) (fun s => (f s).2) t D.1 D.2
+    · intro t ht
+      exact (D t ht).continuousAt.continuousWithinAt
+    · intro t ht
+      exact D t ⟨le_of_lt ht.1, le_of_lt ht.2⟩
   change forcedEnergy (f a) = 1 ↔ forcedEnergy (f b) = 1
   rw [E]
 
@@ -6528,8 +6533,13 @@ theorem forced_fourth_embedding (m v : ℝ → ℝ)
       all_goals ring
     have eq : -12*m t*v t^2-6*m t^2*(1-2*m t^3) =
         fourthFlow (m t) (v t) (1-2*m t^3) 0 (1/8) := by
-      unfold fourthFlow
-      linear_combination -2*m t * he t
+      have hz : v t^2+m t^4-2*m t-1 = 0 := sub_eq_zero.mpr (he t)
+      calc
+        _ = fourthFlow (m t) (v t) (1-2*m t^3) 0 (1/8) +
+            (-2*m t)*(v t^2+m t^4-2*m t-1) := by
+              unfold fourthFlow
+              ring
+        _ = _ := by rw [hz, mul_zero, add_zero]
     rw [eq] at H'
     exact H'
 
