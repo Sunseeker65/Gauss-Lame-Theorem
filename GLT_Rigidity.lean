@@ -6636,6 +6636,105 @@ theorem forced_cubic_periodic_certificate (m v : ℝ → ℝ) (a b : ℝ)
     forcedCubicFrame m v T hm hv he pm pv,
     fun t => forced_cubic_global_primitive m v T hm hv he pm pv h0 t⟩
 
+-- R138: unconditional turning points and periodic realization.
+theorem forced_slope (f g : ℝ → ℝ) (a b : ℝ) (hab : a < b)
+    (h : ∀ t, HasDerivAt f (g t) t) :
+    ∃ t ∈ Ioo a b, f b-f a=g t*(b-a) := by
+  have hc : Continuous f := continuous_iff_continuousAt.mpr (fun t => (h t).continuousAt)
+  obtain ⟨t,ht,hs⟩ := exists_deriv_eq_slope f hab hc.continuousOn
+    (fun t _ => (h t).differentiableAt.differentiableWithinAt)
+  rw [(h t).deriv] at hs
+  exact ⟨t,ht,((eq_div_iff (ne_of_gt (sub_pos.mpr hab))).mp hs).symm⟩
+
+theorem forced_bounds (m v : ℝ → ℝ) (he : ∀ t, v t^2+m t^4-2*m t=1) (t : ℝ) :
+    |m t| ≤ 2 ∧ |v t| ≤ 2 := by
+  have H : m t^2+v t^2 ≤ 3 := by
+    nlinarith [he t, sq_nonneg (m t^2-1), sq_nonneg (m t-1)]
+  exact ⟨abs_le.mpr ⟨by nlinarith [sq_nonneg (v t)], by nlinarith [sq_nonneg (v t)]⟩,
+    abs_le.mpr ⟨by nlinarith [sq_nonneg (m t)], by nlinarith [sq_nonneg (m t)]⟩⟩
+
+theorem forced_forward_rest (m v : ℝ → ℝ)
+    (hm : ∀ t, HasDerivAt m (v t) t)
+    (hv : ∀ t, HasDerivAt v (1-2*m t^3) t)
+    (he : ∀ t, v t^2+m t^4-2*m t=1) (h0 : m 0=0) (h1 : v 0=1) :
+    ∃ b : ℝ, 0 < b ∧ v b=0 := by
+  by_contra! hn
+  have hc : Continuous v := continuous_iff_continuousAt.mpr (fun t => (hv t).continuousAt)
+  have hp (t : ℝ) (ht : 0 < t) : 0 < v t := by
+    by_contra! h
+    obtain ⟨r,hr,hz⟩ := intermediate_value_Icc' ht.le hc.continuousOn
+      (show (0:ℝ) ∈ Icc (v t) (v 0) from ⟨h,by rw [h1]; norm_num⟩)
+    have hrp : 0 < r := by
+      by_contra! hh
+      have e : r=0 := le_antisymm hh hr.1
+      rw [e,h1] at hz
+      norm_num at hz
+    exact hn r hrp hz
+  have inc (a b : ℝ) (ha : 0 ≤ a) (hab : a < b) : m a < m b := by
+    obtain ⟨t,ht,hs⟩ := forced_slope m v a b hab hm
+    have H := mul_pos (hp t (lt_of_le_of_lt ha ht.1)) (sub_pos.mpr hab)
+    linarith
+  have reach : ∃ a : ℝ, 0 < a ∧ 1 ≤ m a := by
+    by_contra! h
+    obtain ⟨t,ht,hs⟩ := forced_slope m v 0 2 (by norm_num) hm
+    have hmpos := inc 0 t le_rfl ht.1
+    rw [h0] at hmpos hs
+    have hmt := h t ht.1
+    have hsquare : m t^2 ≤ 1 := by nlinarith
+    have hfour : m t^4 ≤ m t^2 := by nlinarith [mul_nonneg (sq_nonneg (m t)) (sub_nonneg.mpr hsquare)]
+    have hvpos := hp t ht.1
+    have hvone : 1 ≤ v t := by nlinarith [he t]
+    have H := h 2 (by norm_num)
+    linarith
+  obtain ⟨a,ha,hma⟩ := reach
+  obtain ⟨t,ht,hs⟩ := forced_slope v (fun s => 1-2*m s^3) a (a+3) (by linarith) hv
+  have hmt : 1 ≤ m t := hma.trans (inc a t ha.le ht.1).le
+  have hcub : 1 ≤ m t^3 := by nlinarith [mul_nonneg (sub_nonneg.mpr hmt) (sq_nonneg (m t)), sq_nonneg (m t-1)]
+  have hb := (abs_le.mp (forced_bounds m v he a).2).2
+  have hvp := hp (a+3) (by linarith)
+  have hd : a+3-a=3 := by ring
+  rw [hd] at hs
+  linarith
+
+theorem forced_backward_rest (m v : ℝ → ℝ)
+    (hm : ∀ t, HasDerivAt m (v t) t)
+    (hv : ∀ t, HasDerivAt v (1-2*m t^3) t) (h0 : m 0=0) (h1 : v 0=1) :
+    ∃ a : ℝ, a < 0 ∧ v a=0 := by
+  by_contra! hn
+  have hc : Continuous v := continuous_iff_continuousAt.mpr (fun t => (hv t).continuousAt)
+  have hp (t : ℝ) (ht : t < 0) : 0 < v t := by
+    by_contra! h
+    obtain ⟨r,hr,hz⟩ := intermediate_value_Icc ht.le hc.continuousOn
+      (show (0:ℝ) ∈ Icc (v t) (v 0) from ⟨h,by rw [h1]; norm_num⟩)
+    have hrn : r < 0 := by
+      by_contra! hh
+      have e : r=0 := le_antisymm hr.2 hh
+      rw [e,h1] at hz
+      norm_num at hz
+    exact hn r hrn hz
+  have mn (t : ℝ) (ht : t < 0) : m t < 0 := by
+    obtain ⟨r,hr,hs⟩ := forced_slope m v t 0 ht hm
+    have H := mul_pos (hp r hr.2) (sub_pos.mpr ht)
+    rw [h0] at hs
+    linarith
+  obtain ⟨t,ht,hs⟩ := forced_slope v (fun s => 1-2*m s^3) (-2) 0 (by norm_num) hv
+  have H : m t^3 ≤ 0 := by nlinarith [mul_nonpos_of_nonpos_of_nonneg (mn t ht.2).le (sq_nonneg (m t))]
+  have hp' := hp (-2) (by norm_num)
+  rw [h1] at hs
+  norm_num at hs
+  linarith
+
+theorem forced_periodic_global_counterexample :
+    ∃ m v : ℝ → ℝ, ∃ T : ℝ, 0 < T ∧ m 0=0 ∧ v 0=1 ∧
+      (∀ t, HasDerivAt m (v t) t) ∧ Function.Periodic m T ∧
+      (¬ ∃ C K L : ℝ, ∀ t, v t^2=C-K*m t^2-L*m t^4) ∧
+      ∃ I : RigidityBlochInvariant m T, ∀ t, PrimitiveBlochTriple (I.P t) (I.Q t) (I.R t) := by
+  obtain ⟨m,v,h0,h1,hm,hv,he⟩ := forced_global_crossing
+  obtain ⟨a,ha,hva⟩ := forced_backward_rest m v hm hv h0 h1
+  obtain ⟨b,hb,hvb⟩ := forced_forward_rest m v hm hv he h0 h1
+  obtain ⟨T,hT,hp,hn,I,hI⟩ := forced_cubic_periodic_certificate m v a b hm hv he h0 h1 (ha.trans hb) hva hvb
+  exact ⟨m,v,T,hT,h0,h1,hm,hp,hn,I,hI⟩
+
 end GLTRigidity
 
 #print axioms GLTRigidity.kdv_energy_forward
@@ -7288,3 +7387,9 @@ end GLTRigidity
 #print axioms GLTRigidity.forced_rest_period
 #print axioms GLTRigidity.forced_cubic_global_primitive
 #print axioms GLTRigidity.forced_cubic_periodic_certificate
+
+#print axioms GLTRigidity.forced_slope
+#print axioms GLTRigidity.forced_bounds
+#print axioms GLTRigidity.forced_forward_rest
+#print axioms GLTRigidity.forced_backward_rest
+#print axioms GLTRigidity.forced_periodic_global_counterexample
