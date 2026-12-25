@@ -7095,8 +7095,7 @@ noncomputable def forcedNormalizedInvariant (m v : ℝ → ℝ) (T : ℝ)
     (pm : Function.Periodic m T) (pv : Function.Periodic v T) :
     RigidityNormalizedInvariant m T := by
   obtain ⟨hs,ht⟩ := forced_infinite_smoothness m v hm hv
-  refine { inv := forcedCubicFrame m v T hm hv he pm pv, d := 3,
-    degree_le := ?_, leading := ?_, coeff_smooth := ?_ }
+  refine ⟨forcedCubicFrame m v T hm hv he pm pv, 3, ?_, ?_, ?_⟩
   · intro t
     change (Polynomial.C (m t)*Polynomial.X^2-Polynomial.C (1/4)).natDegree ≤ 3 ∧
       (Polynomial.C (-v t/2)*Polynomial.X).natDegree ≤ 3 ∧
@@ -7840,6 +7839,5 @@ end GLTRigidity
 #print axioms GLTRigidity.forced_reciprocal_radius_defect
 #print axioms GLTRigidity.forced_reciprocal_radius_defect_bound
 
-#print axioms GLTRigidity.forcedNormalizedInvariant
 #print axioms GLTRigidity.forced_normalized_nonfriedmann
 #print axioms GLTRigidity.forced_admissible_nonfriedmann_of_transfer
