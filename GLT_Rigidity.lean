@@ -5897,6 +5897,43 @@ theorem bloch_pointwise_jet_inverse {M : ℝ → ℝ} {T : ℝ}
   exact bloch_inverse_two_channels (M t) k ((I.P t).eval k) ((I.Q t).eval k)
     ((I.R t).eval k) dq dr h (hq.unique d) (hr.unique e)
 
+-- Explicit interface to the global ODE existence theorem. No axiom is introduced.
+def FourthSolution (c d : ℝ) (m v w j : ℝ → ℝ) : Prop :=
+  (∀ t, HasDerivAt m (v t) t) ∧ (∀ t, HasDerivAt v (w t) t) ∧
+  (∀ t, HasDerivAt w (j t) t) ∧
+  (∀ t, HasDerivAt j (fourthFlow (m t) (v t) (w t) c d) t)
+
+def FourthGlobalExistence : Prop :=
+  ∀ c d b x y z l : ℝ, ∃ m v w j : ℝ → ℝ,
+    FourthSolution c d m v w j ∧ m b=x ∧ v b=y ∧ w b=z ∧ j b=l
+
+theorem fourth_global_wellposed_of_existence (hex : FourthGlobalExistence)
+    (c d b x y z l : ℝ) :
+    ∃ m v w j : ℝ → ℝ, FourthSolution c d m v w j ∧
+      m b=x ∧ v b=y ∧ w b=z ∧ j b=l ∧
+      ∀ n u q r : ℝ → ℝ, FourthSolution c d n u q r →
+        n b=x → u b=y → q b=z → r b=l → m=n ∧ v=u ∧ w=q ∧ j=r := by
+  obtain ⟨m,v,w,j,hs,hx,hy,hz,hl⟩ := hex c d b x y z l
+  refine ⟨m,v,w,j,hs,hx,hy,hz,hl,?_⟩
+  intro n u q r ht hn hu hq hr
+  exact fourth_global_ivp_unique m v w j n u q r c d b hs.1 hs.2.1 hs.2.2.1 hs.2.2.2
+    ht.1 ht.2.1 ht.2.2.1 ht.2.2.2 (hx.trans hn.symm) (hy.trans hu.symm)
+    (hz.trans hq.symm) (hl.trans hr.symm)
+
+theorem fourth_global_family_of_existence (hex : FourthGlobalExistence)
+    (s : ℝ) (hs : 1 ≤ s) (ht : s ≤ 3) :
+    ∃ m v w j : ℝ → ℝ, FourthSolution 0 1 m v w j ∧ m 0=0 ∧ v 0=s ∧
+      ∀ t k : ℝ, (m t*k^3+fourthP (m t) (w t) 0*k)^2+
+      (-v t/2*k^2+fourthQ (m t) (v t) (j t) 0)^2+
+      (k^4+(0-m t^2/2)*k^2+fourthR (m t) (v t) (w t) 0 1)^2 =
+      k^8+2*k^4+k^2/16+49/64 := by
+  obtain ⟨a,b,ha,hb⟩ := fourth_example_crossing_speed_interval s hs ht
+  obtain ⟨m,v,w,j,hsol,hm,hv,hw,hj⟩ := hex 0 1 0 0 s a b
+  refine ⟨m,v,w,j,hsol,hm,hv,fun t k => ?_⟩
+  apply fourth_global_fibre_spectrum m v w j 0 t k hsol.1 hsol.2.1 hsol.2.2.1 hsol.2.2.2
+  · rw [hm,hv,hw,hj]; exact ha
+  · rw [hm,hv,hw,hj]; exact hb
+
 end GLTRigidity
 
 #print axioms GLTRigidity.kdv_energy_forward
@@ -6504,3 +6541,6 @@ end GLTRigidity
 #print axioms GLTRigidity.fourth_global_fibre_positive
 #print axioms GLTRigidity.fourth_distinct_crossing_profiles
 #print axioms GLTRigidity.bloch_pointwise_jet_inverse
+
+#print axioms GLTRigidity.fourth_global_wellposed_of_existence
+#print axioms GLTRigidity.fourth_global_family_of_existence
