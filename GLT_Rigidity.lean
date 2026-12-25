@@ -6526,11 +6526,19 @@ theorem forced_fourth_embedding (m v : ℝ → ℝ)
   refine ⟨hm,hv,fun t => ?_,fun t => ?_⟩
   · convert ((hasDerivAt_const t (1 : ℝ)).sub (((hm t).pow 3).const_mul 2)) using 1
     ring
-  · have H := (((hm t).pow 2).const_mul (-6 : ℝ)).mul (hv t)
-    have H' : HasDerivAt (fun s => -6*m s^2*v s)
-        (-12*m t*v t^2-6*m t^2*(1-2*m t^3)) t := by
-      convert H using 1
-      all_goals first | rfl | (funext s; ring) | ring
+  · have H := (((hm t).mul (hm t)).const_mul (-6 : ℝ)).mul (hv t)
+    have hf : (fun s : ℝ => (-6 : ℝ) * (m s * m s) * v s) =
+        (fun s : ℝ => -6*m s^2*v s) := by
+      funext s
+      ring
+    have hd : (-6 : ℝ) * (v t * m t + m t * v t) * v t +
+        (-6 : ℝ) * (m t * m t) * (1-2*m t^3) =
+        -12*m t*v t^2-6*m t^2*(1-2*m t^3) := by ring
+    have Hraw : HasDerivAt (fun s : ℝ => (-6 : ℝ) * (m s * m s) * v s)
+        ((-6 : ℝ) * (v t * m t + m t * v t) * v t +
+          (-6 : ℝ) * (m t * m t) * (1-2*m t^3)) t := H
+    rw [hf, hd] at Hraw
+    have H' := Hraw
     have eq : -12*m t*v t^2-6*m t^2*(1-2*m t^3) =
         fourthFlow (m t) (v t) (1-2*m t^3) 0 (1/8) := by
       have hz : v t^2+m t^4-2*m t-1 = 0 := sub_eq_zero.mpr (he t)
